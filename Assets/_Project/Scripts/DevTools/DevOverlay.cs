@@ -1,24 +1,34 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
 /// 開發者面板（只在測試用）：用 OnGUI 在畫面左上角顯示遊戲狀態與快捷鍵說明。
 /// 只有 GameManager 勾選 devMode 時才會顯示。
-/// 找不到 PlayerHealth／ExposureSystem 時該欄顯示 N/A。
-/// 遊戲結束時另外顯示完整的 ScoreResult（A8）。
+/// 顯示：狀態、路線、階段、故事事件、空檔倒數、淨化（整數與百分比）、用時、計時是否暫停（與申請的 key）、
+/// 目前任務提示、淨化里程碑、第三階段快照、HP（含無敵）、暴露值、互動目標與 QTE、三種道具狀態與噴霧冷卻、
+/// BOSS 狀態／血量／場上菸圈數量／下一個菸圈倒數；
+/// （A15）拒絕效果是否進行中、菸怪煙霧倍率、下次擴大倒數、菸怪數量與其中無法消除的數量；
+/// 遊戲結束時另外顯示完整的 ScoreResult。
+/// 找不到 PlayerHealth／ExposureSystem／PhaseManager／PlayerInteractor／PlayerEffects 時該欄顯示 N/A。
 /// </summary>
 public class DevOverlay : MonoBehaviour
 {
     [Tooltip("文字大小")]
-    [SerializeField] private int _fontSize = 18;
+    [SerializeField] private int _fontSize = 16;
 
     private PlayerHealth _playerHealth;
     private ExposureSystem _exposureSystem;
+    private PlayerInteractor _playerInteractor;
+    private PlayerEffects _playerEffects;
+    private BossAttack _bossAttack;
     private GUIStyle _style;
 
     private void Start()
     {
         _playerHealth = FindFirstObjectByType<PlayerHealth>();
         _exposureSystem = FindFirstObjectByType<ExposureSystem>();
+        _playerInteractor = FindFirstObjectByType<PlayerInteractor>();
+        _playerEffects = FindFirstObjectByType<PlayerEffects>();
     }
 
     private void OnGUI()
@@ -40,31 +50,42 @@ public class DevOverlay : MonoBehaviour
             _style.normal.textColor = Color.white;
         }
 
-        float remaining = Mathf.Max(gameManager.RemainingTime, 0f);
-        int minutes = Mathf.FloorToInt(remaining / 60f);
-        int seconds = Mathf.FloorToInt(remaining % 60f);
-
         string hpText = _playerHealth != null
             ? _playerHealth.CurrentHp.ToString("F0") + " / " + _playerHealth.MaxHp.ToString("F0")
+              + (_playerHealth.DevInvincible ? "【無敵】" : "")
             : "N/A";
         string exposureText = _exposureSystem != null
             ? Mathf.RoundToInt(_exposureSystem.Exposure).ToString()
               + "（警示：" + (_exposureSystem.IsWarning ? "是" : "否")
-              + "，滿值：" + (_exposureSystem.IsMaxed ? "是" : "否") + "）\n"
-              + "煙霧中累計：" + Mathf.RoundToInt(_exposureSystem.SmokeSeconds).ToString() + " 秒"
+              + "，滿值：" + (_exposureSystem.IsMaxed ? "是" : "否")
+              + "，煙霧中累計 " + Mathf.RoundToInt(_exposureSystem.SmokeSeconds) + " 秒）"
             : "N/A";
 
         string routeText = RouteManager.Instance != null
             ? RouteManager.Instance.ChosenRoute.ToString()
             : "N/A（沒有 RouteManager）";
 
+        string timerPauseText = gameManager.IsTimerPaused
+            ? "暫停中（" + string.Join("、", new List<string>(gameManager.TimerPauseKeys)) + "）"
+            : "計時中";
+
+        string currentTask = TaskHint.CurrentTask;
+
         string text =
-            "[DEV] 狀態：" + gameManager.State + "\n" +
-            "路線：" + routeText + "\n" +
-            "剩餘時間：" + minutes.ToString("00") + ":" + seconds.ToString("00") + "\n" +
-            "淨化進度：" + gameManager.PurificationProgress.ToString("F0") + " / 100\n" +
+            "[DEV] 狀態：" + gameManager.State + "　路線：" + routeText + "\n" +
+            GetPhaseText() +
+            "淨化：" + gameManager.PurificationUnits + " / " + GameManager.PurificationMax
+                + "（" + gameManager.PurificationProgress.ToString("F1") + "%）"
+                + (gameManager.IsPurificationLocked ? "【第三階段鎖定】" : "") + "\n" +
+            "用時：" + FormatTime(gameManager.ElapsedTime) + "　" + timerPauseText + "\n" +
+            "任務提示：" + (string.IsNullOrEmpty(currentTask) ? "（無）" : currentTask) + "\n" +
+            "第三階段快照：" + (Phase3Checkpoint.HasSnapshot ? Phase3Checkpoint.Snapshot.ToString() : "（無）") + "\n" +
             "HP：" + hpText + "\n" +
             "暴露值：" + exposureText + "\n" +
+            GetRefusalText() +
+            GetInteractText() +
+            GetItemText() +
+            GetBossText() +
             GetResultText(gameManager) +
             "──────────\n" +
             DevHotkeys.HelpText;
@@ -72,6 +93,179 @@ public class DevOverlay : MonoBehaviour
         GUIContent content = new GUIContent(text);
         Vector2 size = _style.CalcSize(content);
         GUI.Box(new Rect(10f, 10f, size.x, size.y), content, _style);
+    }
+
+    private static string GetPhaseText()
+    {
+        PhaseManager phaseManager = PhaseManager.Instance;
+        if (phaseManager == null)
+        {
+            return "階段：N/A（沒有 PhaseManager）\n";
+        }
+
+        string eventText;
+        if (phaseManager.CurrentEventIndex < 0)
+        {
+            eventText = "—";
+        }
+        else
+        {
+            string stage = phaseManager.IsInEventGap ? "已完成，空檔中"
+                : phaseManager.IsHelpRefused ? "拒絕中"
+                : phaseManager.IsEventInProgress ? "進行中"
+                : "等待接受";
+            eventText = "事件 " + (phaseManager.CurrentEventIndex + 1) + "（" + stage + "）";
+        }
+
+        string gapText = phaseManager.IsInEventGap
+            ? phaseManager.EventGapRemaining.ToString("F1") + " 秒"
+            : "—";
+
+        string milestones =
+            "20%" + (phaseManager.HasReachedMilestone(20) ? "已達" : "未達") + "　" +
+            "60%" + (phaseManager.HasReachedMilestone(60) ? "已達" : "未達") + "　" +
+            "100%" + (phaseManager.HasReachedMilestone(100) ? "已達" : "未達");
+
+        return "階段：" + phaseManager.CurrentPhase + "　" + eventText + "　空檔倒數：" + gapText + "\n" +
+               "藏寶圖：" + (phaseManager.HasTreasureMap ? "有" : "無") + "　里程碑：" + milestones + "\n";
+    }
+
+    /// <summary>
+    /// A15 拒絕效果：是否進行中、暴露值統一上升速度、等台詞中、補生成菸怪數量與下一隻倒數、
+    /// 菸怪數量與無法消除數量（「菸怪」= 受拒絕影響（AffectedByRefusal）的煙霧來源，假菸怪也算）。
+    /// </summary>
+    private string GetRefusalText()
+    {
+        int monsterCount = 0;
+        int indestructibleCount = 0;
+        var sources = SmokeSource.All;
+        for (int i = 0; i < sources.Count; i++)
+        {
+            SmokeSource source = sources[i];
+            if (source == null || !source.AffectedByRefusal)
+            {
+                continue;
+            }
+            monsterCount++;
+            if (source.IsIndestructible)
+            {
+                indestructibleCount++;
+            }
+        }
+
+        PhaseManager phaseManager = PhaseManager.Instance;
+        bool refused = phaseManager != null && phaseManager.IsHelpRefused;
+
+        string riseText = _exposureSystem != null
+            ? (_exposureSystem.IsRefusalRising ? "每秒 +" + _exposureSystem.RefusalRiseRate.ToString("0.##") + "（全場統一）" : "一般")
+            : "N/A";
+
+        RefusalMonsterSpawner spawner = RefusalMonsterSpawner.Instance;
+        string spawnerText;
+        if (spawner == null)
+        {
+            spawnerText = "N/A（沒有 RefusalMonsterSpawner）";
+        }
+        else
+        {
+            spawnerText = spawner.ActiveCount + " / " + spawner.MaxMonsters + " 隻";
+            if (refused)
+            {
+                float next = spawner.NextSpawnRemaining;
+                spawnerText += "，下一隻 " + (spawner.ActiveCount >= spawner.MaxMonsters ? "已滿" : next.ToString("F1") + " 秒");
+            }
+        }
+
+        return "拒絕效果：" + (SmokeSource.RefusalActive ? "進行中" : "沒有")
+               + (phaseManager != null && phaseManager.IsWaitingRefusalLine ? "（等 NPC 台詞講完）" : "")
+               + "　暴露值：" + riseText
+               + "　補生成：" + spawnerText + "\n"
+               + "　菸怪 " + monsterCount + " 隻（無法消除 " + indestructibleCount + " 隻）"
+               + "　煙霧來源共 " + sources.Count + " 個\n";
+    }
+
+    /// <summary>互動目標與 QTE 狀態。</summary>
+    private string GetInteractText()
+    {
+        if (_playerInteractor == null)
+        {
+            return "互動目標：N/A（沒有 PlayerInteractor）\n";
+        }
+
+        IInteractable target = _playerInteractor.CurrentTarget;
+        string targetText = target is Component component && component != null
+            ? component.name + "「" + target.InteractPrompt + "」"
+            : "（無）";
+
+        string qteText = "否";
+        if (_playerInteractor.IsInQte)
+        {
+            qteText = "是";
+            if (_playerInteractor.CurrentQteTarget is FakeSmokerNPC fake && fake != null)
+            {
+                qteText += "（" + fake.Presses + "/" + fake.RequiredPresses + " 下，剩 " + fake.TimeRemaining.ToString("F1") + " 秒）";
+            }
+        }
+
+        return "互動目標：" + targetText + "　QTE 中：" + qteText + "\n";
+    }
+
+    /// <summary>三種道具的狀態與噴霧冷卻。</summary>
+    private string GetItemText()
+    {
+        if (_playerEffects == null)
+        {
+            return "道具：N/A（沒有 PlayerEffects）\n";
+        }
+
+        string phase3Text = _playerEffects.IsPhase3ItemAvailable ? "可用" : "第三階段才能用";
+        float remaining = _playerEffects.SprayCooldownRemaining;
+        string sprayText = remaining > 0f
+            ? "冷卻 " + remaining.ToString("F1") + " / " + _playerEffects.SprayCooldown.ToString("F1") + " 秒"
+            : "可用";
+
+        return "道具：貼片 " + phase3Text + "　口嚼錠 " + phase3Text + "（半徑 " + _playerEffects.GumClearRadius
+               + "，場上可清除煙霧 " + ClearableSmoke.All.Count + " 個）　噴霧 " + sprayText + "\n" +
+               "最近一次使用：" + _playerEffects.LastUseText + "\n";
+    }
+
+    /// <summary>BOSS 狀態、血量、場上菸圈數量、下一個菸圈倒數。</summary>
+    private string GetBossText()
+    {
+        BossController boss = BossController.Instance;
+        if (boss == null)
+        {
+            return "BOSS：N/A（沒有 BossController）\n";
+        }
+
+        if (_bossAttack == null)
+        {
+            _bossAttack = boss.GetComponent<BossAttack>();
+        }
+
+        BossHealth health = BossHealth.Instance;
+        string hpText = health != null
+            ? health.CurrentHp.ToString("F1") + " / " + health.MaxHp.ToString("F0")
+            : "N/A";
+
+        string ringText = "N/A";
+        if (_bossAttack != null)
+        {
+            ringText = "場上 " + _bossAttack.ActiveRingCount + " 個，下一個 "
+                       + (boss.State == BossState.Ground
+                           ? _bossAttack.SmokeRingCooldownRemaining.ToString("F1") + " 秒"
+                           : "—（不在地面）");
+        }
+
+        return "BOSS：" + boss.State + "　血量 " + hpText + "　菸圈：" + ringText + "\n";
+    }
+
+    private static string FormatTime(float seconds)
+    {
+        float clamped = Mathf.Max(seconds, 0f);
+        int minutes = Mathf.FloorToInt(clamped / 60f);
+        float rest = clamped - minutes * 60f;
+        return minutes.ToString("00") + ":" + rest.ToString("00.0");
     }
 
     /// <summary>
@@ -88,14 +282,12 @@ public class DevOverlay : MonoBehaviour
         ScoreResult r = gameManager.LastResult;
         return
             "══ 結算結果 ══\n" +
-            "結果：" + (r.IsWin ? "勝利" : "失敗") + "\n" +
+            "結果：" + (r.IsWin ? "勝利" : "失敗") + "　結束階段：" + r.EndPhase + "\n" +
             "結算 HP：" + r.RemainingHp.ToString("F1") + "\n" +
-            "剩餘秒數：" + r.RemainingSeconds.ToString("F1") + "\n" +
-            "通關秒數：" + r.ClearTimeSeconds.ToString("F1") + "\n" +
+            "用時：" + r.ClearTimeSeconds.ToString("F1") + " 秒\n" +
             "煙霧中秒數：" + r.SmokeSeconds.ToString("F1") + "\n" +
-            "血量分：" + r.HpScore.ToString("F1") + "\n" +
-            "時間分：" + r.TimeScore.ToString("F1") + "\n" +
-            "總分：" + r.TotalScore.ToString("F1") + "\n" +
-            "評級：" + r.Grade + "\n";
+            "血量分：" + r.HpScore.ToString("F1") + "　用時分：" + r.TimeScore.ToString("F1") + "\n" +
+            "總分：" + r.TotalScore.ToString("F1") + "　評級：" + r.Grade + "\n" +
+            "可從第三階段重新挑戰：" + (r.CanRetryFromPhase3 ? "是" : "否") + "\n";
     }
 }
