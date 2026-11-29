@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -27,11 +28,14 @@ public class DevHotkeys : MonoBehaviour
         "5 給予三種道具（ItemRewards.Grant）\n" +
         "6 用貼片　7 用口嚼錠　8 用噴霧（瞄準鏡頭中央）\n" +
         "── BOSS（A14）──\n" +
-        "9 開始 BOSS 戰（跳過登場與規則視窗）　0 BOSS 扣 30 血\n" +
-        "- 玩家無敵 開／關\n" +
+        "9 開始 BOSS 戰（只在停在登場／規則視窗時需要）　0 BOSS 扣 30 血\n" +
+        "- 玩家無敵 開／關　G 強制切換 BOSS 地面／天上（A16）\n" +
+        "K 捏熄最近的一位吸菸 NPC　L 捏熄全部（→ 最終局面）\n" +
         "── 拒絕幫忙（A15）──\n" +
         "[ 開始拒絕效果　] 結束拒絕效果\n" +
         "\\ 在玩家前方生成一隻菸怪\n" +
+        "── 寶箱（A17）──\n" +
+        "O 直接打開寶箱　P 淨化設為 59.9%（599）\n" +
         "= 重新開始（重新載入場景，和暫停選單的「重新開始」相同）";
 
     [Tooltip("F9 每次扣多少 HP")]
@@ -159,6 +163,29 @@ public class DevHotkeys : MonoBehaviour
             }
             return;
         }
+        if (keyboard.gKey.wasPressedThisFrame)
+        {
+            // A16-1：不用等 8／12 秒，直接切換地面／天上
+            if (BossController.Instance != null)
+            {
+                BossController.Instance.DevToggleSkyGround();
+            }
+            else
+            {
+                Debug.LogWarning("[DevHotkeys] 場景裡沒有 BOSS，G 無效。請執行選單 Tools/Smokee/A - A14 放置 BOSS 戰測試區。", this);
+            }
+            return;
+        }
+        if (keyboard.kKey.wasPressedThisFrame)
+        {
+            SnuffSmokers(false);
+            return;
+        }
+        if (keyboard.lKey.wasPressedThisFrame)
+        {
+            SnuffSmokers(true);
+            return;
+        }
         if (keyboard.minusKey.wasPressedThisFrame)
         {
             PlayerHealth playerHealth = GetPlayerHealth();
@@ -167,6 +194,17 @@ public class DevHotkeys : MonoBehaviour
                 playerHealth.DevInvincible = !playerHealth.DevInvincible;
                 Debug.Log("[DevHotkeys] 玩家無敵：" + (playerHealth.DevInvincible ? "開" : "關"), this);
             }
+            return;
+        }
+        if (keyboard.pKey.wasPressedThisFrame)
+        {
+            // A17：測試「淨化差一點點時寶箱打不開」
+            gameManager.DevSetPurification(GameManager.Phase3PurificationUnits - 1);
+            return;
+        }
+        if (keyboard.oKey.wasPressedThisFrame)
+        {
+            OpenTreasureChest();
             return;
         }
         if (HandleItemKeys(keyboard))
@@ -195,7 +233,12 @@ public class DevHotkeys : MonoBehaviour
 
         if (keyboard.f1Key.wasPressedThisFrame)
         {
-            phaseManager.NotifyTutorialFinished();
+            // A12：走 TutorialManager 的正式完成流程；場景沒有它（或教學沒在進行）時才直接通知 PhaseManager
+            TutorialManager tutorial = TutorialManager.Instance;
+            if (tutorial == null || !tutorial.DevCompleteTutorial())
+            {
+                phaseManager.NotifyTutorialFinished();
+            }
         }
         else if (keyboard.f2Key.wasPressedThisFrame)
         {
@@ -237,6 +280,71 @@ public class DevHotkeys : MonoBehaviour
         else if (keyboard.rightBracketKey.wasPressedThisFrame)
         {
             phaseManager.DevSetRefusal(false);
+        }
+    }
+
+    /// <summary>
+    /// A16-2：K 捏熄離玩家最近、還在抽菸的一位；L 捏熄全部（捏熄最後一位時 BOSS 進入最終局面）。
+    /// 走 SmokerNPC 的正式捏熄流程（事件照常觸發），只有 BOSS 戰開始後（NPC 在抽菸）才有效。
+    /// </summary>
+    private void SnuffSmokers(bool all)
+    {
+        List<SmokerNPC> smoking = new List<SmokerNPC>();
+        foreach (SmokerNPC npc in SmokerNPC.All)
+        {
+            if (npc != null && npc.IsSmoking)
+            {
+                smoking.Add(npc);
+            }
+        }
+        if (smoking.Count == 0)
+        {
+            Debug.LogWarning("[DevHotkeys] 沒有正在抽菸的吸菸 NPC（BOSS 戰還沒開始，或已經全部捏熄）。場景沒有吸菸 NPC 時請執行選單 Tools/Smokee/A - A16 放置吸菸 NPC 測試物件。", this);
+            return;
+        }
+
+        if (all)
+        {
+            foreach (SmokerNPC npc in smoking)
+            {
+                npc.DevSnuff();
+            }
+            return;
+        }
+
+        PlayerHealth playerHealth = GetPlayerHealth();
+        Vector3 playerPosition = playerHealth != null ? playerHealth.transform.position : Vector3.zero;
+        SmokerNPC nearest = null;
+        float nearestDistance = float.MaxValue;
+        foreach (SmokerNPC npc in smoking)
+        {
+            float distance = (npc.transform.position - playerPosition).sqrMagnitude;
+            if (distance < nearestDistance)
+            {
+                nearestDistance = distance;
+                nearest = npc;
+            }
+        }
+        nearest.DevSnuff();
+    }
+
+    /// <summary>A17：O 直接打開寶箱。先補齊條件（淨化 60%、藏寶圖），再走寶箱的正式互動流程。</summary>
+    private void OpenTreasureChest()
+    {
+        TreasureChest chest = TreasureChest.Instance;
+        if (chest == null)
+        {
+            Debug.LogWarning("[DevHotkeys] 場景裡沒有寶箱，O 無效。請執行選單 Tools/Smokee/A - A17 放置寶箱測試區。", this);
+            return;
+        }
+        if (chest.IsOpened)
+        {
+            Debug.Log("[DevHotkeys] 寶箱已經打開過了。", this);
+            return;
+        }
+        if (PhaseManager.Instance != null && PhaseManager.Instance.DevPrepareTreasureChest())
+        {
+            chest.Interact();
         }
     }
 

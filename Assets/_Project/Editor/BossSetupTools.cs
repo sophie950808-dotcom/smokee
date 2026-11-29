@@ -11,6 +11,8 @@ using UnityEngine.SceneManagement;
 ///      └ BossVisual.prefab（B）：外觀（暫時是約玩家 2 倍大的灰色膠囊，沒有碰撞體）
 ///    - SmokeRing.prefab（A）：BossSmokeRing（沒有碰撞體）
 ///      └ SmokeRingVisual.prefab（B）：外觀（暫時是扁扁的淺灰色球）
+///    - 🆕A16 SmokeZone.prefab（A）：BossSmokeZone、SmokeSource（半徑 3）
+///      └ SmokeZoneVisual.prefab（B）：外觀（暫時是深灰色扁圓盤）
 ///    B 的 Visual Prefab 已經存在時不會覆蓋（保護 B 改好的外觀）；A 的 Prefab 已經存在時會先詢問。
 /// 2. 在 TestScene_A 放一塊 BOSS 戰測試區（空地、圍牆、兩面掩護牆）並放入 Boss.prefab；同時移除 A13 的假 BOSS。
 /// </summary>
@@ -21,6 +23,13 @@ public static class BossSetupTools
     private const string BossVisualPrefabPath = BossPrefabFolder + "/BossVisual.prefab";
     private const string RingPrefabPath = BossPrefabFolder + "/SmokeRing.prefab";
     private const string RingVisualPrefabPath = BossPrefabFolder + "/SmokeRingVisual.prefab";
+    private const string ZonePrefabPath = BossPrefabFolder + "/SmokeZone.prefab";
+    private const string ZoneVisualPrefabPath = BossPrefabFolder + "/SmokeZoneVisual.prefab";
+    private const float DefaultZoneRadius = 3f;
+    private const string PlayerPrefabPath = "Assets/_Project/Prefabs/Player.prefab";
+    private const string DevNoseName = "DevNose";
+    private const float RingLifetime = 10f;
+    private const float SprayRange = 50f;
     private const string MaterialFolder = "Assets/_Project/Materials/Boss";
     private const string TestMaterialFolder = "Assets/_Project/Materials/TestA";
     private const string ScenePath = "Assets/_Project/Scenes/TestScene_A.unity";
@@ -105,7 +114,7 @@ public static class BossSetupTools
         string message = "BOSS 戰測試區已放好並存檔：玩家出生點正前方（北邊）約 40 公尺，南邊牆中間有入口。\n" +
                          (string.IsNullOrEmpty(prefabReport) ? "" : prefabReport + "\n") +
                          (removedFakeBoss ? "已從場景移除 A13 的假 BOSS（FakeBoss）。請在 Project 視窗刪除 Scripts/DevTools/FakeBoss.cs。\n" : "") +
-                         "\n測試：按 2 進入第三階段 → 按 9 開始 BOSS 戰。";
+                         "\n測試：按 2 進入第三階段（沒有登場演出與規則視窗時直接開始 BOSS 戰）。";
         if (!hasPlayer)
         {
             message += "\n\n注意：場景裡沒有 Player。請先執行「A - 建立 TestScene_A 測試環境」。";
@@ -122,7 +131,214 @@ public static class BossSetupTools
     }
 
     /// <summary>
-    /// 建立 4 個 Prefab。askOverwrite = true 時，A 的 Prefab 已經存在會詢問要不要覆蓋；false 時已經存在就跳過。
+    /// 選單（A16-1）：建立煙霧區 Prefab（SmokeZone.prefab ＋ 巢狀 SmokeZoneVisual.prefab），
+    /// 並拖進現有 Boss.prefab 的 BossAttack「煙霧區 Prefab」欄位（Boss.prefab 的其他數值不會被改）。
+    /// </summary>
+    [MenuItem("Tools/Smokee/A - A16 建立煙霧區 Prefab")]
+    public static void CreateZonePrefabsMenu()
+    {
+        EnsureFolder(BossPrefabFolder);
+        EnsureFolder(MaterialFolder);
+        string report = CreateZonePrefabs(true);
+
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(BossPrefabPath) == null)
+        {
+            report += "\n找不到 Boss.prefab，請先執行「A - A14 建立 BOSS Prefab」（新建的 BOSS 會自動接上煙霧區）。";
+        }
+        else
+        {
+            report += "\n" + AssignZoneToBossPrefab();
+        }
+
+        AssetDatabase.SaveAssets();
+        EditorUtility.DisplayDialog("A16 煙霧區 Prefab", report.Trim() +
+            "\n\nB 之後換外觀：只打開 SmokeZoneVisual.prefab，刪掉暫時的圓盤，放入煙霧粒子（半徑 3 公尺；" +
+            "要配合半徑請讀根物件 BossSmokeZone.Radius）。不要改 SmokeZone.prefab，Visual 裡不要加碰撞體。", "好");
+    }
+
+    /// <summary>
+    /// 選單（A16-1 調整）：只改下面三個數值／物件，其他 Inspector 數值不動。
+    /// - Boss.prefab：BossAttack 菸圈存在時間 → 10 秒；根物件底下加 DevNose（紅色小方塊，看轉向用；已經有就不重複加）
+    /// - Player.prefab：PlayerEffects 噴霧最遠距離 → 50 公尺
+    /// </summary>
+    [MenuItem("Tools/Smokee/A - A16 套用調整（菸圈 10 秒、噴霧 50 公尺、鼻子）")]
+    public static void ApplyA16TuningMenu()
+    {
+        string report = "";
+
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(BossPrefabPath) == null)
+        {
+            report += "找不到 Boss.prefab，請先執行「A - A14 建立 BOSS Prefab」。\n";
+        }
+        else
+        {
+            GameObject boss = PrefabUtility.LoadPrefabContents(BossPrefabPath);
+            try
+            {
+                BossAttack attack = boss.GetComponent<BossAttack>();
+                if (attack != null)
+                {
+                    SerializedObject serializedAttack = new SerializedObject(attack);
+                    serializedAttack.FindProperty("_smokeRingLifetime").floatValue = RingLifetime;
+                    serializedAttack.ApplyModifiedPropertiesWithoutUndo();
+                    report += "Boss.prefab：菸圈存在時間改成 " + RingLifetime + " 秒。\n";
+                }
+                else
+                {
+                    report += "Boss.prefab 上沒有 BossAttack，菸圈時間沒有改。\n";
+                }
+
+                report += AddDevNose(boss.transform) ? "Boss.prefab：已加上 DevNose（紅色鼻子）。\n" : "Boss.prefab：已經有 DevNose，沒有重複加。\n";
+                PrefabUtility.SaveAsPrefabAsset(boss, BossPrefabPath);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(boss);
+            }
+        }
+
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath) == null)
+        {
+            report += "找不到 " + PlayerPrefabPath + "，噴霧距離沒有改。\n";
+        }
+        else
+        {
+            GameObject player = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
+            try
+            {
+                PlayerEffects effects = player.GetComponentInChildren<PlayerEffects>(true);
+                if (effects != null)
+                {
+                    SerializedObject serializedEffects = new SerializedObject(effects);
+                    serializedEffects.FindProperty("_sprayRange").floatValue = SprayRange;
+                    serializedEffects.ApplyModifiedPropertiesWithoutUndo();
+                    PrefabUtility.SaveAsPrefabAsset(player, PlayerPrefabPath);
+                    report += "Player.prefab：噴霧最遠距離改成 " + SprayRange + " 公尺。\n";
+                }
+                else
+                {
+                    report += "Player.prefab 上沒有 PlayerEffects，噴霧距離沒有改。\n";
+                }
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(player);
+            }
+        }
+
+        AssetDatabase.SaveAssets();
+        EditorUtility.DisplayDialog("A16 套用調整", report.Trim() +
+            "\n\n注意：場景裡的 BOSS、玩家如果在 Inspector 手動改過這兩個數值（欄位是粗體），會沿用場景裡的值，請在場景物件上按右鍵 Revert。", "好");
+    }
+
+    /// <summary>
+    /// 在 BOSS 根物件底下加 DevNose：紅色小方塊、沒有碰撞體，放在正面（+Z）看轉向用。
+    /// 放在 A 的 Boss.prefab（不是 B 的 BossVisual），B 換上正式模型後由 A 刪除。已經有就回傳 false。
+    /// </summary>
+    private static bool AddDevNose(Transform bossRoot)
+    {
+        if (bossRoot.Find(DevNoseName) != null)
+        {
+            return false;
+        }
+
+        Material material = GetOrCreateMaterial(MaterialFolder, "Boss_DevNose", new Color(0.9f, 0.15f, 0.15f));
+        GameObject nose = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        nose.name = DevNoseName;
+        nose.transform.SetParent(bossRoot, false);
+        nose.transform.localPosition = new Vector3(0f, 3f, 1.15f);
+        nose.transform.localScale = new Vector3(0.3f, 0.3f, 0.5f);
+        Object.DestroyImmediate(nose.GetComponent<Collider>());
+        nose.GetComponent<Renderer>().sharedMaterial = material;
+        return true;
+    }
+
+    /// <summary>
+    /// 建立煙霧區的兩個 Prefab：B 的 Visual 已經存在就不動；A 的 SmokeZone.prefab 已經存在時依 askOverwrite 詢問或跳過。
+    /// 回傳做了什麼。
+    /// </summary>
+    private static string CreateZonePrefabs(bool askOverwrite)
+    {
+        string report = "";
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(ZoneVisualPrefabPath) == null)
+        {
+            CreateZoneVisualPrefab();
+            report += "已建立 SmokeZoneVisual.prefab（B 負責，暫時外觀）。\n";
+        }
+        if (ShouldBuild(ZonePrefabPath, "SmokeZone.prefab", askOverwrite))
+        {
+            CreateZonePrefab();
+            report += "已建立 SmokeZone.prefab。\n";
+        }
+        return report;
+    }
+
+    /// <summary>SmokeZoneVisual.prefab：空的根物件＋暫時的深灰色扁圓盤（直徑 6 = 半徑 3；沒有碰撞體）。</summary>
+    private static void CreateZoneVisualPrefab()
+    {
+        Material material = GetOrCreateMaterial(MaterialFolder, "SmokeZone_Placeholder", new Color(0.35f, 0.33f, 0.3f));
+        GameObject root = new GameObject("SmokeZoneVisual");
+        GameObject disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        disc.name = "Placeholder_Disc";
+        disc.transform.SetParent(root.transform, false);
+        disc.transform.localPosition = new Vector3(0f, 0.03f, 0f);
+        disc.transform.localScale = new Vector3(DefaultZoneRadius * 2f, 0.02f, DefaultZoneRadius * 2f);
+        Object.DestroyImmediate(disc.GetComponent<Collider>());
+        disc.GetComponent<Renderer>().sharedMaterial = material;
+
+        PrefabUtility.SaveAsPrefabAsset(root, ZoneVisualPrefabPath);
+        Object.DestroyImmediate(root);
+    }
+
+    /// <summary>SmokeZone.prefab：BossSmokeZone ＋ SmokeSource（半徑 3、不受拒絕影響、生成前不冒煙；沒有碰撞體）＋巢狀 SmokeZoneVisual.prefab。</summary>
+    private static void CreateZonePrefab()
+    {
+        GameObject root = new GameObject("SmokeZone");
+        SmokeSource smokeSource = root.AddComponent<SmokeSource>();
+        root.AddComponent<BossSmokeZone>();
+        AddNestedPrefab(ZoneVisualPrefabPath, root.transform);
+
+        SerializedObject serializedSmoke = new SerializedObject(smokeSource);
+        serializedSmoke.FindProperty("_radius").floatValue = DefaultZoneRadius;
+        serializedSmoke.FindProperty("_affectedByRefusal").boolValue = false;
+        serializedSmoke.FindProperty("_isEmitting").boolValue = false;
+        serializedSmoke.ApplyModifiedPropertiesWithoutUndo();
+
+        PrefabUtility.SaveAsPrefabAsset(root, ZonePrefabPath);
+        Object.DestroyImmediate(root);
+    }
+
+    /// <summary>打開 Boss.prefab，只設定 BossAttack 的 _smokeZonePrefab 再存檔。</summary>
+    private static string AssignZoneToBossPrefab()
+    {
+        BossSmokeZone zonePrefab = AssetDatabase.LoadAssetAtPath<BossSmokeZone>(ZonePrefabPath);
+        if (zonePrefab == null)
+        {
+            return "找不到 SmokeZone.prefab，沒有接到 BOSS。";
+        }
+
+        GameObject contents = PrefabUtility.LoadPrefabContents(BossPrefabPath);
+        try
+        {
+            BossAttack attack = contents.GetComponent<BossAttack>();
+            if (attack == null)
+            {
+                return "Boss.prefab 上沒有 BossAttack，沒有接上煙霧區。";
+            }
+            SerializedObject serializedAttack = new SerializedObject(attack);
+            serializedAttack.FindProperty("_smokeZonePrefab").objectReferenceValue = zonePrefab;
+            serializedAttack.ApplyModifiedPropertiesWithoutUndo();
+            PrefabUtility.SaveAsPrefabAsset(contents, BossPrefabPath);
+            return "已把 SmokeZone.prefab 接到 Boss.prefab 的 BossAttack。";
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(contents);
+        }
+    }
+
+    /// <summary>
+    /// 建立 6 個 Prefab。askOverwrite = true 時，A 的 Prefab 已經存在會詢問要不要覆蓋；false 時已經存在就跳過。
     /// 回傳做了什麼（給對話框顯示）。
     /// </summary>
     private static string CreateBossPrefabs(bool askOverwrite)
@@ -149,6 +365,7 @@ public static class BossSetupTools
             CreateRingPrefab();
             report += "已建立 SmokeRing.prefab。\n";
         }
+        report += CreateZonePrefabs(false);
         if (ShouldBuild(BossPrefabPath, "Boss.prefab", askOverwrite))
         {
             CreateBossPrefab();
@@ -242,6 +459,7 @@ public static class BossSetupTools
         muzzle.transform.localPosition = new Vector3(0f, 2f, 0f);
 
         AddNestedPrefab(BossVisualPrefabPath, root.transform);
+        AddDevNose(root.transform);
 
         // SmokeSource：BOSS 半徑 7、不受拒絕影響（BossController 會在 BOSS 戰開始時才讓它冒煙）
         SerializedObject serializedSmoke = new SerializedObject(smokeSource);
@@ -254,6 +472,8 @@ public static class BossSetupTools
         serializedAttack.FindProperty("_smokeRingPrefab").objectReferenceValue =
             AssetDatabase.LoadAssetAtPath<BossSmokeRing>(RingPrefabPath);
         serializedAttack.FindProperty("_ringMuzzle").objectReferenceValue = muzzle.transform;
+        serializedAttack.FindProperty("_smokeZonePrefab").objectReferenceValue =
+            AssetDatabase.LoadAssetAtPath<BossSmokeZone>(ZonePrefabPath);
         serializedAttack.ApplyModifiedPropertiesWithoutUndo();
 
         PrefabUtility.SaveAsPrefabAsset(root, BossPrefabPath);

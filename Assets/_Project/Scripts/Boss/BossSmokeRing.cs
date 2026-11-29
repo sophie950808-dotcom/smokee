@@ -6,7 +6,8 @@ using UnityEngine;
 /// - 朝「發射當下」玩家胸口的方向直線飛行，不追蹤，玩家可以閃避。
 /// - 碰到玩家：PlayerHealth.TakeDamage(傷害, DamageSource.SmokeRing) 後消失。
 /// - 撞到牆、地面等實心物件（Trigger 不算、BOSS 自己不算）或超過存在時間：消失。
-///   【A16】天上發射的菸圈落到地面時，留下 3 秒煙霧區（煙霧區是煙霧來源，可被口嚼錠清除）。
+///   天上發射的菸圈落到地面（朝上的面）時，通知 BossAttack 留下 3 秒煙霧區（A16-1；煙霧區是煙霧來源，可被口嚼錠清除）。
+///   打中玩家、撞到牆、超過存在時間都不會留下煙霧區。
 /// - （A14 決定）口嚼錠「不能」清除菸圈（只清天上菸圈落地留下的煙霧區）。菸圈本身「不是」煙霧來源（不增加暴露值）。
 /// - 遊戲暫停、「暫停計時」中會停在空中。
 /// Prefab：SmokeRing.prefab（A，放這支腳本，沒有碰撞體）裡面巢狀 SmokeRingVisual.prefab（B，外觀）。
@@ -21,7 +22,7 @@ public class BossSmokeRing : MonoBehaviour
     private float _hitRadius;
     private Transform _owner;
     private LayerMask _obstacleMask;
-    private bool _leaveZoneOnGround;
+    private Action<Vector3> _onLandedOnGround;
     private bool _launched;
     private bool _ended;
     private Action<BossSmokeRing> _onEnded;
@@ -32,10 +33,10 @@ public class BossSmokeRing : MonoBehaviour
     /// <summary>
     /// 【只給 BossAttack】發射。direction 會自動正規化；owner = BOSS 根物件（菸圈不會撞到 BOSS 自己）；
     /// onEnded = 菸圈消失時通知 BossAttack（用來算場上數量）。
-    /// leaveZoneOnGround：落地時留下煙霧區（天上發射用，A16 實作；A14 一律 false）。
+    /// onLandedOnGround：落到地面時呼叫（參數：落點），天上發射時由 BossAttack 傳入、用來生成煙霧區；null = 不留煙霧區（地面發射）。
     /// </summary>
     public void Launch(Vector3 direction, float speed, float damage, float lifetime, float hitRadius,
-                       Transform owner, LayerMask obstacleMask, bool leaveZoneOnGround, Action<BossSmokeRing> onEnded)
+                       Transform owner, LayerMask obstacleMask, Action<Vector3> onLandedOnGround, Action<BossSmokeRing> onEnded)
     {
         _direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : transform.forward;
         _speed = Mathf.Max(0f, speed);
@@ -44,7 +45,7 @@ public class BossSmokeRing : MonoBehaviour
         _hitRadius = Mathf.Max(0f, hitRadius);
         _owner = owner;
         _obstacleMask = obstacleMask;
-        _leaveZoneOnGround = leaveZoneOnGround;
+        _onLandedOnGround = onLandedOnGround;
         _onEnded = onEnded;
         _launched = true;
         transform.rotation = Quaternion.LookRotation(_direction);
@@ -86,9 +87,12 @@ public class BossSmokeRing : MonoBehaviour
         if (stepLength > 0f && TryFindObstacle(from, stepLength, out RaycastHit obstacle))
         {
             transform.position = obstacle.point;
-            if (_leaveZoneOnGround && obstacle.normal.y > 0.5f)
+            if (_onLandedOnGround != null && obstacle.normal.y > 0.5f)
             {
-                // TODO【A16】天上發射的菸圈落到地面：在 obstacle.point 生成 3 秒煙霧區（BossSmokeZone）
+                // 天上發射的菸圈落到地面（朝上的面，牆壁不算）：BossAttack 在落點生成煙霧區
+                Action<Vector3> landed = _onLandedOnGround;
+                _onLandedOnGround = null;
+                landed(obstacle.point);
             }
             End(null);
             return;

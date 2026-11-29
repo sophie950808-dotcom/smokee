@@ -34,7 +34,7 @@ public class Phase3Snapshot
     public List<ItemStack> Items = new List<ItemStack>();
 
     /// <summary>
-    /// 道具有沒有真的被記下來。false = C 的 Inventory 還沒提供讀取方法，Items 是空的（還原時不要動背包）。
+    /// 道具有沒有真的被記下來。false = 存快照時場景裡沒有背包，Items 是空的（還原時不要動背包）。
     /// </summary>
     public bool ItemsCaptured;
 
@@ -63,7 +63,7 @@ public class Phase3Snapshot
         string items;
         if (!ItemsCaptured)
         {
-            items = "（道具未記錄：等 C 的 Inventory 提供方法）";
+            items = "（道具未記錄：場景裡沒有背包）";
         }
         else if (Items.Count == 0)
         {
