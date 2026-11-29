@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// BOSS 的攻擊：地面、天上都吐同一種小菸圈；Final 物理攻擊（A16-2）。
+/// BOSS 的攻擊：地面、天上都吐同一種小菸圈；Final（菸全部捏熄）不吐菸圈，改用物理攻擊。
 /// （A14 決定）菸炮取消，改成和菸圈同一種東西：天上發射的菸圈落到地面時留下 3 秒煙霧區（BossSmokeZone，A16-1）。
 /// 口嚼錠清除菸圈與煙霧區由 ClearableSmoke（A13）負責。
 /// 掛在 BOSS 根物件，讀同一個物件上 BossController 的狀態決定要不要攻擊；遊戲暫停、「暫停計時」中不攻擊。
 /// 規格見 docs/INTERFACES.md 第 14 節。
-/// 【A14 完成】地面菸圈；【A16-1 完成】天上菸圈與煙霧區；【A16-2】物理攻擊。
+/// 【A14 完成】地面菸圈；【A16-1 完成】天上菸圈與煙霧區；【A16-2 完成】物理攻擊。
 /// </summary>
 public class BossAttack : MonoBehaviour
 {
@@ -63,6 +63,9 @@ public class BossAttack : MonoBehaviour
     private float _ringCooldown;
     private bool _warnedMissingPrefab;
     private bool _warnedMissingZonePrefab;
+    private bool _isWindingUp;
+    private float _windupRemaining;
+    private float _meleeCooldown;
     private readonly List<BossSmokeRing> _activeRings = new List<BossSmokeRing>();
     private readonly List<BossSmokeZone> _activeZones = new List<BossSmokeZone>();
 
@@ -84,14 +87,20 @@ public class BossAttack : MonoBehaviour
     /// </summary>
     public event Action<Vector3, float, float> OnSmokeZoneSpawned;
 
-#pragma warning disable 67 // A16-2 才會觸發
-
-    /// <summary>物理攻擊的預備動作開始時觸發。</summary>
+    /// <summary>物理攻擊的預備動作開始時觸發（Final，玩家在範圍內）。B 播舉手動畫，_meleeWindup 秒後揮下。</summary>
     public event Action OnMeleeWindup;
 
-    /// <summary>物理攻擊揮下時觸發。參數：有沒有打中玩家。</summary>
+    /// <summary>物理攻擊揮下時觸發。參數：有沒有打中玩家（揮下那一刻玩家還在範圍內才算打中）。</summary>
     public event Action<bool> OnMeleeSwing;
-#pragma warning restore 67
+
+    /// <summary>是否正在物理攻擊的預備動作中（開發者工具用）。</summary>
+    public bool IsMeleeWindingUp => _isWindingUp;
+
+    /// <summary>距離下一次可以物理攻擊還有幾秒（開發者工具用；預備中是揮下前的剩餘秒數）。</summary>
+    public float MeleeCooldownRemaining => Mathf.Max(0f, _isWindingUp ? _windupRemaining : _meleeCooldown);
+
+    /// <summary>物理攻擊距離（公尺，水平距離）。</summary>
+    public float MeleeRange => _meleeRange;
 
     private void Awake()
     {
@@ -116,6 +125,9 @@ public class BossAttack : MonoBehaviour
             // 剛進入會吐菸圈的狀態：重新計時（第一個菸圈在一個間隔之後）
             _lastState = state;
             _ringCooldown = _smokeRingInterval;
+            _isWindingUp = false;
+            _windupRemaining = 0f;
+            _meleeCooldown = 0f; // 進入 Final 降落完成後，玩家一靠近就開始第一次預備動作
         }
 
         if (!CanAct())
@@ -123,7 +135,7 @@ public class BossAttack : MonoBehaviour
             return;
         }
 
-        // 地面、天上都吐菸圈；天上吐的落到地面會留下煙霧區。TODO【A16-2】Final 改物理攻擊
+        // 地面、天上都吐菸圈；天上吐的落到地面會留下煙霧區。Final 不吐菸圈，改物理攻擊
         if (state == BossState.Ground || state == BossState.Sky)
         {
             _ringCooldown -= Time.deltaTime;
@@ -133,6 +145,74 @@ public class BossAttack : MonoBehaviour
                 FireSmokeRing(state == BossState.Sky);
             }
         }
+        else if (state == BossState.Final)
+        {
+            UpdateMelee(Time.deltaTime);
+        }
+    }
+
+    /// <summary>
+    /// 最終局面的物理攻擊：降落完成後，冷卻好了而且玩家在 _meleeRange 公尺內（水平距離）→ 預備 _meleeWindup 秒（OnMeleeWindup）
+    /// → 揮下（OnMeleeSwing）：那一刻玩家還在範圍內才扣 _meleeDamage HP。從這次揮下到下次揮下最快 _meleeInterval 秒。
+    /// </summary>
+    private void UpdateMelee(float deltaTime)
+    {
+        if (_controller.IsMovingVertically)
+        {
+            return; // 還在降落
+        }
+
+        if (_isWindingUp)
+        {
+            _windupRemaining -= deltaTime;
+            if (_windupRemaining > 0f)
+            {
+                return;
+            }
+
+            _isWindingUp = false;
+            _windupRemaining = 0f;
+            _meleeCooldown = Mathf.Max(0f, _meleeInterval - _meleeWindup);
+
+            bool hit = IsPlayerInMeleeRange();
+            if (hit)
+            {
+                _player.TakeDamage(_meleeDamage, DamageSource.BossMelee);
+            }
+            Debug.Log("[BossAttack] 物理攻擊揮下：" + (hit ? "打中玩家（" + _meleeDamage + "）" : "沒打中"), this);
+            OnMeleeSwing?.Invoke(hit);
+            return;
+        }
+
+        if (_meleeCooldown > 0f)
+        {
+            _meleeCooldown -= deltaTime;
+            return;
+        }
+
+        if (IsPlayerInMeleeRange())
+        {
+            _isWindingUp = true;
+            _windupRemaining = _meleeWindup;
+            Debug.Log("[BossAttack] 物理攻擊預備（" + _meleeWindup + " 秒後揮下）", this);
+            OnMeleeWindup?.Invoke();
+        }
+    }
+
+    /// <summary>玩家離 BOSS 中心的水平距離在 _meleeRange 內。</summary>
+    private bool IsPlayerInMeleeRange()
+    {
+        if (_player == null)
+        {
+            _player = FindFirstObjectByType<PlayerHealth>();
+            if (_player == null)
+            {
+                return false;
+            }
+        }
+        Vector3 offset = _player.transform.position - transform.position;
+        offset.y = 0f;
+        return offset.magnitude <= _meleeRange;
     }
 
     /// <summary>

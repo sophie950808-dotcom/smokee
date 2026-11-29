@@ -788,6 +788,12 @@ public class PhaseManager : MonoBehaviour
 
         TaskHint.ClearTask(PhaseHintSource);
 
+        // A16-2：吸菸 NPC 出現在街上（還不抽菸）。B16 之後可以在登場演出中移動他們
+        for (int i = 0; i < SmokerNPC.All.Count; i++)
+        {
+            SmokerNPC.All[i].Appear();
+        }
+
         SetPhase(GamePhase.Phase3);
 
         _bossFlowStage = BossFlowStage.Intro;
@@ -827,7 +833,9 @@ public class PhaseManager : MonoBehaviour
         OnRulesIntroRequested.Invoke();
     }
 
-    /// <summary>BOSS 戰正式開始（規則視窗關掉、開發者按鍵）：OnBossFightStarted → BossController.StartFight()。</summary>
+    /// <summary>
+    /// BOSS 戰正式開始（規則視窗關掉、開發者按鍵）：OnBossFightStarted → BossController.StartFight() → 吸菸 NPC 開始抽菸（A16-2）。
+    /// </summary>
     private void StartBossFight()
     {
         _bossFlowStage = BossFlowStage.Fight;
@@ -837,6 +845,15 @@ public class PhaseManager : MonoBehaviour
         if (BossController.Instance != null)
         {
             BossController.Instance.StartFight();
+        }
+
+        if (SmokerNPC.All.Count == 0)
+        {
+            Debug.LogWarning("[PhaseManager] 場景裡沒有吸菸 NPC（SmokerNPC），BOSS 不會進入最終局面（可以用開發者按鍵 L 模擬）。", this);
+        }
+        for (int i = 0; i < SmokerNPC.All.Count; i++)
+        {
+            SmokerNPC.All[i].BeginSmoking();
         }
     }
 

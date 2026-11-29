@@ -2,6 +2,13 @@
 
 > 更新日期：2026-11-30（A16-1）。依據 `docs/GDD_v3.1.md` 與 `docs/DECISIONS.md`。
 >
+> **A16-2 更新內容（2026-11-30）**
+> - `SmokerNPC` 完成（第 15 節）：第一、二階段藏起來，進入第三階段出現、BOSS 戰開始才抽菸；QTE（離開範圍也算失敗）；🆕 `OnQteProgress`、`OnBeganSmoking`、`IsVisible`、`IsSnuffed`、`StreetPoint`、`Appear()`、`DevSnuff()`
+> - 🆕 吸菸 NPC Prefab：`SmokerNPC_○○.prefab`（A）裡巢狀 `SmokerNPCVisual_○○.prefab`（B），4 位各一組
+> - BOSS 最終局面完成（第 14 節）：**捏熄最後一位那一下**才進入 Final（場景裡沒有吸菸 NPC 時不會進入）；物理攻擊（降落完成後、水平 3 公尺、預備 0.6 秒、揮下那一刻還在範圍內才打中）；🆕 `BossAttack.IsMeleeWindingUp`、`MeleeCooldownRemaining`、`MeleeRange`
+> - 進入 Final 時已經飛出去的菸圈、煙霧區**保留**到自然消失
+> - 標 🆕A16 = 這次新增
+>
 > **A16-1 更新內容（2026-11-30）**
 > - BOSS 天上狀態完成（第 14 節）：**開打先在天上**，天上 12 秒 ⇄ 地面 8 秒輪流，起飛／降落各 1.5 秒（狀態在開始移動時就切換）
 > - 高度等級：血量每 25% 一級（> 75% 第 0 級…），**回血超過門檻會升回去**；🆕 `SizeScale`、`CurrentHeight`、`TargetHeight`、`IsMovingVertically`、`DevToggleSkyGround()`
@@ -607,7 +614,7 @@ SmokeRing.prefab（A）         BossSmokeRing（沒有碰撞體，用程式判�
 - 🆕A16 BOSS 在天上時，自己的 7 公尺煙霧（`SmokeSource`，3D 距離）**碰不到地面上的玩家**；天上的威脅是菸圈與煙霧區（A 決定，維持現狀）。
 - 🆕A16 被打倒時停在當下的高度（倒下演出由 B 的結局處理）。
 - 在地面、🆕A16 天上時根物件**水平轉向玩家**（Inspector `_turnSpeed`，預設每秒 360 度）；開打前、被打倒後、暫停中不轉。B 的模型跟著根物件轉，模型的正面請朝 +Z。
-- 最後一位吸菸 NPC 被捏熄：BOSS 立刻降到地面 → `Final`（永久在地面、不回血、不吐菸圈、改物理攻擊；自己的 7 公尺煙霧保留）（A16）。
+- 🆕A16-2 **捏熄最後一位吸菸 NPC 的那一下**（`SmokerNPC.OnAnySnuffed` 而且 `SmokingCount == 0`，BOSS 在地面或天上）：狀態立刻變成 `Final`，在天上就用 1.5 秒降到地面；之後永久在地面、不切換、不回血、不吐菸圈、改物理攻擊、轉向玩家；自己的 7 公尺煙霧保留；任務提示「打倒大煙怪！」。已經飛出去的菸圈、煙霧區保留到自然消失。場景裡一開始就沒有吸菸 NPC 時**不會**進入 Final。
 - **打倒時（BossHealth 歸零）的順序**：`BossAttack.StopAndClearAll()`（停止攻擊、移除場上菸圈，不觸發口嚼錠特效）→ 停止冒煙 → 清掉 `Boss` 任務提示 → `OnStateChanged(Defeated)` → `GameManager.NotifyBossDefeated()`。
 - 遊戲暫停（Esc）、「暫停計時」中：BOSS 的狀態計時、吐菸圈、菸圈飛行全部停止（菸圈停在空中）。
 - 收到 `GameManager.OnPhase3Retry` 自己重設成 `Inactive`、滿血（A19）。
@@ -639,9 +646,11 @@ SmokeRing.prefab（A）         BossSmokeRing（沒有碰撞體，用程式判�
 | ✅A16 已刪除 `OnCannonFired` / `OnCannonLanded` | A14 決定菸炮取消（改成天上也吐菸圈） |
 | 🆕A16 `event Action<Vector3, float, float> OnSmokeZoneSpawned` | 天上的菸圈落地、留下煙霧區時。參數：位置、半徑、存在秒數 → B 落地特效、音效 |
 | 🆕A16 `int ActiveZoneCount { get; }` | 場上的煙霧區數量（開發者工具用） |
-| `event Action OnMeleeWindup` / `event Action<bool> OnMeleeSwing` | 物理攻擊：預備動作開始、揮下（參數：有沒有打中）（A16） |
+| `event Action OnMeleeWindup` / `event Action<bool> OnMeleeSwing` | 物理攻擊：預備動作開始、揮下（參數：有沒有打中）→ B 動畫 |
+| 🆕A16 `bool IsMeleeWindingUp` / `float MeleeCooldownRemaining` / `float MeleeRange` | 開發者工具用 |
 | `int ClearSmokeInRadius(Vector3 center, float radius)` | A13 起等於 `ClearableSmoke.ClearInRadius`（保留相容） |
 
+- 🆕A16-2 物理攻擊（Final）：**降落完成後**才開始；冷卻好了、玩家在 BOSS 中心**水平 3 公尺內** → 預備 0.6 秒（`OnMeleeWindup`）→ 揮下（`OnMeleeSwing`），**揮下那一刻玩家還在 3 公尺內才打中**，扣 10 HP（`DamageSource.BossMelee`）；揮下到下一次揮下最快 3 秒。
 - 小菸圈（A14）：BOSS 在地面、🆕A16 天上時，進入狀態 2 秒後吐第一個，之後每 2 秒一個。發射點 `RingMuzzle`，**朝「發射當下」玩家胸口（腳底往上 1 公尺）直線飛，不追蹤**。
 - 🆕A14 **菸圈和菸炮是同一種東西**：BOSS 在天上也吐同一種菸圈（同樣 8 HP、每 2 秒，從天上的高度斜斜往下飛）；🆕A16 **天上吐的菸圈落到地面（朝上的面）時留下 3 秒煙霧區**（`BossSmokeZone`，是煙霧來源、可被口嚼錠清除）。打中玩家、撞牆、飛超過存在時間（10 秒）都不留煙霧區。
 - 🆕A16 BOSS 被打倒時 `StopAndClearAll()` 也移除場上的煙霧區（不播口嚼錠特效）。
@@ -675,35 +684,47 @@ public static class ClearableSmoke {
 ```
 - 實作者：🆕A16 `BossSmokeZone`、DevTools 的 `FakeSmokeRing`（模擬煙霧區，測試口嚼錠半徑用，保留）。**A14 決定 `BossSmokeRing` 不實作**（口嚼錠不能清除菸圈）。
 
-## 15. 🆕 `SmokerNPC` `Scripts/Boss/SmokerNPC.cs`（擁有者：A，A16 完成）
+## 15. 🆕 `SmokerNPC` `Scripts/Boss/SmokerNPC.cs`（擁有者：A，🆕A16-2 完成）
 
-第三階段街上的 4 位吸菸者（爸爸、北友會兩位朋友、阿公）。實作 `IInteractable`，身上有 `SmokeSource`（半徑 4）。**和第二階段故事裡的 NPC 是不同物件**。
+第三階段街上的 4 位吸菸者（爸爸、北友會兩位朋友、阿公）。實作 `IQteInteractable`、`IInteractCondition`，身上有 `SmokeSource`（半徑 4、不受拒絕影響）。**和第二階段故事裡的 NPC 是不同物件**。
 
 | 成員 | 說明 |
 |---|---|
-| `static IReadOnlyList<SmokerNPC> All` | **C 的小地圖**顯示吸菸 NPC |
+| `static IReadOnlyList<SmokerNPC> All` | **C 的小地圖**顯示吸菸 NPC（藏起來的也在裡面，🆕A16 請看 `IsVisible`） |
 | `static int SmokingCount { get; }` | 還在抽菸的人數（BOSS 回血用） |
-| `static event Action<int> OnSmokingCountChanged` | |
-| `bool IsSmoking { get; }` | 小地圖圖示：false = 熄滅 |
-| `event Action<SmokerNPC> OnSnuffed` / `static event Action<SmokerNPC> OnAnySnuffed` | 被捏熄 → B 熄菸特效、C 小地圖 |
+| `static event Action<int> OnSmokingCountChanged` | 開始抽菸、被捏熄時。參數：目前人數 |
+| `bool IsSmoking { get; }` | 小地圖圖示：false = 熄滅（或還沒開始） |
+| 🆕A16 `bool IsSnuffed { get; }` | 已經被捏熄（永遠不能再抽） |
+| 🆕A16 `bool IsVisible { get; }` | 第一、二階段藏起來時 false（看不到、碰不到、不冒煙）。**小地圖只顯示 true 的** |
+| `event Action<SmokerNPC> OnSnuffed` / `static event Action<SmokerNPC> OnAnySnuffed` | 被捏熄 → B 熄菸特效、C 小地圖、A 的 BossController 判斷最終局面。static 事件：OnDisable 一定要取消監聽 |
+| 🆕A16 `event Action<SmokerNPC> OnBeganSmoking` | 開始抽菸 → B 點菸、拿菸動畫 |
 | `string DisplayName { get; }` | 例如「阿公」 |
-| `CanInteract` | 正在抽菸、BOSS 戰中 |
-| 🆕A13 `CanInteractFrom(Transform player)` | **實作 `IInteractCondition`**（A16）：玩家面向它（前方 90 度）且 2 公尺內 |
-| 🆕A13 `IsQteActive` | **實作 `IQteInteractable`**（A16）：`ActiveQte == this` |
+| 🆕A16 `Transform StreetPoint { get; }` | 第三階段站的位置（Inspector `_streetPoint`，B13 設定；留空 = NPC 原本的位置） |
+| `CanInteract` | 正在抽菸、看得到、BOSS 在地面或天上 |
+| `CanInteractFrom(Transform player)` | 實作 `IInteractCondition`：玩家面向它（角色前方 90 度）且 2 公尺內（水平距離） |
+| `IsQteActive` | 實作 `IQteInteractable`：`ActiveQte == this` |
 | `Interact()` | 開始 QTE（這一下算第 1 下） |
-| `void BeginSmoking()` | 【只給 A】BOSS 戰開始、重新挑戰時開始抽菸 |
+| 🆕A16 `void Appear()` | 【只給 PhaseManager】進入第三階段時：放到 `StreetPoint`、出現（還不抽菸） |
+| `void BeginSmoking()` | 【只給 PhaseManager】BOSS 戰正式開始時：放回 `StreetPoint`、開始抽菸（冒煙）。已捏熄的不會再抽 |
 | `void RegisterQtePress()` | 【只給 PlayerInteractor】QTE 期間每按一次 E |
+| 🆕A16 `void DevSnuff()` | 【只給 A 的 DevTools】直接捏熄（QTE 中就當作成功），需要 devMode |
+
+- Inspector `_hiddenUntilPhase3`（預設勾選）：第一、二階段藏起來（關掉根物件的碰撞體、所有子物件）。
+- 🆕A16 **B16 預留接口**：現在進入第三階段時直接出現在 `StreetPoint`。B16 的登場演出（`OnBossIntroRequested`）可以移動 NPC 的根物件（從吸菸室跑到 `StreetPoint`）；BOSS 戰開始時 A 會再把他放回 `StreetPoint` 一次，確保位置正確。
+- 🆕A16 Prefab（`Assets/_Project/Prefabs/Smokers/`）：`SmokerNPC_Dad／FriendA／FriendB／Grandpa.prefab`（A：SmokerNPC、SmokeSource、膠囊碰撞體）裡巢狀 **`SmokerNPCVisual_○○.prefab`（B）**；建立方式 `Tools/Smokee/A - A16 建立吸菸 NPC Prefab`。B 只改 Visual，不要加碰撞體或邏輯腳本。
 
 ### QTE（連打 E）
 | 成員 | 說明 |
 |---|---|
 | `static SmokerNPC ActiveQte { get; }` | 正在 QTE 的那位；沒有時 null |
 | `int QtePresses { get; }` / `int QteRequired { get; }` | 已按幾下／要幾下（5） |
-| `float QteTimeRemaining { get; }` / `float QteDuration { get; }` | 剩幾秒／總共幾秒（2） |
+| `float QteTimeRemaining { get; }` / `float QteDuration { get; }` | 剩幾秒／總共幾秒（2）。**剩餘時間請每幀讀這個**（沒有每幀的事件） |
 | `static event Action<SmokerNPC> OnQteStarted` | **C 的 QteBarUI 顯示** |
+| 🆕A16 `static event Action<SmokerNPC, int, int> OnQteProgress` | 每按一下 E（包含開始的第一下）。參數：NPC、已按幾下、總共幾下 → QteBarUI 更新進度 |
 | `static event Action<SmokerNPC, bool> OnQteEnded` | 參數：是否成功 → QteBarUI 隱藏 |
 
-- 第一下 E 開始 QTE 並算 1 下；QTE 期間不能移動、可以轉視角；被 BOSS 打中不中斷；超過時間失敗、進度歸零、可以馬上重試。
+- 第一下 E 開始 QTE 並算 1 下；QTE 期間不能移動、可以轉視角；被 BOSS 打中不中斷。
+- 🆕A16 **失敗**（進度歸零、可以馬上重試）：超過時間、**玩家離開範圍或沒有面向 NPC**（轉視角轉開也算）、BOSS 戰不在進行（被打倒、遊戲結束）、NPC 被停用。暫停中、「暫停計時」中倒數停住。
 - E 鍵由 PlayerInteractor 讀，透過 `IQteInteractable.RegisterQtePress()` 交給正在 QTE 的 NPC（第 2 節）。**C 只負責顯示，不讀 E。**
 - QTE 期間鎖移動由 PlayerInteractor 負責（key `"Qte"`），SmokerNPC 不用自己鎖。
 
@@ -812,7 +833,7 @@ public static class ScoreCalculator {
 - 顯示期間 `SetControlLock("RulesIntro", true)`、`SetTimerPaused("RulesIntro", true)`。
 
 ### 🆕 `QteBarUI`（擁有者：C，C12）
-- 監聽 `SmokerNPC.OnQteStarted` / `OnQteEnded`；顯示期間每幀讀 `SmokerNPC.ActiveQte` 的 `QtePresses / QteRequired`、`QteTimeRemaining / QteDuration`。
+- 監聽 `SmokerNPC.OnQteStarted` / 🆕A16 `OnQteProgress(NPC, 已按, 總共)` / `OnQteEnded(NPC, 成功)`；剩餘時間每幀讀 `SmokerNPC.ActiveQte` 的 `QteTimeRemaining / QteDuration`。
 
 ### 🆕 `BossHealthBar`（擁有者：C，C12）
 - 監聽 `PhaseManager.OnBossFightStarted` 顯示、`BossHealth.OnBossDefeated` 隱藏；`BossHealth.OnBossHpChanged(目前, 最大)` 更新。
@@ -833,7 +854,7 @@ public static class ScoreCalculator {
 - `HealthItemData` 欄位至少：`ItemType Type`、`string DisplayName`、`Sprite Icon`、`string InfoText`。
 
 ### `MiniMap`（擁有者：C，C13）
-- 菸怪 `SmokeMonster.All`；吸菸室：Inspector 拖場景物件；寶箱 `TreasureChest.Instance`（`IsRevealed` 才顯示，或監聽 `PhaseManager.OnTreasureMapObtained`）；第三階段 `SmokerNPC.All`（`IsSmoking` false 熄滅）。不顯示求救 NPC。
+- 菸怪 `SmokeMonster.All`；吸菸室：Inspector 拖場景物件；寶箱 `TreasureChest.Instance`（`IsRevealed` 才顯示，或監聽 `PhaseManager.OnTreasureMapObtained`）；第三階段 `SmokerNPC.All`（🆕A16 **只顯示 `IsVisible` 的**；`IsSmoking` false 熄滅）。不顯示求救 NPC。
 
 ### `ResultUI`、暫停選單（擁有者：C，C14）
 - `OnGameEnded`：`ScoreResult.CanRetryFromPhase3` 為 true 才顯示「從第三階段重新挑戰」→ `GameManager.RetryFromPhase3()`；收到 `OnPhase3Retry` 隱藏。
@@ -916,8 +937,8 @@ public static class ScoreCalculator {
        噴霧 → PlayerEffects.TryUseItem(Spray) ⇒ OnSprayFired（B 特效）→ BossHealth.TakeDamage(7.5, Spray)
        對 SmokerNPC 按 E → QTE ⇒ SmokerNPC.OnQteStarted（C 進度條）
          成功 ⇒ OnQteEnded(true) ⇒ OnAnySnuffed ⇒ OnSmokingCountChanged
-[A] SmokingCount = 0 → BossController 立刻降落 ⇒ OnStateChanged(Final)
-    不回血、不吐煙；玩家 3 公尺內每 3 秒物理攻擊 ⇒ OnMeleeWindup ⇒ OnMeleeSwing
+[A] 捏熄最後一位（SmokingCount = 0）→ BossController 立刻降落 ⇒ OnStateChanged(Final)
+    不回血、不吐菸圈（7 公尺煙霧保留）；降落後玩家 3 公尺內 ⇒ OnMeleeWindup ⇒ 0.6 秒 ⇒ OnMeleeSwing（每 3 秒最多一次）
     TaskHint「打倒大煙怪！」
 [A] BossHealth 歸零 ⇒ OnBossDefeated（C 血條隱藏）
     → BossController：停止攻擊、清掉場上菸圈、停止冒煙 ⇒ OnStateChanged(Defeated)
@@ -1008,7 +1029,7 @@ public static class ScoreCalculator {
 | 天上高度（4 級）／體型（4 級）／起飛降落秒數 | 12、10、8、6 公尺【暫定】／1、0.85、0.7、0.55【暫定】／1.5【暫定】 | BossController |
 | 菸圈（地面、天上共用）：間隔／傷害／速度／存在時間／命中半徑／瞄準高度 | 2／8／6／10（A16-1 從 4 改）／0.8／1【後四個暫定】 | BossAttack |
 | 天上菸圈落地的煙霧區：時間／半徑 | 3／3【半徑暫定】 | BossAttack |
-| 物理攻擊：距離／間隔／傷害／預備時間 | 3／3／10／0.6【暫定】 | BossAttack |
+| 物理攻擊：距離（水平）／間隔／傷害／預備時間 | 3／3／10／0.6【暫定】 | BossAttack |
 | QTE：距離／角度／次數／時間 | 2／90／5／2 | SmokerNPC |
 | 用時分：滿分時間／每 30 秒扣 10（依秒數比例、四捨五入到整數） | 480／30／10 | ScoreCalculator（static，用常數；A20 再決定要不要搬到 Inspector） |
 | 評分權重 | 0.6／0.4 | ScoreCalculator（常數） |

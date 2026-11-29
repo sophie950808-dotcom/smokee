@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -29,6 +30,7 @@ public class DevHotkeys : MonoBehaviour
         "── BOSS（A14）──\n" +
         "9 開始 BOSS 戰（只在停在登場／規則視窗時需要）　0 BOSS 扣 30 血\n" +
         "- 玩家無敵 開／關　G 強制切換 BOSS 地面／天上（A16）\n" +
+        "K 捏熄最近的一位吸菸 NPC　L 捏熄全部（→ 最終局面）\n" +
         "── 拒絕幫忙（A15）──\n" +
         "[ 開始拒絕效果　] 結束拒絕效果\n" +
         "\\ 在玩家前方生成一隻菸怪\n" +
@@ -174,6 +176,16 @@ public class DevHotkeys : MonoBehaviour
             }
             return;
         }
+        if (keyboard.kKey.wasPressedThisFrame)
+        {
+            SnuffSmokers(false);
+            return;
+        }
+        if (keyboard.lKey.wasPressedThisFrame)
+        {
+            SnuffSmokers(true);
+            return;
+        }
         if (keyboard.minusKey.wasPressedThisFrame)
         {
             PlayerHealth playerHealth = GetPlayerHealth();
@@ -269,6 +281,51 @@ public class DevHotkeys : MonoBehaviour
         {
             phaseManager.DevSetRefusal(false);
         }
+    }
+
+    /// <summary>
+    /// A16-2：K 捏熄離玩家最近、還在抽菸的一位；L 捏熄全部（捏熄最後一位時 BOSS 進入最終局面）。
+    /// 走 SmokerNPC 的正式捏熄流程（事件照常觸發），只有 BOSS 戰開始後（NPC 在抽菸）才有效。
+    /// </summary>
+    private void SnuffSmokers(bool all)
+    {
+        List<SmokerNPC> smoking = new List<SmokerNPC>();
+        foreach (SmokerNPC npc in SmokerNPC.All)
+        {
+            if (npc != null && npc.IsSmoking)
+            {
+                smoking.Add(npc);
+            }
+        }
+        if (smoking.Count == 0)
+        {
+            Debug.LogWarning("[DevHotkeys] 沒有正在抽菸的吸菸 NPC（BOSS 戰還沒開始，或已經全部捏熄）。場景沒有吸菸 NPC 時請執行選單 Tools/Smokee/A - A16 放置吸菸 NPC 測試物件。", this);
+            return;
+        }
+
+        if (all)
+        {
+            foreach (SmokerNPC npc in smoking)
+            {
+                npc.DevSnuff();
+            }
+            return;
+        }
+
+        PlayerHealth playerHealth = GetPlayerHealth();
+        Vector3 playerPosition = playerHealth != null ? playerHealth.transform.position : Vector3.zero;
+        SmokerNPC nearest = null;
+        float nearestDistance = float.MaxValue;
+        foreach (SmokerNPC npc in smoking)
+        {
+            float distance = (npc.transform.position - playerPosition).sqrMagnitude;
+            if (distance < nearestDistance)
+            {
+                nearestDistance = distance;
+                nearest = npc;
+            }
+        }
+        nearest.DevSnuff();
     }
 
     /// <summary>A17：O 直接打開寶箱。先補齊條件（淨化 60%、藏寶圖），再走寶箱的正式互動流程。</summary>

@@ -32,11 +32,11 @@
 - DialogueUI.Show(lines, onFinished)、DialogueData（台詞資料）、DialogueLine（GameTypes 裡）；對話用滑鼠左鍵或空白鍵翻頁
 - HelpPromptUI.Show(question, onAccept, onRefuse)；「按 E」提示：PlayerInteractor.OnFocusChanged
 - RulesIntroWindow：監聽 PhaseManager.OnRulesIntroRequested，點擊後呼叫 PhaseManager.NotifyRulesIntroClosed()（A14 已串接：關掉後 BOSS 戰開始）。（A17：還沒有人監聽時 A 會自動跳過視窗；一旦監聽就一定要在關掉時呼叫 NotifyRulesIntroClosed()，否則 BOSS 戰不會開始）規則視窗內容提醒：菸炮已取消，BOSS 在地面和天上都吐菸圈（天上的菸圈落地會留下煙霧區），口嚼錠可清除 15 公尺內的煙霧區（不能清除菸圈）。（A16-1）BOSS 開打先在天上，天上 12 秒、地面 8 秒輪流；BOSS 在天上時近戰打不到，只能用噴霧
-- QteBarUI：監聽 SmokerNPC.OnQteStarted／OnQteEnded，每幀讀 SmokerNPC.ActiveQte 的 QtePresses、QteRequired、QteTimeRemaining、QteDuration
+- QteBarUI：監聽 SmokerNPC.OnQteStarted／OnQteProgress(NPC, 已按幾下, 總共幾下)／OnQteEnded(NPC, 是否成功)（A16-2 完成），剩餘時間每幀讀 SmokerNPC.ActiveQte 的 QteTimeRemaining、QteDuration（沒有每幀的事件）。QTE 失敗（超時、離開範圍）後玩家可以馬上重試，會再觸發一次 OnQteStarted
 - BossHealthBar：PhaseManager.OnBossFightStarted 顯示、BossHealth.OnBossHpChanged(目前, 最大) 更新、BossHealth.OnBossDefeated 隱藏（A14 已完成，BOSS 最大血量 150；回血也會觸發 OnBossHpChanged；A16-1 起 BOSS 每 1 秒自動回血一次，血條會往回漲）
 - 背包：監聽 ItemRewards.OnItemGranted 加道具；右鍵前檢查 PlayerController.IsActionAllowed(PlayerAction.UseItem)，滾輪切換也要先檢查同一個條件（新手教學期間會自動鎖住）；呼叫 PlayerEffects.TryUseItem(type)，回傳 Consumed 才減 1（噴霧回傳 UsedNotConsumed，永遠不扣）；噴霧冷卻讀 SprayCooldownRemaining ／ SprayCooldown。「第三階段才能使用」由 A 自動用 TaskHint.ShowToast 顯示，背包不用再顯示；想做音效或圖示抖動可以聽 PlayerEffects.OnItemUseRejected(道具, 結果, 原因文字)。ItemType 只剩 NicotinePatch、NicotineGum、NicotineSpray。背包要提供 GetCount(ItemType)；重新挑戰的背包快照由 A 的 Phase3Checkpoint 保存，背包不用自己記（SetCount 等介面待 A 確認，見第 22 節）
 - （A12 新手教學已完成）任務提示請用 TaskHint.CurrentTask／OnTaskChanged 顯示，HUD 沒顯示的話玩家看不到教學步驟（C10）；教學期間 UseItem 會被鎖住
-- 小地圖：SmokeMonster.All、TreasureChest.Instance.IsRevealed／PhaseManager.OnTreasureMapObtained、SmokerNPC.All（IsSmoking）
+- 小地圖：SmokeMonster.All、TreasureChest.Instance.IsRevealed／PhaseManager.OnTreasureMapObtained、SmokerNPC.All（A16-2：只顯示 IsVisible 為 true 的，第一、二階段吸菸 NPC 是藏起來的；IsSmoking false = 熄滅）
 - （A17 寶箱已完成）寶箱給噴霧是透過 ItemRewards.Grant，A 進入第三階段時用背包的 GetCount 存快照，背包的名稱與方法不要改。淨化不足時的「路上好像還有還沒消除的煙怪」是 TaskHint.ShowToast，HUD 要監聽 TaskHint.OnToast 才看得到（C10）
 - PlayerHealth.OnHpChanged、ExposureSystem.OnWarningChanged（不變）；RouteManager.Instance.ChooseRoute(...)（不變）
 注意：標記 [Obsolete] 的舊名稱（RemainingTime）會出現黃色警告；RoundDuration、OnFinalMinute、ScoreResult.RemainingSeconds、PlayerEffects.ApplyItem、舊道具 NicotineInhaler／Champix／Bupropion 已經刪除，不要再用，也不要自己刪 A 的程式。INTERFACES.md 還沒寫到的，請提醒我去找 A。

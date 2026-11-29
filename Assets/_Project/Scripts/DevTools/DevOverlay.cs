@@ -335,6 +335,11 @@ public class DevOverlay : MonoBehaviour
             {
                 qteText += "（" + fake.Presses + "/" + fake.RequiredPresses + " 下，剩 " + fake.TimeRemaining.ToString("F1") + " 秒）";
             }
+            else if (_playerInteractor.CurrentQteTarget is SmokerNPC smoker && smoker != null)
+            {
+                qteText += "（" + smoker.DisplayName + " " + smoker.QtePresses + "/" + smoker.QteRequired
+                           + " 下，剩 " + smoker.QteTimeRemaining.ToString("F1") + " / " + smoker.QteDuration.ToString("F1") + " 秒）";
+            }
         }
 
         return "互動目標：" + targetText + "　QTE 中：" + qteText + "\n";
@@ -396,9 +401,50 @@ public class DevOverlay : MonoBehaviour
                        + "　煙霧區 " + _bossAttack.ActiveZoneCount + " 個";
         }
 
-        return "BOSS：" + state + switchText + "　" + heightText + "\n" +
+        string meleeText = "";
+        if (state == BossState.Final && _bossAttack != null)
+        {
+            meleeText = "　物理攻擊（" + _bossAttack.MeleeRange.ToString("0.#") + " 公尺）："
+                        + (boss.IsMovingVertically ? "降落中"
+                           : _bossAttack.IsMeleeWindingUp ? "預備中，" + _bossAttack.MeleeCooldownRemaining.ToString("F1") + " 秒後揮下"
+                           : _bossAttack.MeleeCooldownRemaining > 0f ? "冷卻 " + _bossAttack.MeleeCooldownRemaining.ToString("F1") + " 秒"
+                           : "可以攻擊（等玩家靠近）");
+        }
+
+        return "BOSS：" + state + switchText + "　" + heightText + meleeText + "\n" +
                "　血量 " + hpText + "　回血 " + regenText + "　抽菸人數 " + SmokerNPC.SmokingCount
-               + "　菸圈：" + ringText + "\n";
+               + "　菸圈：" + ringText + "\n" +
+               GetSmokerText();
+    }
+
+    /// <summary>A16-2：每位吸菸 NPC 的狀態（藏起來／待命／抽菸中／已熄）與 QTE 進度。</summary>
+    private static string GetSmokerText()
+    {
+        if (SmokerNPC.All.Count == 0)
+        {
+            return "吸菸 NPC：N/A（場景裡沒有）\n";
+        }
+
+        string text = "吸菸 NPC：";
+        for (int i = 0; i < SmokerNPC.All.Count; i++)
+        {
+            SmokerNPC npc = SmokerNPC.All[i];
+            if (npc == null)
+            {
+                continue;
+            }
+            string status = !npc.IsVisible ? "藏起來"
+                            : npc.IsSnuffed ? "已熄"
+                            : npc.IsSmoking ? "抽菸中"
+                            : "待命";
+            text += (i > 0 ? "　" : "") + npc.DisplayName + " " + status;
+        }
+
+        SmokerNPC qte = SmokerNPC.ActiveQte;
+        text += "\n　QTE：" + (qte != null
+            ? qte.DisplayName + " " + qte.QtePresses + "/" + qte.QteRequired + " 下，剩 " + qte.QteTimeRemaining.ToString("F1") + " 秒"
+            : "（沒有）");
+        return text + "\n";
     }
 
     private static string FormatTime(float seconds)

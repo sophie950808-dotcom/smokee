@@ -67,6 +67,11 @@
   - 🆕（A16-1）天上的菸圈沒打中、落到地面時留下 3 秒煙霧區：A 的 `SmokeZone.prefab` 裡巢狀 **`SmokeZoneVisual.prefab`（B）**，B 只改這個 Visual（暫時是深灰色圓盤，半徑 3 公尺，大小可讀根物件 `BossSmokeZone.Radius`）；落地瞬間的特效、音效接 `BossAttack.OnSmokeZoneSpawned(位置, 半徑, 秒數)`
   - （A14）BOSS 在地面、天上（A16-1）時根物件都會水平轉向玩家（紅色小方塊 `DevNose` 是 A 暫時標示正面用，不用理它，換正式模型後 A 會刪掉）：`BossVisual.prefab` 的模型正面請朝 +Z
   - 監聽 `PhaseManager.OnBossIntroRequested` 播登場 → `PhaseManager.NotifyBossIntroFinished()`（重新挑戰會再播一次）
+  - 🆕（A16-2）**吸菸 NPC**：Prefab 在 `Assets/_Project/Prefabs/Smokers/`，4 位各一組：`SmokerNPC_Dad／FriendA／FriendB／Grandpa.prefab`（A）裡巢狀 **`SmokerNPCVisual_○○.prefab`（B，只改這 4 個 Visual）**
+    - B13：把 4 個 `SmokerNPC_○○.prefab` 放進 GameScene 的街上（彼此距離 > 4 公尺，煙霧才不會重疊），或在各自 Inspector 的「街上位置」（`_streetPoint`）拖一個空物件。他們第一、二階段會自己藏起來，進入第三階段才出現
+    - 動畫、特效：`SmokerNPC.OnBeganSmoking`（BOSS 戰開始時點菸）、`OnSnuffed`（菸被捏熄）
+    - B16 預留接口：登場演出時可以移動吸菸 NPC 的根物件（從吸菸室跑到 `StreetPoint`）；BOSS 戰開始時 A 會再把他們放回 `StreetPoint`
+  - 🆕（A16-2）最終局面的物理攻擊動畫：`BossAttack.OnMeleeWindup`（預備 0.6 秒）、`OnMeleeSwing(有沒有打中)`；最終局面時 `OnStateChanged(Final)`（在天上會先降落）
   - 監聽 `BossController.OnStateChanged`、`OnSizeLevelChanged`、`BossHealth.OnBossDamaged`、`BossAttack` 的事件、`PlayerEffects.OnSprayFired(起點, 終點, 有沒有打中)`、口嚼錠清除特效聽 `ClearableSmoke.OnCleared(中心, 半徑)`（A13 起取代 `BossAttack.OnSmokeCleared`）
   - 監聽 `PhaseManager.OnEndingRequested` 播結局 → `PhaseManager.NotifyEndingFinished()`（A14：**一監聽就一定要在播完時呼叫**，否則遊戲不會結算；沒有人監聽時 A 會直接結算）
   - 受擊特效：`BossHealth.OnBossDamaged(傷害, 來源)`，來源 `DamageSource.PlayerMelee`（近戰）／`Spray`（噴霧）

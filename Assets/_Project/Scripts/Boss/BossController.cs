@@ -10,7 +10,7 @@ using UnityEngine;
 /// 規格見 docs/INTERFACES.md 第 14 節。
 /// 【A14 完成】Inactive → Intro → Ground → Defeated。
 /// 【A16-1 完成】開打先在天上、天上 12 秒 ⇄ 地面 8 秒輪流（起飛、降落各 1.5 秒）、高度等級（血量每 25% 一級，回血會升回去）。
-/// 【A16-2】Final（菸全部捏熄）。【A19】重新挑戰重設。
+/// 【A16-2 完成】最後一位吸菸 NPC 被捏熄 → Final（立刻降落、永久在地面）。【A19】重新挑戰重設。
 /// </summary>
 public class BossController : MonoBehaviour
 {
@@ -151,6 +151,16 @@ public class BossController : MonoBehaviour
             _health.OnBossDefeated += HandleBossDefeated;
             _health.OnBossHpChanged += HandleBossHpChanged;
         }
+    }
+
+    private void OnEnable()
+    {
+        SmokerNPC.OnAnySnuffed += HandleSmokerSnuffed;
+    }
+
+    private void OnDisable()
+    {
+        SmokerNPC.OnAnySnuffed -= HandleSmokerSnuffed;
     }
 
     private void OnDestroy()
@@ -304,9 +314,39 @@ public class BossController : MonoBehaviour
         }
     }
 
-    /// <summary>最終局面（菸全部捏熄）。【A16-2 實作】永久在地面、不回血、改用物理攻擊。</summary>
+    /// <summary>最終局面（菸全部捏熄）：永久在地面、轉向玩家。不回血（BossHealth）、物理攻擊（BossAttack）。</summary>
     private void UpdateFinal(float deltaTime)
     {
+        FacePlayer(deltaTime);
+    }
+
+    /// <summary>
+    /// 有人被捏熄：如果已經沒有人在抽菸（捏熄了最後一位），而且 BOSS 在地面或天上 → 進入最終局面。
+    /// 場景裡一開始就沒有吸菸 NPC 時不會進入（只有「捏熄」那一下才會觸發）。
+    /// </summary>
+    private void HandleSmokerSnuffed(SmokerNPC npc)
+    {
+        if (Instance != this || SmokerNPC.SmokingCount > 0)
+        {
+            return;
+        }
+        if (_state != BossState.Ground && _state != BossState.Sky)
+        {
+            return;
+        }
+        EnterFinal();
+    }
+
+    /// <summary>
+    /// 進入最終局面：在天上就立刻用 _flyDuration 秒降到地面；之後永久停在地面、不再切換、不回血、不吐菸圈、改用物理攻擊。
+    /// 自己的 7 公尺煙霧保留。任務提示改成「打倒大煙怪！」。
+    /// </summary>
+    private void EnterFinal()
+    {
+        _stateTimeRemaining = 0f;
+        MoveToHeight(0f);
+        TaskHint.SetTask(BossHintSource, _finalHint);
+        SetState(BossState.Final);
     }
 
     /// <summary>設定要去的高度，並算出移動速度（不管距離多遠都花 _flyDuration 秒）。</summary>
@@ -333,7 +373,7 @@ public class BossController : MonoBehaviour
         transform.position = _groundPosition + Vector3.up * _currentHeight;
     }
 
-    /// <summary>水平轉向玩家（最多每秒 _turnSpeed 度）。地面、天上使用；【A16-2】Final 也要轉。</summary>
+    /// <summary>水平轉向玩家（最多每秒 _turnSpeed 度）。地面、天上、Final 使用。</summary>
     private void FacePlayer(float deltaTime)
     {
         if (_player == null)
