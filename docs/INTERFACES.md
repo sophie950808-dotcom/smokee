@@ -1,6 +1,13 @@
 # INTERFACES.md — 共用介面規格（v3.1／第二次檢核）
 
-> 更新日期：2026-11-27（A15）。依據 `docs/GDD_v3.1.md` 與 `docs/DECISIONS.md`。
+> 更新日期：2026-11-30（A17）。依據 `docs/GDD_v3.1.md` 與 `docs/DECISIONS.md`。
+>
+> **A17 更新內容（2026-11-30）**
+> - `TreasureChest` 完成（第 13 節）；Prefab 結構：`TreasureChest.prefab`（A）裡巢狀 `TreasureChestVisual.prefab`（B）
+> - **沒有人監聽 `OnBossIntroRequested`／`OnRulesIntroRequested` 時自動跳過**（第 4 節，取代 A14 的「停在那一步」）
+> - PhaseManager：🆕 `DevPrepareTreasureChest()`；開發者跳到第三階段時背包沒有噴霧會補一個
+> - 第三階段快照現在會記下背包的三種道具（第 22 節，讀 C 的 `Inventory.GetCount`）
+> - 標 🆕A17 = 這次新增
 >
 > **A15 更新內容（2026-11-27）**
 > - SmokeSource 完成（第 11 節）：🆕 `SetRadiusModifier`／`RemoveRadiusModifier`（key 倍率）、🆕 `OnRadiusChanged`、🆕 `ResetRefusalState`；有 `SmokeMonster` 的物件**自動** `AffectedByRefusal = true`
@@ -42,7 +49,7 @@
 > 「擁有者」= 唯一可以修改這支檔案的人。
 > 標 🆕 = 這次新增；標 ⚠️Obsolete = 已標記即將移除（還能用，但會出現黃色警告，見第 20 節）。
 > 「A 已建空殼」= A10 已經建立檔案、名稱都對，但內容由後面的任務（A11–A17）才完成。
-> A10 已建空殼的檔案：`PhaseManager`、`TutorialManager`、`TaskHint`、`ItemRewards`、`TreasureChest`、`BossController`、`BossHealth`、`BossAttack`、`SmokerNPC`、`PlayerEffects`（A13 已完成）。
+> A10 已建空殼的檔案：`PhaseManager`、`TutorialManager`、`TaskHint`、`ItemRewards`、`TreasureChest`（A17 已完成）、`BossController`、`BossHealth`、`BossAttack`、`SmokerNPC`、`PlayerEffects`（A13 已完成）。
 > 空殼的方法現在只會印出 Log；**B、C 可以先照名稱寫程式、可以編譯**，實際效果等 A 的對應任務完成。
 > B、C 負責的新類別（StoryEventDirector、DialogueUI 等，第 17 節）A 不建空殼，由各自的任務建立。
 
@@ -291,8 +298,8 @@ public interface IQteInteractable : IInteractable {
 | `event Action<bool> OnHelpRefusedChanged` | true = 開始拒絕（NPC 開始跟著玩家、菸怪外觀改「打不掉」）；false = 接下任務，恢復 |
 | 🆕A15 `event Action<int, string> OnRefusalNpcLine` | 參數：事件編號、台詞。拒絕當下（**含再拒絕一次**）→ **B 讓跟著玩家的 NPC 說這句**，講完呼叫 `NotifyRefusalNpcLineFinished()`。⚠️ **一監聽就一定要回報**，不然警告文字不會出現；沒有人監聽時 PhaseManager 自己用 Toast 顯示台詞，3 秒後接著顯示警告 |
 | `event Action OnTreasureMapObtained` | 小地圖顯示寶箱（C）、寶箱發光（B 可選） |
-| `event Action OnBossIntroRequested` | **B 播 BOSS 登場動畫**（大煙怪衝上天、吸菸者散開）；進入第三階段時發出，重新挑戰時也會再發一次 |
-| `event Action OnRulesIntroRequested` | **C 顯示第三階段規則介紹視窗**（B 呼叫 `NotifyBossIntroFinished()` 之後） |
+| `event Action OnBossIntroRequested` | **B 播 BOSS 登場動畫**（大煙怪衝上天、吸菸者散開）；進入第三階段時發出，重新挑戰時也會再發一次。⚠️A17 **一監聽就一定要呼叫 `NotifyBossIntroFinished()`** |
+| `event Action OnRulesIntroRequested` | **C 顯示第三階段規則介紹視窗**（B 呼叫 `NotifyBossIntroFinished()` 之後）。⚠️A17 **一監聽就一定要在關掉時呼叫 `NotifyRulesIntroClosed()`** |
 | `event Action OnBossFightStarted` | 規則視窗關掉，BOSS 戰正式開始（緊接著 `BossController.StartFight()`） |
 | `event Action OnEndingRequested` | BOSS 被打倒 → **B 播結局動畫**（遺言對話、綠色無煙城市）。🆕A14 **只要有人監聽，PhaseManager 就會等 `NotifyEndingFinished()` 才結算；沒有人監聽時直接勝利結算**（B17 接上之前） |
 
@@ -309,6 +316,7 @@ public interface IQteInteractable : IInteractable {
 | `void NotifyRulesIntroClosed()` | C 的 RulesIntroWindow | 玩家點擊關掉視窗 → `OnBossFightStarted` → `BossController.StartFight()`。只在規則視窗顯示中有效 |
 | `void NotifyEndingFinished()` | B 的結局演出 | 結局動畫播完 → 勝利結算（Ending 階段才有效） |
 | `void EnterPhase3()` | 【只給 A 的 TreasureChest】 | 寶箱打開（第二階段、拿到藏寶圖後才有效，只有第一次有效） |
+| 🆕A17 `bool DevPrepareTreasureChest()` | 【只給 A 的 DevTools】 | 補齊開寶箱條件（淨化 600、藏寶圖），只在第一、二階段有效；之後 DevTools 呼叫 `TreasureChest.Interact()` |
 | `void DevJumpToPhase3()` / `void DevSetEventGapRemaining(float)` / 🆕A14 `void DevStartBossFight()` / 🆕A15 `void DevSetRefusal(bool)` | 【只給 A 的 DevTools】 | 開發者快捷鍵（`DevStartBossFight`：跳過登場與規則視窗，直接開始 BOSS 戰；`DevSetRefusal`：不檢查事件順序，直接開始／結束拒絕狀態，效果和真的拒絕相同，第三階段以前有效） |
 
 - 編號不對、順序不對（例如還沒接受就完成、空檔中回報）的呼叫會被忽略並在 Console 印黃色警告。
@@ -328,7 +336,7 @@ public interface IQteInteractable : IInteractable {
   - PhaseManager 的 `Awake`、`OnDestroy` 呼叫 `SmokeSource.ResetRefusalState()`：重新開始、重新挑戰、回主選單後不會殘留
 - 事件三完成 → `HasTreasureMap = true`、`OnTreasureMapObtained`、任務提示「到吸菸室旁的寶箱看看」。
 - 進入第三階段（`EnterPhase3`）：教學與三個事件視為完成 → `GameManager.LockPurificationForPhase3()`（60%）→ **第一次進入時存下快照**（第 22 節）→ 清掉 `Phase` 任務提示 → `OnPhaseChanged(Phase3)` → `BossController.BeginIntro()` → `OnBossIntroRequested`。
-- 🆕A14 BOSS 戰開場順序固定：登場（等 B 的 `NotifyBossIntroFinished`）→ 規則視窗（等 C 的 `NotifyRulesIntroClosed`）→ 戰鬥。**沒有人接登場或規則視窗時不會自動跳過**（印黃色警告，停在那一步；開發者按 9）。
+- BOSS 戰開場順序固定：登場（等 B 的 `NotifyBossIntroFinished`）→ 規則視窗（等 C 的 `NotifyRulesIntroClosed`）→ 戰鬥。🆕A17 **沒有人監聽的那一步自動跳過**：沒有登場演出就直接到規則視窗、沒有規則視窗就直接開打（在同一幀完成）。有人監聽但沒有回報時仍會停在那一步（開發者按 9）。
 - BOSS 被打倒（`GameManager.NotifyBossDefeated()` → 淨化 100%）→ `OnPurificationMilestone(100)` → `OnPhaseChanged(Ending)` → `OnEndingRequested` → B 呼叫 `NotifyEndingFinished()` → 勝利結算。🆕A14 沒有人監聽 `OnEndingRequested` 時，直接勝利結算（之後 B17 加上結局動畫，**GameManager 與 PhaseManager 都不用改**）。
 
 
@@ -511,18 +519,32 @@ public static class ItemRewards {
 
 實作 `IInteractable`。放在吸菸室旁（A 做 Prefab，B 放進 GameScene）。**不可以沿用 C 的 ChestController**。
 
+### 🆕A17 Prefab 結構與擁有者（`Assets/_Project/Prefabs/Chest/`）
+```
+TreasureChest.prefab（A）              TreasureChest
+ ├ InteractPoint（A）                  計算互動距離（離地 0.5 公尺）
+ └ VisualRoot（A）                     BoxCollider（1.2 × 0.8 × 0.8，實心）；拿到藏寶圖前整個隱藏
+    └ TreasureChestVisual.prefab（B） 巢狀 Prefab：外觀與開箱動畫（暫時是棕色方塊，沒有碰撞體）
+```
+- 建立方式：A 的選單 `Tools/Smokee/A - A17 建立寶箱 Prefab`。**B 的 Visual Prefab 已經存在時不會被覆蓋**。
+- **B 換外觀只打開 `TreasureChestVisual.prefab`**；B13／I4 把 `TreasureChest.prefab` 放到 GameScene 吸菸室旁。場景裡只能有一個寶箱。
+- Visual 在拿到藏寶圖前是停用的：Visual 上的腳本請用 `GetComponentInParent<TreasureChest>()` 取得寶箱，在 **OnEnable** 監聽事件、OnDisable 取消，並讀 `IsOpened`（true = 直接顯示打開的樣子）。
+- 打開寶箱後**同一幀**進入第三階段（沒有登場演出與規則視窗時 BOSS 戰立刻開始），開箱動畫會和它重疊。
+
 | 成員 | 說明 |
 |---|---|
 | `static TreasureChest Instance` | |
 | `bool IsRevealed { get; }` | 拿到藏寶圖了沒（= `PhaseManager.HasTreasureMap`）→ **C 的小地圖顯示寶箱** |
 | `bool IsOpened { get; }` | |
-| `event Action OnChestRevealed` | 寶箱出現（B 可以播出現特效） |
-| `event Action OnChestOpened` | B 開箱動畫、音效 |
+| `event Action OnChestRevealed` | 寶箱出現（B 可以播出現特效）。這時 `IsOpened` 為 true = 直接顯示打開的樣子 |
+| `event Action OnChestOpened` | **玩家打開寶箱時**（B 開箱動畫、音效）。開發者跳關、重新挑戰不會觸發 |
 | `event Action OnChestLocked` | 淨化不足、按 E 被擋時 |
 | `CanInteract` | 拿到藏寶圖、而且還沒開過 |
+| `Interact()` | 淨化 `PurificationUnits < 600`（整數判斷）→ `TaskHint.ShowToast("路上好像還有還沒消除的煙怪")`，之後可以再試；≥ 600 → 標記已打開 → `OnChestOpened` → `ItemRewards.Grant(NicotineSpray)` → `PhaseManager.EnterPhase3()`（**順序固定**，快照裡才有噴霧）。只能打開一次 |
 
 - **拿到藏寶圖之前寶箱不存在**：Inspector 的 `_visualRoot`（寶箱模型與碰撞體，放在子物件）一開始隱藏，看不到、碰不到、也不能按 E；`OnTreasureMapObtained` 時才顯示。腳本本身掛在根物件、一直啟用（這樣 `Instance` 一直找得到）。
-| `Interact()` | 淨化 < 600 → `TaskHint.ShowToast("路上好像還有還沒消除的煙怪")`；≥ 600 → 打開、`ItemRewards.Grant(NicotineSpray)`、`PhaseManager.EnterPhase3()` |
+- 🆕A17 第三階段不是從寶箱進入時（開發者跳關、重新挑戰），寶箱直接 `IsRevealed`、`IsOpened` 都是 true，不能互動。
+- 場景裡沒有背包時：流程照走，噴霧沒有加進背包（`ItemRewards` 印黃色警告）。
 
 ---
 
@@ -981,7 +1003,7 @@ public static class ScoreCalculator {
 [Serializable] public class Phase3Snapshot {
     public float Hp;                 // 第一次進入第三階段時的 HP
     public List<ItemStack> Items;    // 背包內容
-    public bool  ItemsCaptured;      // 道具有沒有真的記下來（C 的 Inventory 提供方法前是 false，還原時不要動背包）
+    public bool  ItemsCaptured;      // 道具有沒有真的記下來（A17 起讀 C 的 Inventory.GetCount；場景沒有背包時是 false，還原時不要動背包）
     public float ElapsedAtEntry;     // 第一次進入時的用時（參考用）
     public bool  IsDefault;          // 開發者預設快照
 }
@@ -1005,6 +1027,7 @@ public static class Phase3Checkpoint {
 - static 類別，**重新載入場景後資料還在**（不像 TaskHint 會在載入場景時清空）。
 - 清除時機：`GameManager.RestartToOpening()`、`ReturnToMainMenu()`、每次按 Play。
 - 存快照的時機：`PhaseManager` 進入第三階段時（`EnterPhase3`、開發者按鍵 2）。
+- 🆕A17 寶箱先 `Grant(NicotineSpray)` 才呼叫 `EnterPhase3`；開發者按鍵 2 跳過寶箱時，背包沒有噴霧會先補一個。快照記下三種道具的數量（0 個也記）。
 
 ### (c) 起點流程：重新載入 GameScene（A19 實作）
 1. C 的結算畫面按「從第三階段重新挑戰」→ `GameManager.RetryFromPhase3()`
@@ -1019,7 +1042,7 @@ public static class Phase3Checkpoint {
 ### (d) 需要 B、C 配合的介面【待組員確認，確認前不要實作】
 | 誰 | 要提供什麼 | 用途 |
 |---|---|---|
-| C `Inventory` | `int GetCount(ItemType type)`（第 17 節已有）| A 存快照時讀貼片、口嚼錠、噴霧的數量 |
+| C `Inventory` | ✅ `int GetCount(ItemType type)`（C7 已提供，A17 已使用）| A 存快照時讀貼片、口嚼錠、噴霧的數量 |
 | C `Inventory` | 🆕 `void SetCount(ItemType type, int count)` | 收到 `OnPhase3Retry` 時，A 依快照設定背包（或由 C 自己讀 `Phase3Checkpoint.Snapshot` 設定，二選一） |
 | C 開場對話框（C2OpeningDialog） | `Phase3Checkpoint.IsRetryPending` 為 true 時不要顯示 | 重新挑戰不經過開場 |
 | B | 第三階段玩家起始位置：A 寫一個標記元件 🆕 `Phase3StartPoint`（只有位置，沒有邏輯），**B 在 GameScene 放一個空物件掛上去** | 重新挑戰、開發者跳關時把玩家放到這裡 |

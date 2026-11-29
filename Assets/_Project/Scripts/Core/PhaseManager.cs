@@ -9,6 +9,7 @@ using UnityEngine;
 /// 【A14】BOSS 登場 → 規則視窗 → BOSS 戰的串接；沒有結局動畫（沒人監聽 OnEndingRequested）時直接勝利結算。
 /// 【A15】拒絕幫忙：全圖菸怪無法消除（煙霧半徑不擴大）、NPC 台詞 → 警告、換場景時清除拒絕狀態已完成。
 ///        補生成菸怪在 RefusalMonsterSpawner、全場景統一的暴露值上升在 ExposureSystem。
+/// 【A17】寶箱 → 第三階段；沒有人接登場演出／規則視窗時自動跳過；快照記下背包道具。
 /// </summary>
 public class PhaseManager : MonoBehaviour
 {
@@ -430,12 +431,7 @@ public class PhaseManager : MonoBehaviour
             return;
         }
 
-        _bossFlowStage = BossFlowStage.Rules;
-        if (OnRulesIntroRequested == null)
-        {
-            Debug.LogWarning("[PhaseManager] 沒有規則介紹視窗（C 的 RulesIntroWindow 還沒接）。開發者模式可按 9 直接開始 BOSS 戰。", this);
-        }
-        OnRulesIntroRequested?.Invoke();
+        RequestRulesIntro();
     }
 
     /// <summary>【C 的 RulesIntroWindow 呼叫】玩家點擊關掉規則介紹視窗時 → BOSS 戰開始。只在規則視窗顯示中有效。</summary>
@@ -524,7 +520,43 @@ public class PhaseManager : MonoBehaviour
         }
 
         Debug.Log("[PhaseManager] 開發者跳到第三階段（教學與三個事件視為完成）。", this);
+
+        // 跳過了寶箱：背包沒有噴霧就補一個，第三階段快照才會完整
+        Inventory inventory = Inventory.Instance;
+        if (inventory == null || inventory.GetCount(ItemType.NicotineSpray) <= 0)
+        {
+            ItemRewards.Grant(ItemType.NicotineSpray);
+        }
+
         StartPhase3();
+    }
+
+    /// <summary>
+    /// 【只給 A 的 DevTools】「直接打開寶箱」用：把打開寶箱需要的條件補齊（淨化至少 60%、拿到藏寶圖）。
+    /// 回傳 false 代表現在不能準備（不在第一、二階段）。之後由 DevTools 呼叫 TreasureChest.Interact() 走正式流程。
+    /// </summary>
+    public bool DevPrepareTreasureChest()
+    {
+        GameManager gameManager = GameManager.Instance;
+        if (gameManager == null || !gameManager.DevMode)
+        {
+            return false;
+        }
+        if (gameManager.State != GameState.Playing
+            || (_currentPhase != GamePhase.Phase1 && _currentPhase != GamePhase.Phase2))
+        {
+            Debug.Log("[PhaseManager] 開發者打開寶箱：只支援第一、二階段（目前 " + _currentPhase
+                      + "）；教學中請先按 F1。", this);
+            return false;
+        }
+
+        if (gameManager.PurificationUnits < GameManager.Phase3PurificationUnits)
+        {
+            // 第一階段時，淨化變化會自動進入第二階段
+            gameManager.DevSetPurification(GameManager.Phase3PurificationUnits);
+        }
+        GrantTreasureMap();
+        return _currentPhase == GamePhase.Phase2;
     }
 
     /// <summary>
@@ -769,11 +801,30 @@ public class PhaseManager : MonoBehaviour
             Debug.LogWarning("[PhaseManager] 場景裡沒有 BossController（Boss.prefab），BOSS 戰無法進行。", this);
         }
 
+        // 沒有人播登場演出（B16 還沒接）→ 直接跳到規則視窗。B 監聽後就會改成等 NotifyBossIntroFinished()
         if (OnBossIntroRequested == null)
         {
-            Debug.LogWarning("[PhaseManager] 沒有 BOSS 登場演出（B 的演出還沒接）。開發者模式可按 9 直接開始 BOSS 戰。", this);
+            Debug.Log("[PhaseManager] 沒有 BOSS 登場演出（沒有人監聽 OnBossIntroRequested），跳過。", this);
+            RequestRulesIntro();
+            return;
         }
-        OnBossIntroRequested?.Invoke();
+        OnBossIntroRequested.Invoke();
+    }
+
+    /// <summary>
+    /// 登場演出結束（或沒有演出）→ 顯示規則介紹視窗。
+    /// 沒有人顯示視窗（C 的 RulesIntroWindow 還沒接）時直接開始 BOSS 戰。
+    /// </summary>
+    private void RequestRulesIntro()
+    {
+        _bossFlowStage = BossFlowStage.Rules;
+        if (OnRulesIntroRequested == null)
+        {
+            Debug.Log("[PhaseManager] 沒有規則介紹視窗（沒有人監聽 OnRulesIntroRequested），直接開始 BOSS 戰。", this);
+            StartBossFight();
+            return;
+        }
+        OnRulesIntroRequested.Invoke();
     }
 
     /// <summary>BOSS 戰正式開始（規則視窗關掉、開發者按鍵）：OnBossFightStarted → BossController.StartFight()。</summary>
@@ -797,9 +848,23 @@ public class PhaseManager : MonoBehaviour
             Hp = playerHealth != null ? playerHealth.CurrentHp : 100f,
             ElapsedAtEntry = gameManager.ElapsedTime,
             IsDefault = false,
-            // TODO【A19／C】C 的 Inventory 提供 GetCount(ItemType) 後，在這裡記下貼片、口嚼錠、噴霧的數量並設 ItemsCaptured = true
             ItemsCaptured = false,
         };
+
+        // 記下 C 的背包內容（三種都記，0 個也記）。場景沒有背包時 ItemsCaptured 保持 false
+        Inventory inventory = Inventory.Instance;
+        if (inventory == null)
+        {
+            Debug.LogWarning("[PhaseManager] 場景裡沒有背包（InventoryUI），第三階段快照沒有記下道具。", this);
+            return snapshot;
+        }
+
+        ItemType[] types = { ItemType.NicotinePatch, ItemType.NicotineGum, ItemType.NicotineSpray };
+        foreach (ItemType type in types)
+        {
+            snapshot.Items.Add(new ItemStack(type, inventory.GetCount(type)));
+        }
+        snapshot.ItemsCaptured = true;
         return snapshot;
     }
 

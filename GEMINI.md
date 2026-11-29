@@ -26,6 +26,12 @@
 - A11 已經（經 A 同意）代改 `Opening/OpeningSequence.cs`：拒絕路線**車庫門開好就呼叫 `NotifyOpeningFinished()`**、移除 OnGUI 的「新手引導」文字。B 請先拉 develop 再改這支檔案
 - 第三階段起點（第 22 節）需要 B 配合的部分【待確認】：在 GameScene 放第三階段玩家起點（A 會做標記元件 `Phase3StartPoint`）；重新挑戰時（`Phase3Checkpoint.IsRetryPending`）開場不播放
 
+**A17 的變動（2026-11-30，B 要注意，見 INTERFACES 第 4、13 節）**
+- 寶箱完成：Prefab 在 `Assets/_Project/Prefabs/Chest/`。**B 只改 `TreasureChestVisual.prefab`**（外觀、開箱動畫）；I4 把 `TreasureChest.prefab` 放到 GameScene 吸菸室旁（只能有一個）
+- 開箱動畫接 `TreasureChest.OnChestOpened`；Visual 上的腳本用 `GetComponentInParent<TreasureChest>()`，在 OnEnable 監聽、OnDisable 取消
+- GameScene 還需要：PhaseManager、TutorialManager、`Boss.prefab`、C 的 `InventoryUI.prefab`（放在畫面 Canvas 底下；沒有背包時寶箱給的噴霧會遺失）
+- 沒有人監聽 `OnBossIntroRequested` 時現在會自動跳過登場。**B16 一監聽就一定要呼叫 `NotifyBossIntroFinished()`**
+
 - **菸怪**（B10、B12）：`SmokeMonster` 實作 `IHittable`；新增 `int PurificationUnits`（整數，1000 = 100%）、`MonsterGroup Group`、`OnDefeated`／`OnAnyDefeated` 事件；被擊敗呼叫 `GameManager.Instance.AddPurification(PurificationUnits)`（舊的 `AddPurificationProgress` 會出現黃色警告，B10 改掉）
   - 生成時用 `PhaseManager.Instance.GetMonsterUnits(group, index)` 設定淨化值（教學 0、第一階段 40、空檔 25、事件 33／33／34）
   - **拒絕幫忙（B12，A15 已完成 A 的部分，見 INTERFACES 第 4、11、17 節）**：A15 改版——**煙霧不擴大**；改成拒絕期間暴露值全場每秒 +2、A 的 `RefusalMonsterSpawner` 每 3 秒在玩家附近補生成菸怪（透明度淡入，接任務後淡出刪除）、NPC 台詞 → 警告文字。全圖無法消除、計時、恢復、換場景清除**都由 A 處理**，B **不用寫計時**（照原本呼叫 `ReportHelpRefused(n)`／`ReportEventAccepted(n)` 就會開始／結束）。B 要做：

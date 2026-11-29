@@ -1,13 +1,15 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 /// <summary>
 /// 開發者面板（只在測試用）：用 OnGUI 在畫面左上角顯示遊戲狀態與快捷鍵說明。
-/// 只有 GameManager 勾選 devMode 時才會顯示。
+/// 只有 GameManager 勾選 devMode 時才會顯示。按 `（Esc 下面那顆）顯示／隱藏，預設隱藏、只留左上角一行提示。
 /// 顯示：狀態、路線、階段、故事事件、空檔倒數、淨化（整數與百分比）、用時、計時是否暫停（與申請的 key）、
 /// 目前任務提示、淨化里程碑、第三階段快照、HP（含無敵）、暴露值、互動目標與 QTE、三種道具狀態與噴霧冷卻、
 /// BOSS 狀態／血量／場上菸圈數量／下一個菸圈倒數；
 /// （A15）拒絕效果是否進行中、菸怪煙霧倍率、下次擴大倒數、菸怪數量與其中無法消除的數量；
+/// （A17）寶箱狀態、背包三種道具數量、最近一次短暫提示（C 的 HUD 接上前，Toast 只能在這裡看到）；
 /// 遊戲結束時另外顯示完整的 ScoreResult。
 /// 找不到 PlayerHealth／ExposureSystem／PhaseManager／PlayerInteractor／PlayerEffects 時該欄顯示 N/A。
 /// </summary>
@@ -16,12 +18,48 @@ public class DevOverlay : MonoBehaviour
     [Tooltip("文字大小")]
     [SerializeField] private int _fontSize = 16;
 
+    [Tooltip("按 Play 時面板是否直接顯示（遊戲中按 ` 切換）")]
+    [SerializeField] private bool _startVisible = false;
+
+    private bool _isVisible;
+
     private PlayerHealth _playerHealth;
     private ExposureSystem _exposureSystem;
     private PlayerInteractor _playerInteractor;
     private PlayerEffects _playerEffects;
     private BossAttack _bossAttack;
     private GUIStyle _style;
+    private string _lastToast = "（無）";
+
+    private void OnEnable()
+    {
+        TaskHint.OnToast += HandleToast;
+    }
+
+    private void OnDisable()
+    {
+        TaskHint.OnToast -= HandleToast;
+    }
+
+    private void HandleToast(string text, float seconds)
+    {
+        float elapsed = GameManager.Instance != null ? GameManager.Instance.ElapsedTime : 0f;
+        _lastToast = text + "（用時 " + FormatTime(elapsed) + "）";
+    }
+
+    private void Awake()
+    {
+        _isVisible = _startVisible;
+    }
+
+    private void Update()
+    {
+        Keyboard keyboard = Keyboard.current;
+        if (keyboard != null && keyboard.backquoteKey.wasPressedThisFrame)
+        {
+            _isVisible = !_isVisible;
+        }
+    }
 
     private void Start()
     {
@@ -50,6 +88,14 @@ public class DevOverlay : MonoBehaviour
             _style.normal.textColor = Color.white;
         }
 
+        if (!_isVisible)
+        {
+            GUIContent hint = new GUIContent("[DEV] 按 ` 顯示面板");
+            Vector2 hintSize = _style.CalcSize(hint);
+            GUI.Box(new Rect(10f, 10f, hintSize.x, hintSize.y), hint, _style);
+            return;
+        }
+
         string hpText = _playerHealth != null
             ? _playerHealth.CurrentHp.ToString("F0") + " / " + _playerHealth.MaxHp.ToString("F0")
               + (_playerHealth.DevInvincible ? "【無敵】" : "")
@@ -72,7 +118,7 @@ public class DevOverlay : MonoBehaviour
         string currentTask = TaskHint.CurrentTask;
 
         string text =
-            "[DEV] 狀態：" + gameManager.State + "　路線：" + routeText + "\n" +
+            "[DEV]（按 ` 隱藏） 狀態：" + gameManager.State + "　路線：" + routeText + "\n" +
             GetPhaseText() +
             "淨化：" + gameManager.PurificationUnits + " / " + GameManager.PurificationMax
                 + "（" + gameManager.PurificationProgress.ToString("F1") + "%）"
@@ -82,6 +128,8 @@ public class DevOverlay : MonoBehaviour
             "第三階段快照：" + (Phase3Checkpoint.HasSnapshot ? Phase3Checkpoint.Snapshot.ToString() : "（無）") + "\n" +
             "HP：" + hpText + "\n" +
             "暴露值：" + exposureText + "\n" +
+            "最近短暫提示：" + _lastToast + "\n" +
+            GetChestText(gameManager) +
             GetRefusalText() +
             GetInteractText() +
             GetItemText() +
@@ -128,6 +176,40 @@ public class DevOverlay : MonoBehaviour
 
         return "階段：" + phaseManager.CurrentPhase + "　" + eventText + "　空檔倒數：" + gapText + "\n" +
                "藏寶圖：" + (phaseManager.HasTreasureMap ? "有" : "無") + "　里程碑：" + milestones + "\n";
+    }
+
+    /// <summary>A17：寶箱狀態與背包內容。</summary>
+    private static string GetChestText(GameManager gameManager)
+    {
+        TreasureChest chest = TreasureChest.Instance;
+        string chestText;
+        if (chest == null)
+        {
+            chestText = "N/A（沒有 TreasureChest）";
+        }
+        else if (chest.IsOpened)
+        {
+            chestText = "已打開";
+        }
+        else if (chest.IsRevealed)
+        {
+            chestText = gameManager.PurificationUnits >= GameManager.Phase3PurificationUnits
+                ? "已出現（可打開）"
+                : "已出現（淨化不足）";
+        }
+        else
+        {
+            chestText = "隱藏（還沒拿到藏寶圖）";
+        }
+
+        Inventory inventory = Inventory.Instance;
+        string inventoryText = inventory != null
+            ? "貼片 " + inventory.GetCount(ItemType.NicotinePatch)
+              + "　口嚼錠 " + inventory.GetCount(ItemType.NicotineGum)
+              + "　噴霧 " + inventory.GetCount(ItemType.NicotineSpray)
+            : "N/A（沒有背包）";
+
+        return "寶箱：" + chestText + "　背包：" + inventoryText + "\n";
     }
 
     /// <summary>

@@ -27,11 +27,13 @@ public class DevHotkeys : MonoBehaviour
         "5 給予三種道具（ItemRewards.Grant）\n" +
         "6 用貼片　7 用口嚼錠　8 用噴霧（瞄準鏡頭中央）\n" +
         "── BOSS（A14）──\n" +
-        "9 開始 BOSS 戰（跳過登場與規則視窗）　0 BOSS 扣 30 血\n" +
+        "9 開始 BOSS 戰（只在停在登場／規則視窗時需要）　0 BOSS 扣 30 血\n" +
         "- 玩家無敵 開／關\n" +
         "── 拒絕幫忙（A15）──\n" +
         "[ 開始拒絕效果　] 結束拒絕效果\n" +
         "\\ 在玩家前方生成一隻菸怪\n" +
+        "── 寶箱（A17）──\n" +
+        "O 直接打開寶箱　P 淨化設為 59.9%（599）\n" +
         "= 重新開始（重新載入場景，和暫停選單的「重新開始」相同）";
 
     [Tooltip("F9 每次扣多少 HP")]
@@ -169,6 +171,17 @@ public class DevHotkeys : MonoBehaviour
             }
             return;
         }
+        if (keyboard.pKey.wasPressedThisFrame)
+        {
+            // A17：測試「淨化差一點點時寶箱打不開」
+            gameManager.DevSetPurification(GameManager.Phase3PurificationUnits - 1);
+            return;
+        }
+        if (keyboard.oKey.wasPressedThisFrame)
+        {
+            OpenTreasureChest();
+            return;
+        }
         if (HandleItemKeys(keyboard))
         {
             return;
@@ -237,6 +250,26 @@ public class DevHotkeys : MonoBehaviour
         else if (keyboard.rightBracketKey.wasPressedThisFrame)
         {
             phaseManager.DevSetRefusal(false);
+        }
+    }
+
+    /// <summary>A17：O 直接打開寶箱。先補齊條件（淨化 60%、藏寶圖），再走寶箱的正式互動流程。</summary>
+    private void OpenTreasureChest()
+    {
+        TreasureChest chest = TreasureChest.Instance;
+        if (chest == null)
+        {
+            Debug.LogWarning("[DevHotkeys] 場景裡沒有寶箱，O 無效。請執行選單 Tools/Smokee/A - A17 放置寶箱測試區。", this);
+            return;
+        }
+        if (chest.IsOpened)
+        {
+            Debug.Log("[DevHotkeys] 寶箱已經打開過了。", this);
+            return;
+        }
+        if (PhaseManager.Instance != null && PhaseManager.Instance.DevPrepareTreasureChest())
+        {
+            chest.Interact();
         }
     }
 
