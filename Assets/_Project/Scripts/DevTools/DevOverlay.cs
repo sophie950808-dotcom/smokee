@@ -4,7 +4,9 @@ using UnityEngine.InputSystem;
 
 /// <summary>
 /// 開發者面板（只在測試用）：用 OnGUI 在畫面左上角顯示遊戲狀態與快捷鍵說明。
-/// 只有 GameManager 勾選 devMode 時才會顯示。按 `（Esc 下面那顆）顯示／隱藏，預設隱藏、只留左上角一行提示。
+/// 只有 GameManager 勾選 devMode 時才會顯示。按 `（Esc 下面那顆）顯示／隱藏，預設隱藏、只在左上角留小框：
+/// 提示怎麼打開，並代替還沒完成的 C10 HUD 顯示目前任務與短暫提示（測試用，正式畫面由 C 做）。
+/// （A12）新手教學步驟與目前可用的操作。
 /// 顯示：狀態、路線、階段、故事事件、空檔倒數、淨化（整數與百分比）、用時、計時是否暫停（與申請的 key）、
 /// 目前任務提示、淨化里程碑、第三階段快照、HP（含無敵）、暴露值、互動目標與 QTE、三種道具狀態與噴霧冷卻、
 /// BOSS 狀態／血量／場上菸圈數量／下一個菸圈倒數；
@@ -30,6 +32,9 @@ public class DevOverlay : MonoBehaviour
     private BossAttack _bossAttack;
     private GUIStyle _style;
     private string _lastToast = "（無）";
+    private string _activeToast = "";
+    private float _activeToastUntil;
+    private PlayerController _playerController;
 
     private void OnEnable()
     {
@@ -45,6 +50,8 @@ public class DevOverlay : MonoBehaviour
     {
         float elapsed = GameManager.Instance != null ? GameManager.Instance.ElapsedTime : 0f;
         _lastToast = text + "（用時 " + FormatTime(elapsed) + "）";
+        _activeToast = text;
+        _activeToastUntil = Time.unscaledTime + seconds;
     }
 
     private void Awake()
@@ -67,6 +74,7 @@ public class DevOverlay : MonoBehaviour
         _exposureSystem = FindFirstObjectByType<ExposureSystem>();
         _playerInteractor = FindFirstObjectByType<PlayerInteractor>();
         _playerEffects = FindFirstObjectByType<PlayerEffects>();
+        _playerController = FindFirstObjectByType<PlayerController>();
     }
 
     private void OnGUI()
@@ -90,7 +98,16 @@ public class DevOverlay : MonoBehaviour
 
         if (!_isVisible)
         {
-            GUIContent hint = new GUIContent("[DEV] 按 ` 顯示面板");
+            string collapsed = "[DEV] 按 ` 顯示面板";
+            if (!string.IsNullOrEmpty(TaskHint.CurrentTask))
+            {
+                collapsed += "\n任務：" + TaskHint.CurrentTask;
+            }
+            if (Time.unscaledTime < _activeToastUntil)
+            {
+                collapsed += "\n提示：" + _activeToast;
+            }
+            GUIContent hint = new GUIContent(collapsed);
             Vector2 hintSize = _style.CalcSize(hint);
             GUI.Box(new Rect(10f, 10f, hintSize.x, hintSize.y), hint, _style);
             return;
@@ -120,6 +137,7 @@ public class DevOverlay : MonoBehaviour
         string text =
             "[DEV]（按 ` 隱藏） 狀態：" + gameManager.State + "　路線：" + routeText + "\n" +
             GetPhaseText() +
+            GetTutorialText() +
             "淨化：" + gameManager.PurificationUnits + " / " + GameManager.PurificationMax
                 + "（" + gameManager.PurificationProgress.ToString("F1") + "%）"
                 + (gameManager.IsPurificationLocked ? "【第三階段鎖定】" : "") + "\n" +
@@ -176,6 +194,36 @@ public class DevOverlay : MonoBehaviour
 
         return "階段：" + phaseManager.CurrentPhase + "　" + eventText + "　空檔倒數：" + gapText + "\n" +
                "藏寶圖：" + (phaseManager.HasTreasureMap ? "有" : "無") + "　里程碑：" + milestones + "\n";
+    }
+
+    /// <summary>A12：新手教學步驟，以及現在可用的操作。</summary>
+    private string GetTutorialText()
+    {
+        TutorialManager tutorial = TutorialManager.Instance;
+        if (tutorial == null)
+        {
+            return "教學：N/A（沒有 TutorialManager）\n";
+        }
+
+        string text = "教學步驟：" + tutorial.CurrentStep;
+        if (tutorial.IsActive && _playerController != null)
+        {
+            PlayerAction[] actions =
+            {
+                PlayerAction.ViewToggle, PlayerAction.Move, PlayerAction.Jump, PlayerAction.Run,
+                PlayerAction.Attack, PlayerAction.Interact, PlayerAction.UseItem,
+            };
+            List<string> allowed = new List<string>();
+            foreach (PlayerAction action in actions)
+            {
+                if (_playerController.IsActionAllowed(action))
+                {
+                    allowed.Add(action.ToString());
+                }
+            }
+            text += "　可用操作：" + (allowed.Count > 0 ? string.Join("、", allowed) : "（無）");
+        }
+        return text + "\n";
     }
 
     /// <summary>A17：寶箱狀態與背包內容。</summary>

@@ -208,7 +208,12 @@ public class DevHotkeys : MonoBehaviour
 
         if (keyboard.f1Key.wasPressedThisFrame)
         {
-            phaseManager.NotifyTutorialFinished();
+            // A12：走 TutorialManager 的正式完成流程；場景沒有它（或教學沒在進行）時才直接通知 PhaseManager
+            TutorialManager tutorial = TutorialManager.Instance;
+            if (tutorial == null || !tutorial.DevCompleteTutorial())
+            {
+                phaseManager.NotifyTutorialFinished();
+            }
         }
         else if (keyboard.f2Key.wasPressedThisFrame)
         {

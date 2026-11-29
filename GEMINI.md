@@ -26,6 +26,11 @@
 - A11 已經（經 A 同意）代改 `Opening/OpeningSequence.cs`：拒絕路線**車庫門開好就呼叫 `NotifyOpeningFinished()`**、移除 OnGUI 的「新手引導」文字。B 請先拉 develop 再改這支檔案
 - 第三階段起點（第 22 節）需要 B 配合的部分【待確認】：在 GameScene 放第三階段玩家起點（A 會做標記元件 `Phase3StartPoint`）；重新挑戰時（`Phase3Checkpoint.IsRetryPending`）開場不播放
 
+**A12 的變動（2026-11-30，B 要注意，見 INTERFACES 第 5 節）**
+- 新手教學完成。B 在 GameScene：GameManager 物件掛 `PhaseManager`、`TutorialManager`，把這三樣拖進 TutorialManager：① 車庫外的空物件（地面高度，`_moveTarget`）② 一隻 `SmokeMonster_Small`（`_tutorialMonster`，不要放在生成器點位上）③ `Prefabs/Tutorial/TutorialMarker.prefab`（`_markerPrefab`）
+- 發光外觀只改 `TutorialMarkerVisual.prefab`（不要加碰撞體）
+- **B10 要注意**：教學菸怪 `PurificationUnits` 要是 0（現在的 `SmokeMonster` 會加 15%，進第一階段時才歸零）；`SmokeMonsterSpawner` 不要在開場就生成菸怪（改成聽 `OnPhaseChanged(Phase1)`，不要生大型）
+
 **A17 的變動（2026-11-30，B 要注意，見 INTERFACES 第 4、13 節）**
 - 寶箱完成：Prefab 在 `Assets/_Project/Prefabs/Chest/`。**B 只改 `TreasureChestVisual.prefab`**（外觀、開箱動畫）；I4 把 `TreasureChest.prefab` 放到 GameScene 吸菸室旁（只能有一個）
 - 開箱動畫接 `TreasureChest.OnChestOpened`；Visual 上的腳本用 `GetComponentInParent<TreasureChest>()`，在 OnEnable 監聽、OnDisable 取消

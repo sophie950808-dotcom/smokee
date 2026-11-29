@@ -35,6 +35,7 @@
 - QteBarUI：監聽 SmokerNPC.OnQteStarted／OnQteEnded，每幀讀 SmokerNPC.ActiveQte 的 QtePresses、QteRequired、QteTimeRemaining、QteDuration
 - BossHealthBar：PhaseManager.OnBossFightStarted 顯示、BossHealth.OnBossHpChanged(目前, 最大) 更新、BossHealth.OnBossDefeated 隱藏（A14 已完成，BOSS 最大血量 150；回血也會觸發 OnBossHpChanged）
 - 背包：監聽 ItemRewards.OnItemGranted 加道具；右鍵前檢查 PlayerController.IsActionAllowed(PlayerAction.UseItem)，滾輪切換也要先檢查同一個條件（新手教學期間會自動鎖住）；呼叫 PlayerEffects.TryUseItem(type)，回傳 Consumed 才減 1（噴霧回傳 UsedNotConsumed，永遠不扣）；噴霧冷卻讀 SprayCooldownRemaining ／ SprayCooldown。「第三階段才能使用」由 A 自動用 TaskHint.ShowToast 顯示，背包不用再顯示；想做音效或圖示抖動可以聽 PlayerEffects.OnItemUseRejected(道具, 結果, 原因文字)。ItemType 只剩 NicotinePatch、NicotineGum、NicotineSpray。背包要提供 GetCount(ItemType)；重新挑戰的背包快照由 A 的 Phase3Checkpoint 保存，背包不用自己記（SetCount 等介面待 A 確認，見第 22 節）
+- （A12 新手教學已完成）任務提示請用 TaskHint.CurrentTask／OnTaskChanged 顯示，HUD 沒顯示的話玩家看不到教學步驟（C10）；教學期間 UseItem 會被鎖住
 - 小地圖：SmokeMonster.All、TreasureChest.Instance.IsRevealed／PhaseManager.OnTreasureMapObtained、SmokerNPC.All（IsSmoking）
 - （A17 寶箱已完成）寶箱給噴霧是透過 ItemRewards.Grant，A 進入第三階段時用背包的 GetCount 存快照，背包的名稱與方法不要改。淨化不足時的「路上好像還有還沒消除的煙怪」是 TaskHint.ShowToast，HUD 要監聽 TaskHint.OnToast 才看得到（C10）
 - PlayerHealth.OnHpChanged、ExposureSystem.OnWarningChanged（不變）；RouteManager.Instance.ChooseRoute(...)（不變）

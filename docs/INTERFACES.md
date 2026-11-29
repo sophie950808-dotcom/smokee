@@ -1,6 +1,11 @@
 # INTERFACES.md — 共用介面規格（v3.1／第二次檢核）
 
-> 更新日期：2026-11-30（A17）。依據 `docs/GDD_v3.1.md` 與 `docs/DECISIONS.md`。
+> 更新日期：2026-11-30（A12）。依據 `docs/GDD_v3.1.md` 與 `docs/DECISIONS.md`。
+>
+> **A12 更新內容（2026-11-30）**
+> - `TutorialManager` 完成（第 5 節）；**第 1 步只能按 V，第 2 步起才能移動、跳躍、奔跑**（取代「跳躍、奔跑全程可用」）
+> - 🆕 Inspector `_markerPrefab`（`TutorialMarker.prefab`）、缺少場景物件時的替代方式、`DevCompleteTutorial()`
+> - 標 🆕A12 = 這次新增
 >
 > **A17 更新內容（2026-11-30）**
 > - `TreasureChest` 完成（第 13 節）；Prefab 結構：`TreasureChest.prefab`（A）裡巢狀 `TreasureChestVisual.prefab`（B）
@@ -49,7 +54,7 @@
 > 「擁有者」= 唯一可以修改這支檔案的人。
 > 標 🆕 = 這次新增；標 ⚠️Obsolete = 已標記即將移除（還能用，但會出現黃色警告，見第 20 節）。
 > 「A 已建空殼」= A10 已經建立檔案、名稱都對，但內容由後面的任務（A11–A17）才完成。
-> A10 已建空殼的檔案：`PhaseManager`、`TutorialManager`、`TaskHint`、`ItemRewards`、`TreasureChest`（A17 已完成）、`BossController`、`BossHealth`、`BossAttack`、`SmokerNPC`、`PlayerEffects`（A13 已完成）。
+> A10 已建空殼的檔案：`PhaseManager`、`TutorialManager`（A12 已完成）、`TaskHint`、`ItemRewards`、`TreasureChest`（A17 已完成）、`BossController`、`BossHealth`、`BossAttack`、`SmokerNPC`、`PlayerEffects`（A13 已完成）。
 > 空殼的方法現在只會印出 Log；**B、C 可以先照名稱寫程式、可以編譯**，實際效果等 A 的對應任務完成。
 > B、C 負責的新類別（StoryEventDirector、DialogueUI 等，第 17 節）A 不建空殼，由各自的任務建立。
 
@@ -307,7 +312,7 @@ public interface IQteInteractable : IInteractable {
 | 方法 | 誰呼叫 | 時機 |
 |---|---|---|
 | 🆕A11 `void BeginTutorialPhase()` | PhaseManager 自己（聽 `RouteManager.OnOpeningFinished(RefuseSmoke)`）；開發者自動開始 | 開場結束 → 新手教學。B **不用**呼叫 |
-| 🆕A11 `void NotifyTutorialFinished()` | A12 的 TutorialManager（現在用 F1 模擬） | 教學菸怪被打倒 → 第一階段 |
+| 🆕A11 `void NotifyTutorialFinished()` | A12 的 TutorialManager（F1 也走 TutorialManager） | 教學菸怪被打倒 → 第一階段 |
 | `void ReportEventAccepted(int index)` | B 的 Director | 事件一對話結束（強制）；事件二、三按「幫忙」；**拒絕後重新接受也是這個** |
 | `void ReportHelpRefused(int index)` | B 的 Director | 事件二、三按「拒絕」（可以重複拒絕；事件一呼叫會被忽略） |
 | 🆕A15 `void NotifyRefusalNpcLineFinished()` | B 的跟隨 NPC | 拒絕台詞講完 → PhaseManager 顯示警告文字（Toast）。只在拒絕中、等台詞時有效 |
@@ -340,7 +345,7 @@ public interface IQteInteractable : IInteractable {
 - BOSS 被打倒（`GameManager.NotifyBossDefeated()` → 淨化 100%）→ `OnPurificationMilestone(100)` → `OnPhaseChanged(Ending)` → `OnEndingRequested` → B 呼叫 `NotifyEndingFinished()` → 勝利結算。🆕A14 沒有人監聽 `OnEndingRequested` 時，直接勝利結算（之後 B17 加上結局動畫，**GameManager 與 PhaseManager 都不用改**）。
 
 
-## 5. 🆕 `TutorialManager` `Scripts/Core/TutorialManager.cs`（擁有者：A，A 已建空殼，A12 完成）
+## 5. 🆕 `TutorialManager` `Scripts/Core/TutorialManager.cs`（擁有者：A，A12 完成）
 
 | 成員 | 說明 |
 |---|---|
@@ -354,13 +359,18 @@ public interface IQteInteractable : IInteractable {
 
 | 步驟 | 任務提示 | 這一步解鎖 | 完成條件 |
 |---|---|---|---|
-| SwitchView | 按 V 鍵切換視角 | V（滑鼠視角、跳躍、奔跑全程可用） | 切換一次視角 |
-| Move | 試著按 WASD 走走看看吧！ | WASD | 走到 `MoveTarget` 半徑 1.5 公尺內【暫定】 |
+| SwitchView | 按 V 鍵切換視角 | V（滑鼠視角全程可用） | 切換一次視角 |
+| Move | 試著按 WASD 走走看看吧！ | WASD、空白（跳躍）、Shift（奔跑） | 走到 `MoveTarget` 半徑 1.5 公尺內【暫定】 |
 | ApproachMonster | 試著走到小煙怪旁邊！ | — | 走到教學菸怪半徑 3 公尺內【暫定】 |
 | Attack | 按下左鍵消滅菸怪！ | 左鍵 | 教學菸怪被擊敗 |
-| Done | 消滅所有的煙怪吧！ | E、道具 | → 呼叫 `PhaseManager.NotifyTutorialFinished()` → 進入 Phase1、`GameManager.OnRunReset` |
+| Done | 消滅所有的煙怪吧！ | E、道具（全部解鎖） | → 呼叫 `PhaseManager.NotifyTutorialFinished()` → 進入 Phase1、`GameManager.OnRunReset` |
 
-- 鎖定方式：`PlayerController.SetActionLocked(action, "Tutorial", true)`。教學沒解鎖的 E、道具、攻擊，B、C 不用自己判斷。
+- 鎖定方式：`PlayerController.SetActionLocked(action, "Tutorial", true)`。教學沒解鎖的 E、道具、攻擊，B、C 不用自己判斷。已經教過的操作保持可用（第 2 步起仍可按 V）。
+- 🆕A12 `bool DevCompleteTutorial()`【只給 A 的 DevTools】：走正式完成流程，沒打掉的教學菸怪會收起來；教學沒在進行時回傳 false。
+- 🆕A12 **缺少場景物件時**（印黃色警告，不卡住）：沒有 `MoveTarget` → 第 2 步走 3 公尺就完成；沒有 `TutorialMonster` → 跳過第 3、4 步。
+- 🆕A12 **發光提示**：Inspector `_markerPrefab` = `Prefabs/Tutorial/TutorialMarker.prefab`（A），裡面巢狀 `TutorialMarkerVisual.prefab`（B，暫時是半透明黃色圓柱，沒有碰撞體）。第 2 步放在 `MoveTarget`，第 3、4 步跟著教學菸怪。B 換外觀只改 Visual；要另加特效可聽 `OnStepChanged`。
+- `MoveTarget` 請放在地面高度。
+- 用開發者 `devAutoStart = Phase1` 跳過時，不會觸發 `OnTutorialFinished`，操作會照樣解鎖。
 - **教學期間 HP 歸零不會進結算**：TutorialManager 讓 HP 補滿、暴露值歸零，玩家留在原地，**從當下那一步**繼續，並發出 `event Action OnTutorialRestarted`（B 可以重新播發光提示）。教學以外的階段 HP 歸零才進失敗結算。
 
 ## 6. 🆕 `TaskHint` 目前任務提示 `Scripts/Core/TaskHint.cs`（擁有者：A，static class）
@@ -963,7 +973,7 @@ public static class ScoreCalculator {
 | 拒絕：暴露值全場每秒上升 | 2 | ExposureSystem（`_refusalRiseRate`） |
 | 拒絕：補生成間隔／上限／距離／淡入／淡出 | 3 秒／15 隻／2–10 公尺／0.8／0.8 秒 | RefusalMonsterSpawner |
 | 拒絕：NPC 台詞／警告文字／警告秒數／沒人接台詞時台詞顯示秒數 | 見第 4 節／4／3 | PhaseManager |
-| 教學：走到目標判定半徑／靠近菸怪半徑 | 1.5／3【暫定】 | TutorialManager |
+| 教學：走到目標判定半徑／靠近菸怪半徑／沒有目標時要走的距離 | 1.5／3／3【暫定】 | TutorialManager |
 | 菸怪：受擊次數／遊走半徑／速度 | 3／3／1 | SmokeMonster（B） |
 | 近戰：距離／角度／冷卻 | 2／90／0.5 | PlayerAttack |
 | 貼片回血 | 30 | PlayerEffects |
