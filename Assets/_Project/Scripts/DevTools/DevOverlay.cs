@@ -359,7 +359,7 @@ public class DevOverlay : MonoBehaviour
                "最近一次使用：" + _playerEffects.LastUseText + "\n";
     }
 
-    /// <summary>BOSS 狀態、血量、場上菸圈數量、下一個菸圈倒數。</summary>
+    /// <summary>BOSS 狀態與下次切換倒數、高度與體型等級、血量與回血速度、抽菸人數、菸圈與煙霧區數量。</summary>
     private string GetBossText()
     {
         BossController boss = BossController.Instance;
@@ -377,17 +377,28 @@ public class DevOverlay : MonoBehaviour
         string hpText = health != null
             ? health.CurrentHp.ToString("F1") + " / " + health.MaxHp.ToString("F0")
             : "N/A";
+        string regenText = health != null ? health.RegenPerSecond.ToString("0.#") + "/秒" : "N/A";
+
+        BossState state = boss.State;
+        bool fighting = state == BossState.Ground || state == BossState.Sky;
+        string switchText = fighting
+            ? "（" + boss.StateTimeRemaining.ToString("F1") + " 秒後" + (state == BossState.Ground ? "起飛" : "降落") + "）"
+            : "";
+        string heightText = "高度 " + boss.CurrentHeight.ToString("F1") + " 公尺"
+                            + (boss.IsMovingVertically ? "（→ " + boss.TargetHeight.ToString("F0") + "）" : "")
+                            + "　等級 " + boss.SizeLevel + "（體型 " + boss.SizeScale.ToString("0.##") + "）";
 
         string ringText = "N/A";
         if (_bossAttack != null)
         {
             ringText = "場上 " + _bossAttack.ActiveRingCount + " 個，下一個 "
-                       + (boss.State == BossState.Ground
-                           ? _bossAttack.SmokeRingCooldownRemaining.ToString("F1") + " 秒"
-                           : "—（不在地面）");
+                       + (fighting ? _bossAttack.SmokeRingCooldownRemaining.ToString("F1") + " 秒" : "—")
+                       + "　煙霧區 " + _bossAttack.ActiveZoneCount + " 個";
         }
 
-        return "BOSS：" + boss.State + "　血量 " + hpText + "　菸圈：" + ringText + "\n";
+        return "BOSS：" + state + switchText + "　" + heightText + "\n" +
+               "　血量 " + hpText + "　回血 " + regenText + "　抽菸人數 " + SmokerNPC.SmokingCount
+               + "　菸圈：" + ringText + "\n";
     }
 
     private static string FormatTime(float seconds)

@@ -7,9 +7,9 @@ using UnityEngine;
 /// - BOSS 戰還沒開始（Inactive、Intro）、已被打倒、遊戲暫停或「暫停計時」中 → 不受傷。
 /// - 血量歸零 → OnBossDefeated（只觸發一次）。停止攻擊、清菸圈、通知 GameManager 由 BossController 處理。
 /// - 淨化進度不跟血量連動（A11）：第三階段固定 60%，打倒才 100%。
-/// - 回血：地面 = 抽菸人數 × 1／秒；天上 = 1 + 抽菸人數 × 1／秒；Final 不回血。【A16 實作，A14 只提供 Heal】
+/// - 回血：地面 = 抽菸人數 × 1／秒；天上 = 1 + 抽菸人數 × 1／秒；Final 不回血。每 1 秒結算一次，不超過最大血量。
 /// 規格見 docs/INTERFACES.md 第 14 節。
-/// 【A14 完成】受傷、事件、Heal；【A16】自動回血。
+/// 【A14 完成】受傷、事件、Heal；【A16-1 完成】自動回血。
 /// </summary>
 public class BossHealth : MonoBehaviour, IHittable, IBossDamageable
 {
@@ -36,6 +36,7 @@ public class BossHealth : MonoBehaviour, IHittable, IBossDamageable
     private float _currentHp;
     private bool _isDefeated;
     private BossController _controller;
+    private float _regenTimer;
 
     /// <summary>目前血量。</summary>
     public float CurrentHp => _currentHp;
@@ -45,6 +46,30 @@ public class BossHealth : MonoBehaviour, IHittable, IBossDamageable
 
     /// <summary>是否已被打倒。</summary>
     public bool IsDefeated => _isDefeated;
+
+    /// <summary>
+    /// 目前每秒回多少血（開發者工具用）：地面 = 抽菸人數 × 每人；天上 = 基本 + 抽菸人數 × 每人；其他狀態（含 Final）0。
+    /// </summary>
+    public float RegenPerSecond
+    {
+        get
+        {
+            if (_controller == null || _isDefeated)
+            {
+                return 0f;
+            }
+            int smokers = SmokerNPC.SmokingCount;
+            switch (_controller.State)
+            {
+                case BossState.Ground:
+                    return smokers * _groundRegenPerSmoker;
+                case BossState.Sky:
+                    return _skyRegenBase + smokers * _skyRegenPerSmoker;
+                default:
+                    return 0f;
+            }
+        }
+    }
 
     /// <summary>血量改變時觸發（受傷、回血）。參數：目前血量、最大血量。C 的 BOSS 血條監聽。</summary>
     public event Action<float, float> OnBossHpChanged;
@@ -87,6 +112,36 @@ public class BossHealth : MonoBehaviour, IHittable, IBossDamageable
         if (Instance == this)
         {
             Instance = null;
+        }
+    }
+
+    /// <summary>
+    /// 自動回血：BOSS 在地面或天上、可以改變血量（不是暫停中）時累計時間，每滿 1 秒依當下的 RegenPerSecond 回一次。
+    /// 其他狀態（Final、還沒開打、被打倒）計時歸零。
+    /// </summary>
+    private void Update()
+    {
+        if (_controller == null)
+        {
+            return;
+        }
+
+        BossState state = _controller.State;
+        if (state != BossState.Ground && state != BossState.Sky)
+        {
+            _regenTimer = 0f;
+            return;
+        }
+        if (!CanChangeHp())
+        {
+            return; // 暫停中：計時停住，不歸零
+        }
+
+        _regenTimer += Time.deltaTime;
+        while (_regenTimer >= 1f)
+        {
+            _regenTimer -= 1f;
+            Heal(RegenPerSecond);
         }
     }
 

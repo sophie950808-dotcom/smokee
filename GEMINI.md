@@ -59,10 +59,13 @@
   - 給道具用 `ItemRewards.Grant(ItemType)`（事件一貼片、事件二口嚼錠；藏寶圖由 PhaseManager 處理）
   - 任務提示用 `TaskHint.SetTask("StoryEvent", 文字)`；對話用 C 的 `DialogueUI.Show(...)`；「要幫忙嗎？」用 C 的 `HelpPromptUI.Show(...)`
   - 傳送用 `PlayerController.TeleportTo(...)`，期間 `GameManager.SetTimerPaused("Teleport", true)`、`PlayerController.SetControlLock("Teleport", true)`
-- **BOSS 外觀與演出**（B13、B15–B17）：BOSS 的移動、縮放、傷害判定是 A 的；B 只做模型（子物件）、動畫、特效
+- **BOSS 外觀與演出**（B13、B15–B17）：BOSS 的移動（起飛、降落、天上高度）、碰撞體、傷害判定是 A 的；B 只做模型（子物件）、動畫、特效
+  - 🆕（A16-1）**外觀縮小由 B 做**（B15）：BOSS 的根物件不會縮放。請監聽 `BossController.OnSizeLevelChanged(等級 0–3)`，把 `BossVisual` 縮放成 `BossController.Instance.SizeScale`（1／0.85／0.7／0.55【暫定】）；A 會讓碰撞體和菸圈發射點跟著同一個倍率縮小。血量回升時等級會變回來（變大、飛高）
+  - 🆕（A16-1）開打先在天上；天上 12 秒、地面 8 秒輪流。`OnStateChanged(Sky)` 時開始起飛、`OnStateChanged(Ground)` 時開始降落（各 1.5 秒，A 移動根物件）；`StateTimeRemaining` 可以做「快要降落」的預告
   - （A14）Prefab 在 `Assets/_Project/Prefabs/Boss/`：**B 只改 `BossVisual.prefab`、`SmokeRingVisual.prefab`**（巢狀放在 A 的 `Boss.prefab`、`SmokeRing.prefab` 裡）；不要改 A 的 Prefab，Visual 裡不要加碰撞體或邏輯腳本。B13 把 `Boss.prefab` 拖進 GameScene 並設定 BossController 的 `_groundPoint`（場景裡只能有一個 BOSS）
-  - （A14）**菸炮取消**：天上也吐同一種菸圈（天上的菸圈落地留下 3 秒煙霧區，A16）。菸圈特效接 `BossAttack.OnSmokeRingFired(起點, 方向)`；**不要接** `OnCannonFired`／`OnCannonLanded`。口嚼錠只清煙霧區、不清菸圈（`ClearableSmoke.OnCleared` 照樣觸發）
-  - （A14）BOSS 在地面時根物件會水平轉向玩家：`BossVisual.prefab` 的模型正面請朝 +Z
+  - （A14）**菸炮取消**：天上也吐同一種菸圈。菸圈特效接 `BossAttack.OnSmokeRingFired(起點, 方向)`；`OnCannonFired`／`OnCannonLanded` **A16-1 已刪除**。口嚼錠只清煙霧區、不清菸圈（`ClearableSmoke.OnCleared` 照樣觸發）
+  - 🆕（A16-1）天上的菸圈沒打中、落到地面時留下 3 秒煙霧區：A 的 `SmokeZone.prefab` 裡巢狀 **`SmokeZoneVisual.prefab`（B）**，B 只改這個 Visual（暫時是深灰色圓盤，半徑 3 公尺，大小可讀根物件 `BossSmokeZone.Radius`）；落地瞬間的特效、音效接 `BossAttack.OnSmokeZoneSpawned(位置, 半徑, 秒數)`
+  - （A14）BOSS 在地面、天上（A16-1）時根物件都會水平轉向玩家（紅色小方塊 `DevNose` 是 A 暫時標示正面用，不用理它，換正式模型後 A 會刪掉）：`BossVisual.prefab` 的模型正面請朝 +Z
   - 監聽 `PhaseManager.OnBossIntroRequested` 播登場 → `PhaseManager.NotifyBossIntroFinished()`（重新挑戰會再播一次）
   - 監聽 `BossController.OnStateChanged`、`OnSizeLevelChanged`、`BossHealth.OnBossDamaged`、`BossAttack` 的事件、`PlayerEffects.OnSprayFired(起點, 終點, 有沒有打中)`、口嚼錠清除特效聽 `ClearableSmoke.OnCleared(中心, 半徑)`（A13 起取代 `BossAttack.OnSmokeCleared`）
   - 監聽 `PhaseManager.OnEndingRequested` 播結局 → `PhaseManager.NotifyEndingFinished()`（A14：**一監聽就一定要在播完時呼叫**，否則遊戲不會結算；沒有人監聽時 A 會直接結算）

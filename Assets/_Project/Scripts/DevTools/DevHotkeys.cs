@@ -28,7 +28,7 @@ public class DevHotkeys : MonoBehaviour
         "6 用貼片　7 用口嚼錠　8 用噴霧（瞄準鏡頭中央）\n" +
         "── BOSS（A14）──\n" +
         "9 開始 BOSS 戰（只在停在登場／規則視窗時需要）　0 BOSS 扣 30 血\n" +
-        "- 玩家無敵 開／關\n" +
+        "- 玩家無敵 開／關　G 強制切換 BOSS 地面／天上（A16）\n" +
         "── 拒絕幫忙（A15）──\n" +
         "[ 開始拒絕效果　] 結束拒絕效果\n" +
         "\\ 在玩家前方生成一隻菸怪\n" +
@@ -158,6 +158,19 @@ public class DevHotkeys : MonoBehaviour
             else
             {
                 Debug.LogWarning("[DevHotkeys] 場景裡沒有 BOSS，0 無效。請執行選單 Tools/Smokee/A - A14 放置 BOSS 戰測試區。", this);
+            }
+            return;
+        }
+        if (keyboard.gKey.wasPressedThisFrame)
+        {
+            // A16-1：不用等 8／12 秒，直接切換地面／天上
+            if (BossController.Instance != null)
+            {
+                BossController.Instance.DevToggleSkyGround();
+            }
+            else
+            {
+                Debug.LogWarning("[DevHotkeys] 場景裡沒有 BOSS，G 無效。請執行選單 Tools/Smokee/A - A14 放置 BOSS 戰測試區。", this);
             }
             return;
         }

@@ -381,6 +381,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _riseRate: 10
   _decayRate: 3
+  _refusalRiseRate: 2
   _warningThreshold: 80
   _maxedSpeedMultiplier: 0.7
 --- !u!114 &6139919948243581778
@@ -416,12 +417,13 @@ MonoBehaviour:
   _gumClearRadius: 15
   _sprayDamage: 7.5
   _sprayCooldown: 1.5
-  _sprayRange: 30
+  _sprayRange: 50
   _sprayOriginHeight: 1.2
   _sprayMask:
     serializedVersion: 2
     m_Bits: 4294967295
   _notYetMessage: "\u7B2C\u4E09\u968E\u6BB5\u624D\u80FD\u4F7F\u7528"
+  _fullHpMessage: "HP \u5DF2\u7D93\u662F\u6EFF\u7684"
   _cooldownMessage: "\u5674\u9727\u51B7\u537B\u4E2D"
   _lockedMessage: "\u73FE\u5728\u4E0D\u80FD\u4F7F\u7528\u9053\u5177"
   _failedMessage: "\u9019\u500B\u9053\u5177\u4E0D\u80FD\u4F7F\u7528"

@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// BOSS 的攻擊：吐小菸圈（地面；A16 起天上也吐同一種菸圈）、Final 物理攻擊（A16）。
-/// （A14 決定）菸炮取消，改成和菸圈同一種東西：天上發射的菸圈落到地面時留下 3 秒煙霧區（A16）。
+/// BOSS 的攻擊：地面、天上都吐同一種小菸圈；Final 物理攻擊（A16-2）。
+/// （A14 決定）菸炮取消，改成和菸圈同一種東西：天上發射的菸圈落到地面時留下 3 秒煙霧區（BossSmokeZone，A16-1）。
 /// 口嚼錠清除菸圈與煙霧區由 ClearableSmoke（A13）負責。
 /// 掛在 BOSS 根物件，讀同一個物件上 BossController 的狀態決定要不要攻擊；遊戲暫停、「暫停計時」中不攻擊。
 /// 規格見 docs/INTERFACES.md 第 14 節。
-/// 【A14 完成】地面菸圈；【A16】天上菸圈與煙霧區、物理攻擊。
+/// 【A14 完成】地面菸圈；【A16-1 完成】天上菸圈與煙霧區；【A16-2】物理攻擊。
 /// </summary>
 public class BossAttack : MonoBehaviour
 {
@@ -25,28 +25,22 @@ public class BossAttack : MonoBehaviour
     [Tooltip("哪些 Layer 會擋住菸圈（牆、地面）。預設全部；Trigger 碰撞體不會擋")]
     [SerializeField] private LayerMask _ringObstacleMask = ~0;
 
-    [Header("小菸圈（地面；A16 起天上也用同一組）")]
+    [Header("小菸圈（地面、天上共用同一組）")]
     [Tooltip("每隔幾秒吐一個")]
     [SerializeField] private float _smokeRingInterval = 2f;
     [Tooltip("命中玩家扣多少 HP")]
     [SerializeField] private float _smokeRingDamage = 8f;
     [Tooltip("飛行速度（公尺／秒）【暫定】")]
     [SerializeField] private float _smokeRingSpeed = 6f;
-    [Tooltip("存在幾秒後消失【暫定】")]
-    [SerializeField] private float _smokeRingLifetime = 4f;
+    [Tooltip("存在幾秒後消失（地面、天上共用）【暫定】")]
+    [SerializeField] private float _smokeRingLifetime = 10f;
     [Tooltip("命中判定半徑（公尺）【暫定】")]
     [SerializeField] private float _smokeRingHitRadius = 0.8f;
 
-    [Header("菸炮（A14 決定取消、改成菸圈；A16 整理這些欄位，留下煙霧區時間與半徑）")]
-    [Tooltip("每隔幾秒發射一發")]
-    [SerializeField] private float _cannonInterval = 4f;
-    [Tooltip("直接命中扣多少 HP")]
-    [SerializeField] private float _cannonDamage = 15f;
-    [Tooltip("發射後幾秒落地（落點會先顯示預警）【暫定】")]
-    [SerializeField] private float _cannonFlightTime = 1.5f;
-    [Tooltip("落地時的命中判定半徑（公尺）【暫定】")]
-    [SerializeField] private float _cannonHitRadius = 1.5f;
-    [Tooltip("落地後的煙霧區存在幾秒")]
+    [Header("煙霧區（天上的菸圈沒打中、落到地面時留下）")]
+    [Tooltip("煙霧區 Prefab（Prefabs/Boss/SmokeZone.prefab）。留空 = 不留煙霧區")]
+    [SerializeField] private BossSmokeZone _smokeZonePrefab;
+    [Tooltip("煙霧區存在幾秒")]
     [SerializeField] private float _smokeZoneDuration = 3f;
     [Tooltip("煙霧區半徑（公尺）【暫定】")]
     [SerializeField] private float _smokeZoneRadius = 3f;
@@ -68,10 +62,15 @@ public class BossAttack : MonoBehaviour
     private BossState _lastState = BossState.Inactive;
     private float _ringCooldown;
     private bool _warnedMissingPrefab;
+    private bool _warnedMissingZonePrefab;
     private readonly List<BossSmokeRing> _activeRings = new List<BossSmokeRing>();
+    private readonly List<BossSmokeZone> _activeZones = new List<BossSmokeZone>();
 
     /// <summary>場上還在飛的菸圈數量（開發者工具用）。</summary>
     public int ActiveRingCount => _activeRings.Count;
+
+    /// <summary>場上的煙霧區數量（開發者工具用）。</summary>
+    public int ActiveZoneCount => _activeZones.Count;
 
     /// <summary>距離下一個菸圈還有幾秒（開發者工具用；不在吐菸圈的狀態時是下次開始吐時的完整間隔）。</summary>
     public float SmokeRingCooldownRemaining => Mathf.Max(0f, _ringCooldown);
@@ -79,13 +78,13 @@ public class BossAttack : MonoBehaviour
     /// <summary>吐出小菸圈時觸發。參數：起點、方向（已正規化）。B 播特效、音效。</summary>
     public event Action<Vector3, Vector3> OnSmokeRingFired;
 
-#pragma warning disable 67 // A16 才會觸發（菸炮兩個事件 A16 會改成煙霧區事件）
+    /// <summary>
+    /// 天上的菸圈落地、留下煙霧區時觸發。參數：位置、半徑、存在秒數。B 播落地特效、音效
+    /// （煙霧區本身的外觀放在 SmokeZoneVisual.prefab，不用另外生成）。
+    /// </summary>
+    public event Action<Vector3, float, float> OnSmokeZoneSpawned;
 
-    /// <summary>發射菸炮時觸發。參數：落點、幾秒後落地。B 在落點顯示預警。</summary>
-    public event Action<Vector3, float> OnCannonFired;
-
-    /// <summary>菸炮落地時觸發。參數：落點（之後留下煙霧區）。</summary>
-    public event Action<Vector3> OnCannonLanded;
+#pragma warning disable 67 // A16-2 才會觸發
 
     /// <summary>物理攻擊的預備動作開始時觸發。</summary>
     public event Action OnMeleeWindup;
@@ -124,23 +123,33 @@ public class BossAttack : MonoBehaviour
             return;
         }
 
-        // A14 只有地面吐菸圈。TODO【A16】天上也吐（leaveZoneOnGround = true）；Final 改物理攻擊
-        if (state == BossState.Ground)
+        // 地面、天上都吐菸圈；天上吐的落到地面會留下煙霧區。TODO【A16-2】Final 改物理攻擊
+        if (state == BossState.Ground || state == BossState.Sky)
         {
             _ringCooldown -= Time.deltaTime;
             if (_ringCooldown <= 0f)
             {
                 _ringCooldown += _smokeRingInterval;
-                FireSmokeRing(false);
+                FireSmokeRing(state == BossState.Sky);
             }
         }
     }
 
     /// <summary>
-    /// 【只給 BossController】BOSS 被打倒時：移除場上所有菸圈（不觸發口嚼錠的清除特效）。之後狀態不是 Ground 就不會再吐。
+    /// 【只給 BossController】BOSS 被打倒時：移除場上所有菸圈與煙霧區（不觸發口嚼錠的清除特效）。之後狀態不是地面、天上就不會再吐。
     /// </summary>
     public void StopAndClearAll()
     {
+        BossSmokeZone[] zones = _activeZones.ToArray();
+        _activeZones.Clear();
+        foreach (BossSmokeZone zone in zones)
+        {
+            if (zone != null)
+            {
+                zone.Despawn();
+            }
+        }
+
         // 先複製一份：Despawn 會透過 OnDestroy 把自己從清單移除
         BossSmokeRing[] rings = _activeRings.ToArray();
         _activeRings.Clear();
@@ -155,16 +164,16 @@ public class BossAttack : MonoBehaviour
     }
 
     /// <summary>
-    /// 清掉範圍內的菸圈與菸炮煙霧區，回傳清掉幾個。A13 起等於呼叫 ClearableSmoke.ClearInRadius
+    /// 清掉範圍內的煙霧區，回傳清掉幾個。A13 起等於呼叫 ClearableSmoke.ClearInRadius
     /// （PlayerEffects 的口嚼錠直接呼叫 ClearableSmoke；清除特效請聽 ClearableSmoke.OnCleared）。
-    /// A16 的煙霧區要實作 IClearableSmoke 並登記到 ClearableSmoke（A14 決定菸圈不登記，口嚼錠不清菸圈）。
+    /// 只有煙霧區（BossSmokeZone）登記在 ClearableSmoke；A14 決定菸圈不登記，口嚼錠不清菸圈。
     /// </summary>
     public int ClearSmokeInRadius(Vector3 center, float radius)
     {
         return ClearableSmoke.ClearInRadius(center, radius);
     }
 
-    private void FireSmokeRing(bool leaveZoneOnGround)
+    private void FireSmokeRing(bool fromSky)
     {
         if (_smokeRingPrefab == null)
         {
@@ -197,7 +206,7 @@ public class BossAttack : MonoBehaviour
         BossSmokeRing ring = Instantiate(_smokeRingPrefab, origin, Quaternion.LookRotation(direction));
         _activeRings.Add(ring);
         ring.Launch(direction, _smokeRingSpeed, _smokeRingDamage, _smokeRingLifetime, _smokeRingHitRadius,
-                    transform, _ringObstacleMask, leaveZoneOnGround, HandleRingEnded);
+                    transform, _ringObstacleMask, fromSky ? (Action<Vector3>)SpawnSmokeZone : null, HandleRingEnded);
 
         OnSmokeRingFired?.Invoke(origin, direction);
     }
@@ -205,6 +214,36 @@ public class BossAttack : MonoBehaviour
     private void HandleRingEnded(BossSmokeRing ring)
     {
         _activeRings.Remove(ring);
+    }
+
+    /// <summary>天上的菸圈落到地面：在落點生成煙霧區。BOSS 已被打倒時不生成。</summary>
+    private void SpawnSmokeZone(Vector3 position)
+    {
+        if (this == null || _controller == null || _controller.State == BossState.Defeated)
+        {
+            return;
+        }
+        if (_smokeZonePrefab == null)
+        {
+            if (!_warnedMissingZonePrefab)
+            {
+                _warnedMissingZonePrefab = true;
+                Debug.LogWarning("[BossAttack] 沒有指定煙霧區 Prefab，天上的菸圈落地不會留下煙霧區。請執行選單 Tools/Smokee/A - A16 建立煙霧區 Prefab。", this);
+            }
+            return;
+        }
+
+        BossSmokeZone zone = Instantiate(_smokeZonePrefab, position, Quaternion.identity);
+        _activeZones.Add(zone);
+        zone.Initialize(_smokeZoneDuration, _smokeZoneRadius, HandleZoneEnded);
+        Debug.Log("[BossAttack] 菸圈落地，留下煙霧區（半徑 " + _smokeZoneRadius + "、" + _smokeZoneDuration + " 秒）。", this);
+
+        OnSmokeZoneSpawned?.Invoke(position, _smokeZoneRadius, _smokeZoneDuration);
+    }
+
+    private void HandleZoneEnded(BossSmokeZone zone)
+    {
+        _activeZones.Remove(zone);
     }
 
     /// <summary>遊戲 Playing、而且沒有「暫停計時」時才攻擊；沒有 GameManager 時一律可以（方便單獨測試）。</summary>
@@ -222,11 +261,7 @@ public class BossAttack : MonoBehaviour
         _smokeRingSpeed = Mathf.Max(0f, _smokeRingSpeed);
         _smokeRingLifetime = Mathf.Max(0.1f, _smokeRingLifetime);
         _smokeRingHitRadius = Mathf.Max(0f, _smokeRingHitRadius);
-        _cannonInterval = Mathf.Max(0.1f, _cannonInterval);
-        _cannonDamage = Mathf.Max(0f, _cannonDamage);
-        _cannonFlightTime = Mathf.Max(0.1f, _cannonFlightTime);
-        _cannonHitRadius = Mathf.Max(0f, _cannonHitRadius);
-        _smokeZoneDuration = Mathf.Max(0f, _smokeZoneDuration);
+        _smokeZoneDuration = Mathf.Max(0.1f, _smokeZoneDuration);
         _smokeZoneRadius = Mathf.Max(0f, _smokeZoneRadius);
         _meleeRange = Mathf.Max(0f, _meleeRange);
         _meleeInterval = Mathf.Max(0.1f, _meleeInterval);
