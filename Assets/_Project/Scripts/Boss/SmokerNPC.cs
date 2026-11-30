@@ -3,15 +3,19 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 第三階段街上的吸菸者（爸爸、北友會兩位朋友、阿公，共 4 位）。實作 IInteractable，身上有 SmokeSource（半徑 4）。
+/// 第三階段街上的吸菸者（爸爸、北友會兩位朋友、阿公，共 4 位）。實作 IQteInteractable、IInteractCondition，身上有 SmokeSource（半徑 4）。
 /// 和第二階段故事裡的 NPC 是不同物件。
-/// 捏熄：面向 NPC（前方 90 度）、2 公尺內按 E 開始 QTE，2 秒內連打 E 5 次（第一下算 1 下）。
-/// QTE 期間不能移動、可以轉視角；被打不中斷；超時失敗、進度歸零、可以馬上重試。
-/// E 鍵由 PlayerInteractor 讀，再交給 ActiveQte；C 的 QteBarUI 只負責顯示。
+/// - 第一、二階段藏起來（看不到、碰不到、不冒煙）；進入第三階段時 PhaseManager 呼叫 Appear() 出現在 StreetPoint；
+///   BOSS 戰正式開始時 PhaseManager 呼叫 BeginSmoking() 開始抽菸（冒煙、可以捏熄、算進 BOSS 回血）。
+/// - 捏熄：面向 NPC（前方 90 度）、2 公尺內按 E 開始 QTE，2 秒內連打 E 5 次（第一下算 1 下）。
+///   QTE 期間不能移動、可以轉視角；被打不中斷；超時、離開範圍、BOSS 戰結束 → 失敗、進度歸零、可以馬上重試。
+///   暫停中、「暫停計時」中 QTE 倒數停住。成功 → 永遠不再抽菸。
+/// - E 鍵由 PlayerInteractor 讀，再交給 ActiveQte；C 的 QteBarUI 只負責顯示。
+/// Prefab：SmokerNPC_○○.prefab（A，這支腳本＋SmokeSource＋碰撞體）裡巢狀 SmokerNPCVisual_○○.prefab（B，外觀）。
 /// 規格見 docs/INTERFACES.md 第 15 節。
-/// 【A10 空殼】名稱、參數、Inspector 數值已定案；A16 完成。
+/// 【A16-2 完成】
 /// </summary>
-public class SmokerNPC : MonoBehaviour, IInteractable
+public class SmokerNPC : MonoBehaviour, IQteInteractable, IInteractCondition
 {
     private static readonly List<SmokerNPC> _all = new List<SmokerNPC>();
     private static SmokerNPC _activeQte;
@@ -26,25 +30,41 @@ public class SmokerNPC : MonoBehaviour, IInteractable
     [Tooltip("計算互動距離的位置。留空用 NPC 本身")]
     [SerializeField] private Transform _interactPoint;
 
+    [Header("位置（B 在 GameScene 拖進來）")]
+    [Tooltip("第三階段站在街上的位置（出現、開始抽菸時會被放到這裡）。留空 = NPC 原本的位置")]
+    [SerializeField] private Transform _streetPoint;
+
+    [Tooltip("勾選 = 第一、二階段藏起來，進入第三階段才出現（正式遊戲要勾）")]
+    [SerializeField] private bool _hiddenUntilPhase3 = true;
+
     [Header("捏熄判定")]
-    [Tooltip("玩家要在幾公尺內")]
+    [Tooltip("玩家要在幾公尺內（水平距離）")]
     [SerializeField] private float _snuffDistance = 2f;
 
     [Tooltip("玩家正前方幾度內（90 = 左右各 45 度）")]
     [SerializeField] private float _snuffAngle = 90f;
 
     [Header("QTE 連打")]
-    [Tooltip("要連打 E 幾下")]
+    [Tooltip("要連打 E 幾下（第一下就算）")]
     [SerializeField] private int _qteRequiredPresses = 5;
 
     [Tooltip("幾秒內要完成")]
     [SerializeField] private float _qteDuration = 2f;
 
-    private bool _isSmoking = false;
-    private int _qtePresses = 0;
-    private float _qteTimeRemaining = 0f;
+    private SmokeSource _smokeSource;
+    private Collider[] _colliders;
+    private readonly List<GameObject> _hiddenChildren = new List<GameObject>();
+    private Vector3 _homePosition;
+    private Quaternion _homeRotation;
+    private Transform _player;
 
-    /// <summary>所有吸菸 NPC（C 的小地圖用）。</summary>
+    private bool _isVisible = true;
+    private bool _isSmoking;
+    private bool _isSnuffed;
+    private int _qtePresses;
+    private float _qteTimeRemaining;
+
+    /// <summary>所有吸菸 NPC（C 的小地圖用；藏起來的也在裡面，請看 IsVisible）。</summary>
     public static IReadOnlyList<SmokerNPC> All => _all;
 
     /// <summary>還在抽菸的人數（BOSS 回血用）。</summary>
@@ -64,31 +84,44 @@ public class SmokerNPC : MonoBehaviour, IInteractable
         }
     }
 
-    /// <summary>正在 QTE 的那位；沒有時為 null。C 的 QteBarUI 每幀讀它的進度。</summary>
+    /// <summary>正在 QTE 的那位；沒有時為 null。C 的 QteBarUI 每幀讀它的 QteTimeRemaining。</summary>
     public static SmokerNPC ActiveQte => _activeQte;
 
-#pragma warning disable 67, 414 // A16 才會觸發
-    /// <summary>還在抽菸的人數改變時觸發。參數：目前人數。</summary>
+    /// <summary>還在抽菸的人數改變時觸發（開始抽菸、被捏熄）。參數：目前人數。</summary>
     public static event Action<int> OnSmokingCountChanged;
 
-    /// <summary>任何一位被捏熄時觸發（B 熄菸特效、C 小地圖）。</summary>
+    /// <summary>任何一位被捏熄時觸發（B 熄菸特效、C 小地圖、A 的 BossController 判斷最終局面）。static 事件：OnDisable 一定要取消監聽。</summary>
     public static event Action<SmokerNPC> OnAnySnuffed;
 
     /// <summary>QTE 開始時觸發。C 的 QteBarUI 顯示。</summary>
     public static event Action<SmokerNPC> OnQteStarted;
 
+    /// <summary>QTE 每按一下 E（包含開始的第一下）觸發。參數：NPC、已按幾下、總共要幾下。C 的 QteBarUI 更新進度。</summary>
+    public static event Action<SmokerNPC, int, int> OnQteProgress;
+
     /// <summary>QTE 結束時觸發。參數：NPC、是否成功。C 的 QteBarUI 隱藏。</summary>
     public static event Action<SmokerNPC, bool> OnQteEnded;
 
-    /// <summary>這位被捏熄時觸發。</summary>
+    /// <summary>這位被捏熄時觸發（B 熄菸特效）。</summary>
     public event Action<SmokerNPC> OnSnuffed;
-#pragma warning restore 67, 414
 
-    /// <summary>是否還在抽菸（小地圖圖示：false = 熄滅）。</summary>
+    /// <summary>這位開始抽菸時觸發（B 點菸、拿菸動畫）。</summary>
+    public event Action<SmokerNPC> OnBeganSmoking;
+
+    /// <summary>是否還在抽菸（小地圖圖示：false = 熄滅或還沒開始）。</summary>
     public bool IsSmoking => _isSmoking;
+
+    /// <summary>是否已經被捏熄（永遠不能再抽）。</summary>
+    public bool IsSnuffed => _isSnuffed;
+
+    /// <summary>是否看得到（第一、二階段藏起來時 false）。C 的小地圖只顯示 true 的。</summary>
+    public bool IsVisible => _isVisible;
 
     /// <summary>名字，例如「阿公」。</summary>
     public string DisplayName => _displayName;
+
+    /// <summary>第三階段站的位置。B16 的登場演出可以把 NPC 從吸菸室移動到這裡；BOSS 戰開始時 A 會再放到這裡一次。</summary>
+    public Transform StreetPoint => _streetPoint;
 
     /// <summary>QTE 已按幾下。</summary>
     public int QtePresses => _qtePresses;
@@ -105,11 +138,14 @@ public class SmokerNPC : MonoBehaviour, IInteractable
     /// <summary>HUD 顯示的提示。</summary>
     public string InteractPrompt => _prompt;
 
-    /// <summary>正在抽菸、BOSS 戰中、玩家面向它且距離夠近時才能互動。【A16 完成，目前只看是否在抽菸】</summary>
-    public bool CanInteract => _isSmoking;
+    /// <summary>正在抽菸、看得到、BOSS 戰進行中（地面或天上）時才能互動。距離與面向另外由 CanInteractFrom 判斷。</summary>
+    public bool CanInteract => _isSmoking && _isVisible && IsBossFightActive();
 
     /// <summary>計算互動距離的位置。</summary>
     public Transform InteractPoint => _interactPoint != null ? _interactPoint : transform;
+
+    /// <summary>QTE 是否正在進行中（ActiveQte 是自己）。</summary>
+    public bool IsQteActive => _activeQte == this;
 
     /// <summary>每次進入 Play 時清掉 static 的狀態。</summary>
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -120,7 +156,31 @@ public class SmokerNPC : MonoBehaviour, IInteractable
         OnSmokingCountChanged = null;
         OnAnySnuffed = null;
         OnQteStarted = null;
+        OnQteProgress = null;
         OnQteEnded = null;
+    }
+
+    private void Awake()
+    {
+        _smokeSource = GetComponent<SmokeSource>();
+        if (_smokeSource == null)
+        {
+            Debug.LogWarning("[SmokerNPC] " + _displayName + " 身上沒有 SmokeSource，抽菸時不會冒煙。請用選單 Tools/Smokee/A - A16 建立吸菸 NPC Prefab。", this);
+        }
+        else
+        {
+            _smokeSource.IsEmitting = false;
+            _smokeSource.AffectedByRefusal = false;
+        }
+
+        _colliders = GetComponents<Collider>();
+        _homePosition = transform.position;
+        _homeRotation = transform.rotation;
+
+        if (_hiddenUntilPhase3)
+        {
+            SetVisible(false);
+        }
     }
 
     private void OnEnable()
@@ -133,29 +193,282 @@ public class SmokerNPC : MonoBehaviour, IInteractable
 
     private void OnDisable()
     {
-        _all.Remove(this);
         if (_activeQte == this)
         {
-            _activeQte = null;
+            EndQte(false, "NPC 被停用");
+        }
+        _all.Remove(this);
+    }
+
+    private void Update()
+    {
+        if (_activeQte != this)
+        {
+            return;
+        }
+
+        if (!IsBossFightActive())
+        {
+            EndQte(false, "BOSS 戰已經不在進行");
+            return;
+        }
+
+        // 暫停選單、對話等「暫停計時」期間倒數停住
+        GameManager gameManager = GameManager.Instance;
+        if (gameManager != null && (gameManager.State != GameState.Playing || gameManager.IsTimerPaused))
+        {
+            return;
+        }
+
+        _qteTimeRemaining -= Time.deltaTime;
+        if (_qteTimeRemaining <= 0f)
+        {
+            _qteTimeRemaining = 0f;
+            EndQte(false, "超過時間");
+            return;
+        }
+
+        Transform player = GetPlayer();
+        if (player != null && !CanInteractFrom(player))
+        {
+            EndQte(false, "離開範圍或沒有面向 NPC");
         }
     }
 
-    /// <summary>玩家按 E 時呼叫（只有 PlayerInteractor 會呼叫）→ 開始 QTE。【A16 完成】</summary>
+    /// <summary>玩家要面向它（角色前方 _snuffAngle 度內）、_snuffDistance 公尺內（水平距離）。</summary>
+    public bool CanInteractFrom(Transform player)
+    {
+        Vector3 toNpc = InteractPoint.position - player.position;
+        toNpc.y = 0f;
+        if (toNpc.magnitude > _snuffDistance)
+        {
+            return false;
+        }
+
+        Vector3 forward = player.forward;
+        forward.y = 0f;
+        if (toNpc.sqrMagnitude < 0.0001f || forward.sqrMagnitude < 0.0001f)
+        {
+            return true;
+        }
+
+        return Vector3.Angle(forward, toNpc) <= _snuffAngle * 0.5f;
+    }
+
+    /// <summary>玩家按 E 時呼叫（只有 PlayerInteractor 會呼叫）→ 開始 QTE，這一下算第 1 下。</summary>
     public void Interact()
     {
-        Debug.Log("[SmokerNPC] （A10 空殼）" + _displayName + " Interact，QTE 在 A16 完成。", this);
+        if (!CanInteract || _activeQte != null)
+        {
+            return;
+        }
+
+        _activeQte = this;
+        _qtePresses = 0;
+        _qteTimeRemaining = _qteDuration;
+        Debug.Log("[SmokerNPC] " + _displayName + "：QTE 開始！" + _qteDuration + " 秒內連打 E " + _qteRequiredPresses + " 下", this);
+        OnQteStarted?.Invoke(this);
+        CountPress();
     }
 
-    /// <summary>【只給 PhaseManager／BossController】開始抽菸（BOSS 戰開始、重新挑戰時）。【A16 完成】</summary>
-    public void BeginSmoking()
-    {
-        Debug.Log("[SmokerNPC] （A10 空殼）" + _displayName + " BeginSmoking，A16 完成。", this);
-    }
-
-    /// <summary>【只給 PlayerInteractor】QTE 期間每按一次 E 呼叫。【A16 完成】</summary>
+    /// <summary>【只給 PlayerInteractor】QTE 期間每按一次 E 呼叫（不包含開始的第一下）。</summary>
     public void RegisterQtePress()
     {
-        Debug.Log("[SmokerNPC] （A10 空殼）RegisterQtePress，A16 完成。", this);
+        if (_activeQte != this)
+        {
+            Debug.LogWarning("[SmokerNPC] " + _displayName + "：不在 QTE 中卻收到連打，已忽略。", this);
+            return;
+        }
+        CountPress();
+    }
+
+    /// <summary>【只給 PhaseManager】進入第三階段：出現在 StreetPoint（還不抽菸、不冒煙）。B16 的登場演出之後可以再移動它。</summary>
+    public void Appear()
+    {
+        if (_isVisible)
+        {
+            return; // 已經出現了（或沒有勾「第三階段才出現」）
+        }
+        MoveToStreetPoint();
+        SetVisible(true);
+    }
+
+    /// <summary>【只給 PhaseManager】BOSS 戰開始時開始抽菸：放回 StreetPoint、冒煙（半徑 4）、可以捏熄。已經被捏熄的不會再抽。</summary>
+    public void BeginSmoking()
+    {
+        if (_isSnuffed || _isSmoking)
+        {
+            return;
+        }
+
+        MoveToStreetPoint();
+        SetVisible(true);
+        _isSmoking = true;
+        if (_smokeSource != null)
+        {
+            _smokeSource.IsEmitting = true;
+        }
+        Debug.Log("[SmokerNPC] " + _displayName + " 開始抽菸。", this);
+        OnBeganSmoking?.Invoke(this);
+        OnSmokingCountChanged?.Invoke(SmokingCount);
+    }
+
+    /// <summary>【只給 A 的 DevTools】直接捏熄（QTE 進行中就當作成功）。需要 devMode。</summary>
+    public void DevSnuff()
+    {
+        GameManager gameManager = GameManager.Instance;
+        if (gameManager != null && !gameManager.DevMode)
+        {
+            return;
+        }
+        if (_activeQte == this)
+        {
+            EndQte(true, "開發者按鍵");
+            return;
+        }
+        if (_isSmoking)
+        {
+            Snuff();
+        }
+    }
+
+    private void CountPress()
+    {
+        _qtePresses++;
+        Debug.Log("[SmokerNPC] " + _displayName + "：第 " + _qtePresses + " 下（剩 " + _qteTimeRemaining.ToString("F2") + " 秒）", this);
+        OnQteProgress?.Invoke(this, _qtePresses, _qteRequiredPresses);
+
+        if (_qtePresses >= _qteRequiredPresses)
+        {
+            EndQte(true, "連打完成");
+        }
+    }
+
+    /// <summary>結束 QTE。成功 → 捏熄；失敗 → 進度歸零，可以馬上重試。</summary>
+    private void EndQte(bool success, string reason)
+    {
+        if (_activeQte != this)
+        {
+            return;
+        }
+
+        _activeQte = null;
+        if (!success)
+        {
+            _qtePresses = 0;
+            _qteTimeRemaining = 0f;
+        }
+        Debug.Log("[SmokerNPC] " + _displayName + "：QTE " + (success ? "成功" : "失敗") + "（" + reason + "）", this);
+        OnQteEnded?.Invoke(this, success);
+
+        if (success)
+        {
+            Snuff();
+        }
+    }
+
+    /// <summary>菸被捏熄：停止冒煙、永遠不再抽，觸發事件（最後一位 → BossController 進入最終局面）。</summary>
+    private void Snuff()
+    {
+        if (_isSnuffed)
+        {
+            return;
+        }
+
+        _isSmoking = false;
+        _isSnuffed = true;
+        if (_smokeSource != null)
+        {
+            _smokeSource.IsEmitting = false;
+        }
+
+        int remaining = SmokingCount;
+        Debug.Log("[SmokerNPC] " + _displayName + " 的菸被捏熄了！還在抽菸：" + remaining + " 位", this);
+        OnSnuffed?.Invoke(this);
+        OnAnySnuffed?.Invoke(this);
+        OnSmokingCountChanged?.Invoke(remaining);
+    }
+
+    private void MoveToStreetPoint()
+    {
+        if (_streetPoint != null)
+        {
+            transform.SetPositionAndRotation(_streetPoint.position, _streetPoint.rotation);
+        }
+        else
+        {
+            transform.SetPositionAndRotation(_homePosition, _homeRotation);
+        }
+    }
+
+    /// <summary>藏起來／出現：開關根物件的碰撞體與所有子物件（B 的外觀）。藏起來時不冒煙。</summary>
+    private void SetVisible(bool visible)
+    {
+        if (_isVisible == visible)
+        {
+            return;
+        }
+        _isVisible = visible;
+
+        if (_colliders != null)
+        {
+            foreach (Collider bodyCollider in _colliders)
+            {
+                if (bodyCollider != null)
+                {
+                    bodyCollider.enabled = visible;
+                }
+            }
+        }
+
+        if (!visible)
+        {
+            // 記下原本開著的子物件，出現時只打開這些
+            _hiddenChildren.Clear();
+            foreach (Transform child in transform)
+            {
+                if (child.gameObject.activeSelf)
+                {
+                    _hiddenChildren.Add(child.gameObject);
+                    child.gameObject.SetActive(false);
+                }
+            }
+            if (_smokeSource != null)
+            {
+                _smokeSource.IsEmitting = false;
+            }
+        }
+        else
+        {
+            foreach (GameObject child in _hiddenChildren)
+            {
+                if (child != null)
+                {
+                    child.SetActive(true);
+                }
+            }
+            _hiddenChildren.Clear();
+        }
+    }
+
+    private Transform GetPlayer()
+    {
+        if (_player == null)
+        {
+            PlayerController controller = FindFirstObjectByType<PlayerController>();
+            if (controller != null)
+            {
+                _player = controller.transform;
+            }
+        }
+        return _player;
+    }
+
+    /// <summary>BOSS 在地面或天上（BOSS 戰進行中、還沒到最終局面或被打倒）。</summary>
+    private static bool IsBossFightActive()
+    {
+        BossController boss = BossController.Instance;
+        return boss != null && (boss.State == BossState.Ground || boss.State == BossState.Sky);
     }
 
     private void OnValidate()

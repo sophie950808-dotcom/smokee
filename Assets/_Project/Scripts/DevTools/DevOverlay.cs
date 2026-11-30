@@ -1,13 +1,17 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 /// <summary>
 /// 開發者面板（只在測試用）：用 OnGUI 在畫面左上角顯示遊戲狀態與快捷鍵說明。
-/// 只有 GameManager 勾選 devMode 時才會顯示。
+/// 只有 GameManager 勾選 devMode 時才會顯示。按 `（Esc 下面那顆）顯示／隱藏，預設隱藏、只在左上角留小框：
+/// 提示怎麼打開，並代替還沒完成的 C10 HUD 顯示目前任務與短暫提示（測試用，正式畫面由 C 做）。
+/// （A12）新手教學步驟與目前可用的操作。
 /// 顯示：狀態、路線、階段、故事事件、空檔倒數、淨化（整數與百分比）、用時、計時是否暫停（與申請的 key）、
 /// 目前任務提示、淨化里程碑、第三階段快照、HP（含無敵）、暴露值、互動目標與 QTE、三種道具狀態與噴霧冷卻、
 /// BOSS 狀態／血量／場上菸圈數量／下一個菸圈倒數；
 /// （A15）拒絕效果是否進行中、菸怪煙霧倍率、下次擴大倒數、菸怪數量與其中無法消除的數量；
+/// （A17）寶箱狀態、背包三種道具數量、最近一次短暫提示（C 的 HUD 接上前，Toast 只能在這裡看到）；
 /// 遊戲結束時另外顯示完整的 ScoreResult。
 /// 找不到 PlayerHealth／ExposureSystem／PhaseManager／PlayerInteractor／PlayerEffects 時該欄顯示 N/A。
 /// </summary>
@@ -16,12 +20,53 @@ public class DevOverlay : MonoBehaviour
     [Tooltip("文字大小")]
     [SerializeField] private int _fontSize = 16;
 
+    [Tooltip("按 Play 時面板是否直接顯示（遊戲中按 ` 切換）")]
+    [SerializeField] private bool _startVisible = false;
+
+    private bool _isVisible;
+
     private PlayerHealth _playerHealth;
     private ExposureSystem _exposureSystem;
     private PlayerInteractor _playerInteractor;
     private PlayerEffects _playerEffects;
     private BossAttack _bossAttack;
     private GUIStyle _style;
+    private string _lastToast = "（無）";
+    private string _activeToast = "";
+    private float _activeToastUntil;
+    private PlayerController _playerController;
+
+    private void OnEnable()
+    {
+        TaskHint.OnToast += HandleToast;
+    }
+
+    private void OnDisable()
+    {
+        TaskHint.OnToast -= HandleToast;
+    }
+
+    private void HandleToast(string text, float seconds)
+    {
+        float elapsed = GameManager.Instance != null ? GameManager.Instance.ElapsedTime : 0f;
+        _lastToast = text + "（用時 " + FormatTime(elapsed) + "）";
+        _activeToast = text;
+        _activeToastUntil = Time.unscaledTime + seconds;
+    }
+
+    private void Awake()
+    {
+        _isVisible = _startVisible;
+    }
+
+    private void Update()
+    {
+        Keyboard keyboard = Keyboard.current;
+        if (keyboard != null && keyboard.backquoteKey.wasPressedThisFrame)
+        {
+            _isVisible = !_isVisible;
+        }
+    }
 
     private void Start()
     {
@@ -29,6 +74,7 @@ public class DevOverlay : MonoBehaviour
         _exposureSystem = FindFirstObjectByType<ExposureSystem>();
         _playerInteractor = FindFirstObjectByType<PlayerInteractor>();
         _playerEffects = FindFirstObjectByType<PlayerEffects>();
+        _playerController = FindFirstObjectByType<PlayerController>();
     }
 
     private void OnGUI()
@@ -48,6 +94,23 @@ public class DevOverlay : MonoBehaviour
                 padding = new RectOffset(10, 10, 8, 8),
             };
             _style.normal.textColor = Color.white;
+        }
+
+        if (!_isVisible)
+        {
+            string collapsed = "[DEV] 按 ` 顯示面板";
+            if (!string.IsNullOrEmpty(TaskHint.CurrentTask))
+            {
+                collapsed += "\n任務：" + TaskHint.CurrentTask;
+            }
+            if (Time.unscaledTime < _activeToastUntil)
+            {
+                collapsed += "\n提示：" + _activeToast;
+            }
+            GUIContent hint = new GUIContent(collapsed);
+            Vector2 hintSize = _style.CalcSize(hint);
+            GUI.Box(new Rect(10f, 10f, hintSize.x, hintSize.y), hint, _style);
+            return;
         }
 
         string hpText = _playerHealth != null
@@ -72,8 +135,9 @@ public class DevOverlay : MonoBehaviour
         string currentTask = TaskHint.CurrentTask;
 
         string text =
-            "[DEV] 狀態：" + gameManager.State + "　路線：" + routeText + "\n" +
+            "[DEV]（按 ` 隱藏） 狀態：" + gameManager.State + "　路線：" + routeText + "\n" +
             GetPhaseText() +
+            GetTutorialText() +
             "淨化：" + gameManager.PurificationUnits + " / " + GameManager.PurificationMax
                 + "（" + gameManager.PurificationProgress.ToString("F1") + "%）"
                 + (gameManager.IsPurificationLocked ? "【第三階段鎖定】" : "") + "\n" +
@@ -82,6 +146,8 @@ public class DevOverlay : MonoBehaviour
             "第三階段快照：" + (Phase3Checkpoint.HasSnapshot ? Phase3Checkpoint.Snapshot.ToString() : "（無）") + "\n" +
             "HP：" + hpText + "\n" +
             "暴露值：" + exposureText + "\n" +
+            "最近短暫提示：" + _lastToast + "\n" +
+            GetChestText(gameManager) +
             GetRefusalText() +
             GetInteractText() +
             GetItemText() +
@@ -128,6 +194,70 @@ public class DevOverlay : MonoBehaviour
 
         return "階段：" + phaseManager.CurrentPhase + "　" + eventText + "　空檔倒數：" + gapText + "\n" +
                "藏寶圖：" + (phaseManager.HasTreasureMap ? "有" : "無") + "　里程碑：" + milestones + "\n";
+    }
+
+    /// <summary>A12：新手教學步驟，以及現在可用的操作。</summary>
+    private string GetTutorialText()
+    {
+        TutorialManager tutorial = TutorialManager.Instance;
+        if (tutorial == null)
+        {
+            return "教學：N/A（沒有 TutorialManager）\n";
+        }
+
+        string text = "教學步驟：" + tutorial.CurrentStep;
+        if (tutorial.IsActive && _playerController != null)
+        {
+            PlayerAction[] actions =
+            {
+                PlayerAction.ViewToggle, PlayerAction.Move, PlayerAction.Jump, PlayerAction.Run,
+                PlayerAction.Attack, PlayerAction.Interact, PlayerAction.UseItem,
+            };
+            List<string> allowed = new List<string>();
+            foreach (PlayerAction action in actions)
+            {
+                if (_playerController.IsActionAllowed(action))
+                {
+                    allowed.Add(action.ToString());
+                }
+            }
+            text += "　可用操作：" + (allowed.Count > 0 ? string.Join("、", allowed) : "（無）");
+        }
+        return text + "\n";
+    }
+
+    /// <summary>A17：寶箱狀態與背包內容。</summary>
+    private static string GetChestText(GameManager gameManager)
+    {
+        TreasureChest chest = TreasureChest.Instance;
+        string chestText;
+        if (chest == null)
+        {
+            chestText = "N/A（沒有 TreasureChest）";
+        }
+        else if (chest.IsOpened)
+        {
+            chestText = "已打開";
+        }
+        else if (chest.IsRevealed)
+        {
+            chestText = gameManager.PurificationUnits >= GameManager.Phase3PurificationUnits
+                ? "已出現（可打開）"
+                : "已出現（淨化不足）";
+        }
+        else
+        {
+            chestText = "隱藏（還沒拿到藏寶圖）";
+        }
+
+        Inventory inventory = Inventory.Instance;
+        string inventoryText = inventory != null
+            ? "貼片 " + inventory.GetCount(ItemType.NicotinePatch)
+              + "　口嚼錠 " + inventory.GetCount(ItemType.NicotineGum)
+              + "　噴霧 " + inventory.GetCount(ItemType.NicotineSpray)
+            : "N/A（沒有背包）";
+
+        return "寶箱：" + chestText + "　背包：" + inventoryText + "\n";
     }
 
     /// <summary>
@@ -205,6 +335,11 @@ public class DevOverlay : MonoBehaviour
             {
                 qteText += "（" + fake.Presses + "/" + fake.RequiredPresses + " 下，剩 " + fake.TimeRemaining.ToString("F1") + " 秒）";
             }
+            else if (_playerInteractor.CurrentQteTarget is SmokerNPC smoker && smoker != null)
+            {
+                qteText += "（" + smoker.DisplayName + " " + smoker.QtePresses + "/" + smoker.QteRequired
+                           + " 下，剩 " + smoker.QteTimeRemaining.ToString("F1") + " / " + smoker.QteDuration.ToString("F1") + " 秒）";
+            }
         }
 
         return "互動目標：" + targetText + "　QTE 中：" + qteText + "\n";
@@ -229,7 +364,7 @@ public class DevOverlay : MonoBehaviour
                "最近一次使用：" + _playerEffects.LastUseText + "\n";
     }
 
-    /// <summary>BOSS 狀態、血量、場上菸圈數量、下一個菸圈倒數。</summary>
+    /// <summary>BOSS 狀態與下次切換倒數、高度與體型等級、血量與回血速度、抽菸人數、菸圈與煙霧區數量。</summary>
     private string GetBossText()
     {
         BossController boss = BossController.Instance;
@@ -247,17 +382,69 @@ public class DevOverlay : MonoBehaviour
         string hpText = health != null
             ? health.CurrentHp.ToString("F1") + " / " + health.MaxHp.ToString("F0")
             : "N/A";
+        string regenText = health != null ? health.RegenPerSecond.ToString("0.#") + "/秒" : "N/A";
+
+        BossState state = boss.State;
+        bool fighting = state == BossState.Ground || state == BossState.Sky;
+        string switchText = fighting
+            ? "（" + boss.StateTimeRemaining.ToString("F1") + " 秒後" + (state == BossState.Ground ? "起飛" : "降落") + "）"
+            : "";
+        string heightText = "高度 " + boss.CurrentHeight.ToString("F1") + " 公尺"
+                            + (boss.IsMovingVertically ? "（→ " + boss.TargetHeight.ToString("F0") + "）" : "")
+                            + "　等級 " + boss.SizeLevel + "（體型 " + boss.SizeScale.ToString("0.##") + "）";
 
         string ringText = "N/A";
         if (_bossAttack != null)
         {
             ringText = "場上 " + _bossAttack.ActiveRingCount + " 個，下一個 "
-                       + (boss.State == BossState.Ground
-                           ? _bossAttack.SmokeRingCooldownRemaining.ToString("F1") + " 秒"
-                           : "—（不在地面）");
+                       + (fighting ? _bossAttack.SmokeRingCooldownRemaining.ToString("F1") + " 秒" : "—")
+                       + "　煙霧區 " + _bossAttack.ActiveZoneCount + " 個";
         }
 
-        return "BOSS：" + boss.State + "　血量 " + hpText + "　菸圈：" + ringText + "\n";
+        string meleeText = "";
+        if (state == BossState.Final && _bossAttack != null)
+        {
+            meleeText = "　物理攻擊（" + _bossAttack.MeleeRange.ToString("0.#") + " 公尺）："
+                        + (boss.IsMovingVertically ? "降落中"
+                           : _bossAttack.IsMeleeWindingUp ? "預備中，" + _bossAttack.MeleeCooldownRemaining.ToString("F1") + " 秒後揮下"
+                           : _bossAttack.MeleeCooldownRemaining > 0f ? "冷卻 " + _bossAttack.MeleeCooldownRemaining.ToString("F1") + " 秒"
+                           : "可以攻擊（等玩家靠近）");
+        }
+
+        return "BOSS：" + state + switchText + "　" + heightText + meleeText + "\n" +
+               "　血量 " + hpText + "　回血 " + regenText + "　抽菸人數 " + SmokerNPC.SmokingCount
+               + "　菸圈：" + ringText + "\n" +
+               GetSmokerText();
+    }
+
+    /// <summary>A16-2：每位吸菸 NPC 的狀態（藏起來／待命／抽菸中／已熄）與 QTE 進度。</summary>
+    private static string GetSmokerText()
+    {
+        if (SmokerNPC.All.Count == 0)
+        {
+            return "吸菸 NPC：N/A（場景裡沒有）\n";
+        }
+
+        string text = "吸菸 NPC：";
+        for (int i = 0; i < SmokerNPC.All.Count; i++)
+        {
+            SmokerNPC npc = SmokerNPC.All[i];
+            if (npc == null)
+            {
+                continue;
+            }
+            string status = !npc.IsVisible ? "藏起來"
+                            : npc.IsSnuffed ? "已熄"
+                            : npc.IsSmoking ? "抽菸中"
+                            : "待命";
+            text += (i > 0 ? "　" : "") + npc.DisplayName + " " + status;
+        }
+
+        SmokerNPC qte = SmokerNPC.ActiveQte;
+        text += "\n　QTE：" + (qte != null
+            ? qte.DisplayName + " " + qte.QtePresses + "/" + qte.QteRequired + " 下，剩 " + qte.QteTimeRemaining.ToString("F1") + " 秒"
+            : "（沒有）");
+        return text + "\n";
     }
 
     private static string FormatTime(float seconds)

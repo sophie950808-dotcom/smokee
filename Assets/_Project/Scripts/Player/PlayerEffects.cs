@@ -34,7 +34,7 @@ public class PlayerEffects : MonoBehaviour
     [SerializeField] private float _sprayCooldown = 1.5f;
 
     [Tooltip("噴霧最遠距離（公尺），從鏡頭算起【暫定】")]
-    [SerializeField] private float _sprayRange = 30f;
+    [SerializeField] private float _sprayRange = 50f;
 
     [Tooltip("沒有指定 _sprayOrigin 時，特效起點離腳底多高（公尺）")]
     [SerializeField] private float _sprayOriginHeight = 1.2f;

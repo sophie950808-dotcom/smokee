@@ -26,6 +26,17 @@
 - A11 已經（經 A 同意）代改 `Opening/OpeningSequence.cs`：拒絕路線**車庫門開好就呼叫 `NotifyOpeningFinished()`**、移除 OnGUI 的「新手引導」文字。B 請先拉 develop 再改這支檔案
 - 第三階段起點（第 22 節）需要 B 配合的部分【待確認】：在 GameScene 放第三階段玩家起點（A 會做標記元件 `Phase3StartPoint`）；重新挑戰時（`Phase3Checkpoint.IsRetryPending`）開場不播放
 
+**A12 的變動（2026-11-30，B 要注意，見 INTERFACES 第 5 節）**
+- 新手教學完成。B 在 GameScene：GameManager 物件掛 `PhaseManager`、`TutorialManager`，把這三樣拖進 TutorialManager：① 車庫外的空物件（地面高度，`_moveTarget`）② 一隻 `SmokeMonster_Small`（`_tutorialMonster`，不要放在生成器點位上）③ `Prefabs/Tutorial/TutorialMarker.prefab`（`_markerPrefab`）
+- 發光外觀只改 `TutorialMarkerVisual.prefab`（不要加碰撞體）
+- **B10 要注意**：教學菸怪 `PurificationUnits` 要是 0（現在的 `SmokeMonster` 會加 15%，進第一階段時才歸零）；`SmokeMonsterSpawner` 不要在開場就生成菸怪（改成聽 `OnPhaseChanged(Phase1)`，不要生大型）
+
+**A17 的變動（2026-11-30，B 要注意，見 INTERFACES 第 4、13 節）**
+- 寶箱完成：Prefab 在 `Assets/_Project/Prefabs/Chest/`。**B 只改 `TreasureChestVisual.prefab`**（外觀、開箱動畫）；I4 把 `TreasureChest.prefab` 放到 GameScene 吸菸室旁（只能有一個）
+- 開箱動畫接 `TreasureChest.OnChestOpened`；Visual 上的腳本用 `GetComponentInParent<TreasureChest>()`，在 OnEnable 監聽、OnDisable 取消
+- GameScene 還需要：PhaseManager、TutorialManager、`Boss.prefab`、C 的 `InventoryUI.prefab`（放在畫面 Canvas 底下；沒有背包時寶箱給的噴霧會遺失）
+- 沒有人監聽 `OnBossIntroRequested` 時現在會自動跳過登場。**B16 一監聽就一定要呼叫 `NotifyBossIntroFinished()`**
+
 - **菸怪**（B10、B12）：`SmokeMonster` 實作 `IHittable`；新增 `int PurificationUnits`（整數，1000 = 100%）、`MonsterGroup Group`、`OnDefeated`／`OnAnyDefeated` 事件；被擊敗呼叫 `GameManager.Instance.AddPurification(PurificationUnits)`（舊的 `AddPurificationProgress` 會出現黃色警告，B10 改掉）
   - 生成時用 `PhaseManager.Instance.GetMonsterUnits(group, index)` 設定淨化值（教學 0、第一階段 40、空檔 25、事件 33／33／34）
   - **拒絕幫忙（B12，A15 已完成 A 的部分，見 INTERFACES 第 4、11、17 節）**：A15 改版——**煙霧不擴大**；改成拒絕期間暴露值全場每秒 +2、A 的 `RefusalMonsterSpawner` 每 3 秒在玩家附近補生成菸怪（透明度淡入，接任務後淡出刪除）、NPC 台詞 → 警告文字。全圖無法消除、計時、恢復、換場景清除**都由 A 處理**，B **不用寫計時**（照原本呼叫 `ReportHelpRefused(n)`／`ReportEventAccepted(n)` 就會開始／結束）。B 要做：
@@ -48,11 +59,19 @@
   - 給道具用 `ItemRewards.Grant(ItemType)`（事件一貼片、事件二口嚼錠；藏寶圖由 PhaseManager 處理）
   - 任務提示用 `TaskHint.SetTask("StoryEvent", 文字)`；對話用 C 的 `DialogueUI.Show(...)`；「要幫忙嗎？」用 C 的 `HelpPromptUI.Show(...)`
   - 傳送用 `PlayerController.TeleportTo(...)`，期間 `GameManager.SetTimerPaused("Teleport", true)`、`PlayerController.SetControlLock("Teleport", true)`
-- **BOSS 外觀與演出**（B13、B15–B17）：BOSS 的移動、縮放、傷害判定是 A 的；B 只做模型（子物件）、動畫、特效
+- **BOSS 外觀與演出**（B13、B15–B17）：BOSS 的移動（起飛、降落、天上高度）、碰撞體、傷害判定是 A 的；B 只做模型（子物件）、動畫、特效
+  - 🆕（A16-1）**外觀縮小由 B 做**（B15）：BOSS 的根物件不會縮放。請監聽 `BossController.OnSizeLevelChanged(等級 0–3)`，把 `BossVisual` 縮放成 `BossController.Instance.SizeScale`（1／0.85／0.7／0.55【暫定】）；A 會讓碰撞體和菸圈發射點跟著同一個倍率縮小。血量回升時等級會變回來（變大、飛高）
+  - 🆕（A16-1）開打先在天上；天上 12 秒、地面 8 秒輪流。`OnStateChanged(Sky)` 時開始起飛、`OnStateChanged(Ground)` 時開始降落（各 1.5 秒，A 移動根物件）；`StateTimeRemaining` 可以做「快要降落」的預告
   - （A14）Prefab 在 `Assets/_Project/Prefabs/Boss/`：**B 只改 `BossVisual.prefab`、`SmokeRingVisual.prefab`**（巢狀放在 A 的 `Boss.prefab`、`SmokeRing.prefab` 裡）；不要改 A 的 Prefab，Visual 裡不要加碰撞體或邏輯腳本。B13 把 `Boss.prefab` 拖進 GameScene 並設定 BossController 的 `_groundPoint`（場景裡只能有一個 BOSS）
-  - （A14）**菸炮取消**：天上也吐同一種菸圈（天上的菸圈落地留下 3 秒煙霧區，A16）。菸圈特效接 `BossAttack.OnSmokeRingFired(起點, 方向)`；**不要接** `OnCannonFired`／`OnCannonLanded`。口嚼錠只清煙霧區、不清菸圈（`ClearableSmoke.OnCleared` 照樣觸發）
-  - （A14）BOSS 在地面時根物件會水平轉向玩家：`BossVisual.prefab` 的模型正面請朝 +Z
+  - （A14）**菸炮取消**：天上也吐同一種菸圈。菸圈特效接 `BossAttack.OnSmokeRingFired(起點, 方向)`；`OnCannonFired`／`OnCannonLanded` **A16-1 已刪除**。口嚼錠只清煙霧區、不清菸圈（`ClearableSmoke.OnCleared` 照樣觸發）
+  - 🆕（A16-1）天上的菸圈沒打中、落到地面時留下 3 秒煙霧區：A 的 `SmokeZone.prefab` 裡巢狀 **`SmokeZoneVisual.prefab`（B）**，B 只改這個 Visual（暫時是深灰色圓盤，半徑 3 公尺，大小可讀根物件 `BossSmokeZone.Radius`）；落地瞬間的特效、音效接 `BossAttack.OnSmokeZoneSpawned(位置, 半徑, 秒數)`
+  - （A14）BOSS 在地面、天上（A16-1）時根物件都會水平轉向玩家（紅色小方塊 `DevNose` 是 A 暫時標示正面用，不用理它，換正式模型後 A 會刪掉）：`BossVisual.prefab` 的模型正面請朝 +Z
   - 監聽 `PhaseManager.OnBossIntroRequested` 播登場 → `PhaseManager.NotifyBossIntroFinished()`（重新挑戰會再播一次）
+  - 🆕（A16-2）**吸菸 NPC**：Prefab 在 `Assets/_Project/Prefabs/Smokers/`，4 位各一組：`SmokerNPC_Dad／FriendA／FriendB／Grandpa.prefab`（A）裡巢狀 **`SmokerNPCVisual_○○.prefab`（B，只改這 4 個 Visual）**
+    - B13：把 4 個 `SmokerNPC_○○.prefab` 放進 GameScene 的街上（彼此距離 > 4 公尺，煙霧才不會重疊），或在各自 Inspector 的「街上位置」（`_streetPoint`）拖一個空物件。他們第一、二階段會自己藏起來，進入第三階段才出現
+    - 動畫、特效：`SmokerNPC.OnBeganSmoking`（BOSS 戰開始時點菸）、`OnSnuffed`（菸被捏熄）
+    - B16 預留接口：登場演出時可以移動吸菸 NPC 的根物件（從吸菸室跑到 `StreetPoint`）；BOSS 戰開始時 A 會再把他們放回 `StreetPoint`
+  - 🆕（A16-2）最終局面的物理攻擊動畫：`BossAttack.OnMeleeWindup`（預備 0.6 秒）、`OnMeleeSwing(有沒有打中)`；最終局面時 `OnStateChanged(Final)`（在天上會先降落）
   - 監聽 `BossController.OnStateChanged`、`OnSizeLevelChanged`、`BossHealth.OnBossDamaged`、`BossAttack` 的事件、`PlayerEffects.OnSprayFired(起點, 終點, 有沒有打中)`、口嚼錠清除特效聽 `ClearableSmoke.OnCleared(中心, 半徑)`（A13 起取代 `BossAttack.OnSmokeCleared`）
   - 監聽 `PhaseManager.OnEndingRequested` 播結局 → `PhaseManager.NotifyEndingFinished()`（A14：**一監聽就一定要在播完時呼叫**，否則遊戲不會結算；沒有人監聽時 A 會直接結算）
   - 受擊特效：`BossHealth.OnBossDamaged(傷害, 來源)`，來源 `DamageSource.PlayerMelee`（近戰）／`Spray`（噴霧）

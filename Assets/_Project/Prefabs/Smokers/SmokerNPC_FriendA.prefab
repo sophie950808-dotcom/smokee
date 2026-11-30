@@ -1,0 +1,159 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &106821531559084423
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7196793946141015712}
+  - component: {fileID: 7260004330114465567}
+  - component: {fileID: 9144672243993495607}
+  - component: {fileID: 8323037364679686858}
+  m_Layer: 0
+  m_Name: SmokerNPC_FriendA
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7196793946141015712
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 106821531559084423}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 2574049733336064748}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!136 &7260004330114465567
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 106821531559084423}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.35
+  m_Height: 1.8
+  m_Direction: 1
+  m_Center: {x: 0, y: 0.9, z: 0}
+--- !u!114 &9144672243993495607
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 106821531559084423}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fb7a2b41233accf47b19fc51b2e15ca5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _radius: 4
+  _radiusMultiplier: 1
+  _isEmitting: 0
+  _affectedByRefusal: 0
+--- !u!114 &8323037364679686858
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 106821531559084423}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0aa94681d85ae9341957045b46534447, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _displayName: "\u5317\u53CB\u6703\u670B\u53CB\uFF08\u4E00\uFF09"
+  _prompt: "\u6309 E \u634F\u7184\u83F8\u8482"
+  _interactPoint: {fileID: 0}
+  _streetPoint: {fileID: 0}
+  _hiddenUntilPhase3: 1
+  _snuffDistance: 2
+  _snuffAngle: 90
+  _qteRequiredPresses: 5
+  _qteDuration: 2
+--- !u!1001 &6891628590370944656
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 7196793946141015712}
+    m_Modifications:
+    - target: {fileID: 2879069094666216781, guid: c1dbf97f82a450f45bf678d0b31c3d08, type: 3}
+      propertyPath: m_Name
+      value: SmokerNPCVisual_FriendA
+      objectReference: {fileID: 0}
+    - target: {fileID: 8942784540801438844, guid: c1dbf97f82a450f45bf678d0b31c3d08, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8942784540801438844, guid: c1dbf97f82a450f45bf678d0b31c3d08, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8942784540801438844, guid: c1dbf97f82a450f45bf678d0b31c3d08, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8942784540801438844, guid: c1dbf97f82a450f45bf678d0b31c3d08, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8942784540801438844, guid: c1dbf97f82a450f45bf678d0b31c3d08, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8942784540801438844, guid: c1dbf97f82a450f45bf678d0b31c3d08, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8942784540801438844, guid: c1dbf97f82a450f45bf678d0b31c3d08, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8942784540801438844, guid: c1dbf97f82a450f45bf678d0b31c3d08, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8942784540801438844, guid: c1dbf97f82a450f45bf678d0b31c3d08, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8942784540801438844, guid: c1dbf97f82a450f45bf678d0b31c3d08, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: c1dbf97f82a450f45bf678d0b31c3d08, type: 3}
+--- !u!4 &2574049733336064748 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 8942784540801438844, guid: c1dbf97f82a450f45bf678d0b31c3d08, type: 3}
+  m_PrefabInstance: {fileID: 6891628590370944656}
+  m_PrefabAsset: {fileID: 0}
