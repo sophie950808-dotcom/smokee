@@ -3,26 +3,26 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 菸怪行為：出生點半徑3公尺遊走、受擊計數、消散、依階段加淨化進度
-/// 規格：企畫書 5.2 與 5.3 節
+/// 菸怪：出生點遊走、貼地不陷地、物理避障、受擊消散、依階段加進度
 /// </summary>
 [RequireComponent(typeof(SmokeSource))]
 public class SmokeMonster : MonoBehaviour, IHittable
 {
+    /// <summary>拒絕幫忙處罰：true 時全圖菸怪打不掉</summary>
+    public static bool GlobalInvulnerable = false;
+
     public enum MonsterPhaseType
     {
-        Stage1Street,      // 第一階段街道：每隻 +4%
-        StoryLocation,     // 事件地點：每個事件3隻共 +10% (每隻 3.333%)
-        IntermissionStreet // 空檔街道：每隻 +2.5%
+        Stage1Street,
+        StoryLocation,
+        IntermissionStreet
     }
 
     [Header("怪獸階段與進度設定")]
     public MonsterPhaseType phaseType = MonsterPhaseType.Stage1Street;
     public MonsterSize size = MonsterSize.Small;
-    [Tooltip("擊敗所需次數 (小菸怪固定3下)")]
     public int hitsRequired = 3;
 
-    /// <summary>依企畫書 5.2 節精確計算淨化進度百分比</summary>
     public float ProgressValue
     {
         get
@@ -30,25 +30,21 @@ public class SmokeMonster : MonoBehaviour, IHittable
             switch (phaseType)
             {
                 case MonsterPhaseType.Stage1Street: return 4.0f;
-                case MonsterPhaseType.StoryLocation: return 10.0f / 3.0f; // 3.333%
+                case MonsterPhaseType.StoryLocation: return 10.0f / 3.0f;
                 case MonsterPhaseType.IntermissionStreet: return 2.5f;
                 default: return 4.0f;
             }
         }
     }
 
-    [Header("遊走移動設定 (企畫書 5.3 建議初始值)")]
-    [Tooltip("遊走半徑 (公尺)")]
+    [Header("遊走移動設定")]
     public float wanderRadius = 3.0f;
-    [Tooltip("遊走移動速度 (公尺/秒)")]
     public float wanderSpeed = 1.0f;
-    [Tooltip("每次到達目標點後的停留休息時間 (秒)")]
     public float idleWaitTime = 2.0f;
 
     [Header("煙霧粒子元件")]
     public ParticleSystem smokeParticles;
 
-    // 整合介面屬性
     private static readonly List<SmokeMonster> allMonsters = new List<SmokeMonster>();
     public static IReadOnlyList<SmokeMonster> All => allMonsters;
     public MonsterSize Size => size;
@@ -60,7 +56,6 @@ public class SmokeMonster : MonoBehaviour, IHittable
     private SmokeSource smokeSource;
     private CharacterController characterController;
 
-    // 遊走相關變數
     private Vector3 spawnPoint;
     private Vector3 currentTarget;
     private bool isWaiting = false;
@@ -68,9 +63,85 @@ public class SmokeMonster : MonoBehaviour, IHittable
     private void Awake()
     {
         smokeSource = GetComponent<SmokeSource>();
-        characterController = GetComponent<CharacterController>();
-        hitsRequired = 3; // 企畫書規定小菸怪一律打 3 下
+        hitsRequired = 3;
+
+        SetupController();
+        SnapToGround();
         spawnPoint = transform.position;
+    }
+
+    // 依模型實際大小設定碰撞框，底部對齊模型底部
+    private void SetupController()
+    {
+        characterController = GetComponent<CharacterController>();
+        if (characterController != null) return;
+
+        bool hasBounds = false;
+        Bounds b = new Bounds(transform.position, Vector3.zero);
+        foreach (MeshRenderer mr in GetComponentsInChildren<MeshRenderer>())
+        {
+            if (!hasBounds) { b = mr.bounds; hasBounds = true; }
+            else b.Encapsulate(mr.bounds);
+        }
+
+        characterController = gameObject.AddComponent<CharacterController>();
+        if (hasBounds)
+        {
+            Vector3 s = transform.lossyScale;
+            float height = Mathf.Max(0.3f, b.size.y / Mathf.Max(0.01f, s.y));
+            float radius = Mathf.Min(b.extents.x / Mathf.Max(0.01f, s.x), b.extents.z / Mathf.Max(0.01f, s.z));
+            radius = Mathf.Clamp(radius, 0.1f, height * 0.5f - 0.01f);
+            characterController.height = height;
+            characterController.radius = radius;
+            characterController.center = transform.InverseTransformPoint(b.center);
+        }
+        else
+        {
+            characterController.height = 1.0f;
+            characterController.radius = 0.35f;
+            characterController.center = new Vector3(0, 0.5f, 0);
+        }
+    }
+
+    // 出生時把模型底部放到地面
+    // 出生時把模型底部放到地面（只接受腳邊附近的地面，不會踩到 NPC 或玩家頭上）
+    private void SnapToGround()
+    {
+        float bottomOffset = 0f;
+        if (characterController != null)
+        {
+            Vector3 s = transform.lossyScale;
+            float bottomLocal = characterController.center.y - characterController.height * 0.5f;
+            bottomOffset = -bottomLocal * s.y;
+            characterController.stepOffset = Mathf.Min(characterController.stepOffset, 0.1f); // 不爬上別人身上
+        }
+
+        float startY = transform.position.y;
+        Vector3 origin = transform.position + Vector3.up * 0.5f;
+        RaycastHit[] hits = Physics.RaycastAll(origin, Vector3.down, 6f, ~0, QueryTriggerInteraction.Ignore);
+
+        float bestDist = float.MaxValue;
+        bool found = false;
+        Vector3 ground = transform.position;
+
+        foreach (RaycastHit h in hits)
+        {
+            if (h.transform.IsChildOf(transform)) continue;
+            if (h.normal.y < 0.7f) continue;               // 只接受平坦的地面
+            if (h.point.y > startY + 0.5f) continue;       // 比腳高的東西 (NPC、頭頂) 不算
+            if (h.collider is CharacterController) continue;
+            if (h.collider.GetComponentInParent<CharacterController>() != null) continue; // 玩家、帶 CC 的 NPC
+            if (h.collider.GetComponentInParent<SimpleStoryNPC>() != null) continue;
+            if (h.distance < bestDist) { bestDist = h.distance; ground = h.point; found = true; }
+        }
+
+        if (found)
+        {
+            bool wasEnabled = characterController.enabled;
+            characterController.enabled = false;
+            transform.position = new Vector3(transform.position.x, ground.y + bottomOffset + 0.02f, transform.position.z);
+            characterController.enabled = wasEnabled;
+        }
     }
 
     private void OnEnable()
@@ -91,23 +162,21 @@ public class SmokeMonster : MonoBehaviour, IHittable
         HandleWandering();
     }
 
-    /// <summary>
-    /// 在出生點半徑 3 公尺內平滑隨機遊走
-    /// </summary>
     private void HandleWandering()
     {
         if (isWaiting) return;
 
         Vector3 moveTarget = new Vector3(currentTarget.x, transform.position.y, currentTarget.z);
-        Vector3 moveDir = (moveTarget - transform.position);
+        Vector3 moveDir = moveTarget - transform.position;
 
-        if (moveDir.magnitude <= 0.2f)
+        if (moveDir.magnitude <= 0.25f)
         {
             StartCoroutine(WaitAtTargetRoutine());
             return;
         }
 
         Vector3 velocity = moveDir.normalized * wanderSpeed;
+        velocity.y = -9.8f;
 
         if (moveDir.sqrMagnitude > 0.001f)
         {
@@ -116,46 +185,61 @@ public class SmokeMonster : MonoBehaviour, IHittable
         }
 
         if (characterController != null && characterController.enabled)
-        {
-            velocity.y = Physics.gravity.y;
             characterController.Move(velocity * Time.deltaTime);
-        }
         else
-        {
             transform.position = Vector3.MoveTowards(transform.position, moveTarget, wanderSpeed * Time.deltaTime);
-        }
     }
 
     private IEnumerator WaitAtTargetRoutine()
     {
         isWaiting = true;
-        yield return new WaitForSeconds(Random.Range(idleWaitTime * 0.7f, idleWaitTime * 1.3f));
+        yield return new WaitForSeconds(Random.Range(idleWaitTime * 0.8f, idleWaitTime * 1.2f));
         PickNewWanderTarget();
         isWaiting = false;
     }
 
     private void PickNewWanderTarget()
     {
-        Vector2 randomCircle = Random.insideUnitCircle * wanderRadius;
-        currentTarget = spawnPoint + new Vector3(randomCircle.x, 0, randomCircle.y);
+        for (int retry = 0; retry < 5; retry++)
+        {
+            Vector2 c = Random.insideUnitCircle * wanderRadius;
+            Vector3 candidate = spawnPoint + new Vector3(c.x, 0, c.y);
+            candidate.y = transform.position.y;
+
+            Vector3 dir = candidate - transform.position;
+            if (dir.sqrMagnitude < 0.01f) continue;
+
+            // 射線只檢查水平方向的障礙物 (忽略自己與觸發器)
+            Vector3 rayOrigin = transform.position + Vector3.up * 0.3f;
+            bool blocked = false;
+            foreach (RaycastHit h in Physics.RaycastAll(rayOrigin, dir.normalized, dir.magnitude, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (!h.transform.IsChildOf(transform)) { blocked = true; break; }
+            }
+            if (!blocked)
+            {
+                currentTarget = candidate;
+                return;
+            }
+        }
+        currentTarget = transform.position;
     }
 
-    /// <summary>
-    /// 供玩家近戰攻擊判定呼叫
-    /// </summary>
     public void TakeHit(int hitCount)
     {
         if (isDead) return;
 
-        currentHits += Mathf.Max(1, hitCount);
-        Debug.Log($"[菸怪受擊] {gameObject.name} 承受打擊 ({currentHits}/{hitsRequired})");
+        if (GlobalInvulnerable)
+        {
+            StartCoroutine(HitFlashEffect());
+            return;
+        }
 
+        currentHits += Mathf.Max(1, hitCount);
+        Debug.Log($"[菸怪受擊] {gameObject.name} ({currentHits}/{hitsRequired})");
         StartCoroutine(HitFlashEffect());
 
-        if (currentHits >= hitsRequired)
-        {
-            Die();
-        }
+        if (currentHits >= hitsRequired) Die();
     }
 
     private IEnumerator HitFlashEffect()
@@ -171,7 +255,7 @@ public class SmokeMonster : MonoBehaviour, IHittable
         if (isDead) return;
         isDead = true;
 
-        Debug.Log($"[菸怪消散] {gameObject.name} 擊敗！增加淨化進度 +{ProgressValue:F1}%");
+        Debug.Log($"[菸怪消散] {gameObject.name} 被消滅！淨化進度 +{ProgressValue:F1}%");
 
         if (smokeParticles != null) smokeParticles.Stop();
         if (smokeSource != null)
@@ -180,15 +264,12 @@ public class SmokeMonster : MonoBehaviour, IHittable
             smokeSource.enabled = false;
         }
 
+        if (characterController != null) characterController.enabled = false;
         foreach (Collider col in GetComponentsInChildren<Collider>())
-        {
             col.enabled = false;
-        }
 
         if (GameManager.Instance != null)
-        {
             GameManager.Instance.AddPurificationProgress(ProgressValue);
-        }
 
         Destroy(gameObject, 0.8f);
     }

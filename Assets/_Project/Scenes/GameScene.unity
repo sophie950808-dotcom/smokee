@@ -5499,12 +5499,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 419953d99017d914e810f7ba9cbfd0ba, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  storyType: 2
+  storyIndex: 3
   smokerNPC: {fileID: 1246879313}
-  helperNPC: {fileID: 0}
+  helperNPC: {fileID: 996358645}
   smokerSmoke: {fileID: 0}
-  maxAllowedRadius: 15
   interactDistance: 3
+  maxAllowedRadius: 5
 --- !u!1001 &181768025
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -25624,7 +25624,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!136 &736603361
 CapsuleCollider:
   m_ObjectHideFlags: 0
@@ -25713,11 +25713,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4e44195ceb580e646bc7ae17c26f180b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  storyIndex: 1
   npcName: "\u5C0F\u7537\u5B69"
-  dialogueLines:
-  - "\u300C\u5927\u54E5\u54E5\uFF01\u4F60\u53EF\u4EE5\u5E6B\u5E6B\u6211\u55CE\uFF1F\u300D"
-  - "\u300C\u6211\u7684\u7238\u7238\u4E00\u76F4\u5728\u62BD\u83F8\uFF0C\u5BB6\u88E1\u597D\u81ED\u597D\u55C6\uFF0C\u6211\u597D\u4E0D\u8212\u670D\u2026\u2026\u300D"
-  - "\u300C\u8ACB\u8DDF\u6211\u4F86\uFF0C\u6551\u6551\u6211\u7238\u7238\uFF01\u300D"
 --- !u!4 &736603365
 Transform:
   m_ObjectHideFlags: 0
@@ -34771,6 +34768,131 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 6527581946013413503, guid: af3fe47dbbdeb1cfb0e5d16f62f08dc1, type: 3}
   m_PrefabInstance: {fileID: 976251492}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &976795244
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 976795249}
+  - component: {fileID: 976795248}
+  - component: {fileID: 976795247}
+  - component: {fileID: 976795246}
+  - component: {fileID: 976795245}
+  m_Layer: 0
+  m_Name: NPC_Girl
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!136 &976795245
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 976795244}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.5000001
+  m_Height: 2
+  m_Direction: 1
+  m_Center: {x: 0.000000059604645, y: 0, z: -0.00000008940697}
+--- !u!23 &976795246
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 976795244}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: f0a590f3d95855d438290cb4a8006931, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &976795247
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 976795244}
+  m_Mesh: {fileID: 10206, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &976795248
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 976795244}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e44195ceb580e646bc7ae17c26f180b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  storyIndex: 1
+  npcName: "\u5C0F\u7537\u5B69"
+--- !u!4 &976795249
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 976795244}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 34.54, y: 0.92, z: 0}
+  m_LocalScale: {x: 0.61, y: 0.73, z: 0.98}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &977423442
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -35267,6 +35389,131 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8570164723349239725, guid: f600657288d30dbb670a7293a7a02888, type: 3}
   m_PrefabInstance: {fileID: 995199791}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &996358640
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 996358645}
+  - component: {fileID: 996358644}
+  - component: {fileID: 996358643}
+  - component: {fileID: 996358642}
+  - component: {fileID: 996358641}
+  m_Layer: 0
+  m_Name: NPC_Grandma
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!136 &996358641
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 996358640}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.5000001
+  m_Height: 2
+  m_Direction: 1
+  m_Center: {x: 0.000000059604645, y: 0, z: -0.00000008940697}
+--- !u!23 &996358642
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 996358640}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: f0a590f3d95855d438290cb4a8006931, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &996358643
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 996358640}
+  m_Mesh: {fileID: 10206, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &996358644
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 996358640}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e44195ceb580e646bc7ae17c26f180b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  storyIndex: 1
+  npcName: "\u5C0F\u7537\u5B69"
+--- !u!4 &996358645
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 996358640}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 34.54, y: 0.92, z: 0}
+  m_LocalScale: {x: 0.61, y: 0.73, z: 0.98}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &996454485
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -39171,12 +39418,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 419953d99017d914e810f7ba9cbfd0ba, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  storyType: 1
+  storyIndex: 2
   smokerNPC: {fileID: 2067685665}
-  helperNPC: {fileID: 0}
+  helperNPC: {fileID: 976795249}
   smokerSmoke: {fileID: 0}
-  maxAllowedRadius: 15
   interactDistance: 3
+  maxAllowedRadius: 5
 --- !u!1001 &1111557430
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -57177,12 +57424,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 419953d99017d914e810f7ba9cbfd0ba, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  storyType: 0
+  storyIndex: 1
   smokerNPC: {fileID: 1241810105}
   helperNPC: {fileID: 736603365}
   smokerSmoke: {fileID: 0}
-  maxAllowedRadius: 15
   interactDistance: 3
+  maxAllowedRadius: 5
 --- !u!1 &1693649663
 GameObject:
   m_ObjectHideFlags: 0
@@ -67903,10 +68150,20 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   player: {fileID: 435873110}
   streetReturnPoint: {fileID: 503211592}
+  boyStreetNPC: {fileID: 736603360}
+  girlStreetNPC: {fileID: 976795244}
+  grandmaStreetNPC: {fileID: 996358640}
   storyPoint1: {fileID: 1693598107}
   storyPoint2: {fileID: 1107707343}
   storyPoint3: {fileID: 181764952}
-  npcRunSpeed: 3.5
+  arriveSeconds: 2
+  spawnMinDistance: 14
+  spawnMaxDistance: 20
+  stopDistance: 2.2
+  edgeMarginDegrees: 8
+  punishExtraMonsters: 2
+  smokeMaxAlpha: 0.75
+  smokeGrowPerSecond: 0.08
 --- !u!114 &2023905808
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -76810,5 +77067,7 @@ SceneRoots:
   - {fileID: 170533460}
   - {fileID: 2023905809}
   - {fileID: 736603365}
+  - {fileID: 976795249}
+  - {fileID: 996358645}
   - {fileID: 1518740597}
   - {fileID: 500902919}

@@ -1,28 +1,23 @@
 ﻿using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 故事地點控制器 (任務 B11 完整三事件通用版)：
-/// 支援 事件一(爸爸/貼片)、事件二(北友會/口嚼錠)、事件三(阿公/藏寶圖)
+/// 故事地點控制器（事件一~三通用）
+/// 清掉本地點 3 隻怪 → 鎖定顯示淨化成功 → 解鎖(限制範圍) → 走近吸菸者按 E → 演出 → 求助 NPC 給道具 → 回街道
 /// </summary>
 public class StoryLocationController : MonoBehaviour
 {
-    public enum StoryType
-    {
-        Story1_Father, // 事件一：小男孩與爸爸 (尼古丁貼片)
-        Story2_Friends,// 事件二：女孩與北友會 (尼古丁口嚼錠)
-        Story3_Grandpa // 事件三：老奶奶與阿公 (家傳藏寶圖)
-    }
+    [Header("事件設定")]
+    [Tooltip("1=爸爸  2=朋友  3=阿公")]
+    public int storyIndex = 1;
+    public Transform smokerNPC;
+    public Transform helperNPC;        // 由 Director 傳送時自動指定
+    public ParticleSystem smokerSmoke;
 
-    [Header("事件設定 (在 Inspector 切換事件)")]
-    public StoryType storyType = StoryType.Story1_Father;
-    public Transform smokerNPC;        // 主要吸菸者 (爸爸 / 朋友代表 / 阿公)
-    public Transform helperNPC;        // 求救者 (小男孩 / 女孩 / 奶奶)
-    public ParticleSystem smokerSmoke; // 煙霧粒子
-
-    [Header("邊界與互動限制")]
-    public float maxAllowedRadius = 15.0f;
+    [Header("互動與範圍")]
     public float interactDistance = 3.0f;
+    public float maxAllowedRadius = 15.0f;
 
     private Transform player;
     private Camera mainCamera;
@@ -30,18 +25,18 @@ public class StoryLocationController : MonoBehaviour
     private Quaternion originalCamRot;
     private Vector3 centerPoint;
 
-    // 狀態機
     private bool isMonitoring = false;
-    private bool monstersCleared = false;
-    private bool canInteractWithSmoker = false;
+    private bool canInteract = false;
     private bool isCinematicPlaying = false;
 
-    // UI 動畫狀態
-    private bool showVictoryBanner = false;
+    private bool showVictory = false;
     private float victoryAlpha = 0f;
-    private bool showItemAcquiredBanner = false;
-    private string narrativeSubtitle = "";
-    private string acquiredItemName = "";
+    private bool showItemBanner = false;
+    private string subtitle = "";
+
+    private string SmokerLabel => storyIndex == 1 ? "爸爸" : (storyIndex == 2 ? "朋友" : "阿公");
+    private string HelperLabel => storyIndex == 1 ? "小男孩" : (storyIndex == 2 ? "女孩" : "老奶奶");
+    private string ItemName => storyIndex == 1 ? "尼古丁貼片" : (storyIndex == 2 ? "尼古丁口嚼錠" : "家傳藏寶圖");
 
     private void Start()
     {
@@ -55,196 +50,161 @@ public class StoryLocationController : MonoBehaviour
     {
         centerPoint = transform.position;
         isMonitoring = true;
-        monstersCleared = false;
-        canInteractWithSmoker = false;
-        StartCoroutine(CheckMonstersClearedRoutine());
+        canInteract = false;
+        StartCoroutine(WatchMonstersRoutine());
     }
 
-    private IEnumerator CheckMonstersClearedRoutine()
+    private IEnumerator WatchMonstersRoutine()
     {
-        yield return new WaitForSeconds(1.0f);
+        yield return new WaitForSeconds(0.5f);
+
+        // 只認本地點生成的怪 (名字含 Story{n}_)
+        List<SmokeMonster> targets = new List<SmokeMonster>();
+        foreach (var m in SmokeMonster.All)
+            if (m != null && m.name.Contains($"Story{storyIndex}_")) targets.Add(m);
 
         while (isMonitoring)
         {
-            int count = 0;
-            foreach (var m in SmokeMonster.All)
-            {
-                if (m != null && !m.IsDefeated && Vector3.Distance(transform.position, m.transform.position) < 25f)
-                {
-                    count++;
-                }
-            }
-
-            if (count == 0)
-            {
-                monstersCleared = true;
-                break;
-            }
-            yield return new WaitForSeconds(0.4f);
+            int remaining = 0;
+            foreach (var m in targets)
+                if (m != null && !m.IsDefeated) remaining++;
+            if (remaining == 0) break;
+            yield return new WaitForSeconds(0.3f);
         }
 
-        yield return StartCoroutine(ShowVictoryAndUnlockRoutine());
-    }
-
-    private IEnumerator ShowVictoryAndUnlockRoutine()
-    {
+        // 勝利字樣：鎖定玩家
         SetPlayerControl(false);
-        showVictoryBanner = true;
-
+        showVictory = true;
         float t = 0;
-        while (t < 0.4f)
-        {
-            t += Time.deltaTime;
-            victoryAlpha = Mathf.Clamp01(t / 0.4f);
-            yield return null;
-        }
-        yield return new WaitForSeconds(2.0f);
-        while (t > 0)
-        {
-            t -= Time.deltaTime;
-            victoryAlpha = Mathf.Clamp01(t / 0.4f);
-            yield return null;
-        }
-        showVictoryBanner = false;
+        while (t < 0.4f) { t += Time.deltaTime; victoryAlpha = Mathf.Clamp01(t / 0.4f); yield return null; }
+        yield return new WaitForSeconds(1.8f);
+        while (t > 0) { t -= Time.deltaTime; victoryAlpha = Mathf.Clamp01(t / 0.4f); yield return null; }
+        showVictory = false;
 
         SetPlayerControl(true);
-        canInteractWithSmoker = true;
+        canInteract = true;
     }
 
     private void Update()
     {
-        if (!canInteractWithSmoker || isCinematicPlaying || player == null || smokerNPC == null) return;
+        if (!canInteract || isCinematicPlaying || player == null || smokerNPC == null) return;
 
-        // 邊界防護
-        float distFromCenter = Vector3.Distance(new Vector3(player.position.x, 0, player.position.z),
-                                                new Vector3(centerPoint.x, 0, centerPoint.z));
-        if (distFromCenter > maxAllowedRadius)
+        // 範圍限制：不能離開本事件區域
+        Vector3 flat = player.position - centerPoint;
+        flat.y = 0f;
+        if (flat.magnitude > maxAllowedRadius)
         {
-            Vector3 pushBackDir = (centerPoint - player.position).normalized;
-            pushBackDir.y = 0;
-            CharacterController cc = player.GetComponent<CharacterController>();
-            if (cc != null) cc.Move(pushBackDir * 4.0f * Time.deltaTime);
-            else player.position = Vector3.MoveTowards(player.position, centerPoint, 4.0f * Time.deltaTime);
+            Vector3 back = -flat.normalized * 4f * Time.deltaTime;
+            CharacterController pcc = player.GetComponent<CharacterController>();
+            if (pcc != null && pcc.enabled) pcc.Move(back);
+            else player.position += back;
         }
 
-        // 靠近按 E 觸發
-        float distToSmoker = Vector3.Distance(player.position, smokerNPC.position);
-        if (distToSmoker <= interactDistance && Input.GetKeyDown(KeyCode.E))
-        {
-            StartCoroutine(PlayCinematicSequenceRoutine());
-        }
+        if (Vector3.Distance(player.position, smokerNPC.position) <= interactDistance && Input.GetKeyDown(KeyCode.E))
+            StartCoroutine(CinematicRoutine());
     }
 
-    private IEnumerator PlayCinematicSequenceRoutine()
+    private IEnumerator CinematicRoutine()
     {
         isCinematicPlaying = true;
-        canInteractWithSmoker = false;
+        canInteract = false;
         SetPlayerControl(false);
 
-        // 鏡頭運鏡特寫
+        // 運鏡
         if (mainCamera != null && smokerNPC != null)
         {
             originalCamPos = mainCamera.transform.position;
             originalCamRot = mainCamera.transform.rotation;
+            Vector3 toPlayer = player.position - smokerNPC.position;
+            toPlayer.y = 0f;
+            Vector3 camPos = smokerNPC.position + toPlayer.normalized * 3f + Vector3.up * 1.5f;
+            Quaternion camRot = Quaternion.LookRotation((smokerNPC.position + Vector3.up * 1.0f) - camPos);
 
-            Vector3 camTargetPos = smokerNPC.position + smokerNPC.forward * 2.8f + Vector3.up * 1.4f;
-            Quaternion camTargetRot = Quaternion.LookRotation((smokerNPC.position + Vector3.up * 1.0f) - camTargetPos);
-
-            float blend = 0f;
-            while (blend < 1f)
+            float b = 0f;
+            while (b < 1f)
             {
-                blend += Time.deltaTime * 2.5f;
-                mainCamera.transform.position = Vector3.Lerp(originalCamPos, camTargetPos, Mathf.SmoothStep(0, 1, blend));
-                mainCamera.transform.rotation = Quaternion.Slerp(originalCamRot, camTargetRot, Mathf.SmoothStep(0, 1, blend));
+                b += Time.deltaTime * 2.5f;
+                float s = Mathf.SmoothStep(0, 1, b);
+                mainCamera.transform.position = Vector3.Lerp(originalCamPos, camPos, s);
+                mainCamera.transform.rotation = Quaternion.Slerp(originalCamRot, camRot, s);
                 yield return null;
             }
         }
 
-        // 依照不同事件播放對白與行為
-        if (storyType == StoryType.Story1_Father)
+        // 吸菸者劇情
+        string first, second, helperLine;
+        if (storyIndex == 1)
         {
-            acquiredItemName = "尼古丁貼片";
-            narrativeSubtitle = "爸爸看著兒子畫的溫馨全家福合照，眼眶泛紅……\n「好……為了兒子的健康，我不會再讓你在家吸二手菸了。」";
-            yield return new WaitForSeconds(3.5f);
-            if (smokerSmoke != null) smokerSmoke.Stop();
-            narrativeSubtitle = "（爸爸走向吸菸區。）";
+            first = "爸爸看著兒子畫的溫馨全家福，眼眶泛紅……\n「好……為了兒子的健康，我不會再讓你在家吸二手菸了。」";
+            second = "（爸爸親手捏熄了菸蒂，走向吸菸室。）";
+            helperLine = "小男孩：「謝謝你拯救我爸爸！這個【尼古丁貼片】送給你！」";
         }
-        else if (storyType == StoryType.Story2_Friends)
+        else if (storyIndex == 2)
         {
-            acquiredItemName = "尼古丁口嚼錠";
-            narrativeSubtitle = "女孩拿出厚厚一疊氣喘就診紀錄……\n「真正的友誼不該建立在傷害彼此身體之上。」";
-            yield return new WaitForSeconds(3.5f);
-            if (smokerSmoke != null) smokerSmoke.Stop();
-            narrativeSubtitle = "朋友們低頭反省：「好啦好啦，不然我們去那邊的吸菸區抽……」";
+            first = "女孩拿出厚厚一疊氣喘就診紀錄……\n「真正的友誼不會傷害彼此的身體。」";
+            second = "朋友們低頭反省：「好啦好啦，不然我們去那邊的吸菸區抽……」";
+            helperLine = "女孩：「謝謝你！這個【尼古丁口嚼錠】送給你！」";
         }
-        else if (storyType == StoryType.Story3_Grandpa)
+        else
         {
-            acquiredItemName = "家傳藏寶圖";
-            narrativeSubtitle = "玩家拿出手機給阿公看白話解說的 AI 幹片！\n阿公愣了一下：「厚啦厚啦！阿捏對奶奶身體不好喔……我換地方抽就是了。」";
-            yield return new WaitForSeconds(3.5f);
-            if (smokerSmoke != null) smokerSmoke.Stop();
-            narrativeSubtitle = "老奶奶感動地遞出傳家寶物……";
+            first = "你拿出手機，給阿公看 AI 生成的衛教短影音……\n阿公愣了一下：「厚啦厚啦！我換個地方抽就是了。」";
+            second = "（阿公熄掉菸，慢慢走向吸菸區。）";
+            helperLine = "老奶奶：「謝謝你！這是家裡傳下來的【家傳藏寶圖】，送給你！」";
         }
 
-        // 吸菸者轉身走向吸菸區
+        subtitle = first;
+        yield return new WaitForSeconds(3.5f);
+        if (smokerSmoke != null) smokerSmoke.Stop();
+        subtitle = second;
+
         if (smokerNPC != null)
         {
-            Quaternion startRot = smokerNPC.rotation;
-            Quaternion endRot = startRot * Quaternion.Euler(0, 180, 0);
+            Quaternion s0 = smokerNPC.rotation;
+            Quaternion e0 = s0 * Quaternion.Euler(0, 180, 0);
             for (float r = 0; r < 0.8f; r += Time.deltaTime)
             {
-                smokerNPC.rotation = Quaternion.Slerp(startRot, endRot, r / 0.8f);
+                smokerNPC.rotation = Quaternion.Slerp(s0, e0, r / 0.8f);
                 yield return null;
             }
         }
-        yield return new WaitForSeconds(1.0f);
+        yield return new WaitForSeconds(1.2f);
 
-        // 道具飛向玩家動畫
-        narrativeSubtitle = $"獲得對應獎勵：【{acquiredItemName}】！";
+        // 求助 NPC 給道具
+        subtitle = helperLine;
+        GameObject item = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        item.transform.localScale = Vector3.one * 0.25f;
+        Destroy(item.GetComponent<Collider>());
+        item.GetComponent<Renderer>().material.color = Color.cyan;
 
-        GameObject flyingItem = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        flyingItem.transform.localScale = Vector3.one * 0.25f;
-        flyingItem.GetComponent<Collider>().enabled = false;
-        Renderer rend = flyingItem.GetComponent<Renderer>();
-        if (rend != null) rend.material.color = Color.cyan;
+        Transform src = helperNPC != null ? helperNPC : smokerNPC;
+        Vector3 from = src.position + Vector3.up * 1.2f;
+        Vector3 to = player.position + Vector3.up * 1.2f;
+        item.transform.position = from;
 
-        Vector3 startItemPos = (helperNPC != null ? helperNPC.position : smokerNPC.position) + Vector3.up * 1.5f;
-        Vector3 targetItemPos = player.position + Vector3.up * 1.2f;
-        flyingItem.transform.position = startItemPos;
-
-        float flyTime = 0f;
-        while (flyTime < 1.2f)
+        for (float f = 0; f < 1.2f; f += Time.deltaTime)
         {
-            flyTime += Time.deltaTime;
-            float p = flyTime / 1.2f;
-            Vector3 current = Vector3.Lerp(startItemPos, targetItemPos, p);
-            current.y += Mathf.Sin(p * Mathf.PI) * 1.2f;
-            flyingItem.transform.position = current;
-            flyingItem.transform.Rotate(Vector3.up, 360f * Time.deltaTime * 2f);
+            float p = f / 1.2f;
+            Vector3 cur = Vector3.Lerp(from, to, p);
+            cur.y += Mathf.Sin(p * Mathf.PI) * 1.2f;
+            item.transform.position = cur;
+            item.transform.Rotate(Vector3.up, 720f * Time.deltaTime);
             yield return null;
         }
-        Destroy(flyingItem);
+        Destroy(item);
 
-        showItemAcquiredBanner = true;
+        showItemBanner = true;
         yield return new WaitForSeconds(2.0f);
-        showItemAcquiredBanner = false;
-        narrativeSubtitle = "";
+        showItemBanner = false;
+        subtitle = "";
 
-        // 鏡頭復原
         if (mainCamera != null)
         {
             mainCamera.transform.position = originalCamPos;
             mainCamera.transform.rotation = originalCamRot;
         }
 
-        // 傳送回街道
-        Debug.Log($"[{storyType} 完成] 傳送回主要街道！");
-        if (StoryEventDirector.Instance != null)
-        {
-            StoryEventDirector.Instance.ReturnToStreet();
-        }
-
         isCinematicPlaying = false;
+        if (StoryEventDirector.Instance != null) StoryEventDirector.Instance.ReturnToStreet();
     }
 
     private void SetPlayerControl(bool enabled)
@@ -256,70 +216,59 @@ public class StoryLocationController : MonoBehaviour
 
     private void OnGUI()
     {
-        if (showVictoryBanner)
+        if (showVictory)
         {
-            GUIStyle vStyle = new GUIStyle(GUI.skin.label);
-            vStyle.fontSize = 42;
-            vStyle.fontStyle = FontStyle.Bold;
-            vStyle.alignment = TextAnchor.MiddleCenter;
-            vStyle.normal.textColor = new Color(1f, 0.85f, 0.2f, victoryAlpha);
-            GUI.Label(new Rect(0, Screen.height * 0.35f, Screen.width, 80), "★ 區域淨化成功！ ★", vStyle);
+            GUIStyle v = new GUIStyle(GUI.skin.label);
+            v.fontSize = 42;
+            v.fontStyle = FontStyle.Bold;
+            v.alignment = TextAnchor.MiddleCenter;
+            v.normal.textColor = new Color(1f, 0.85f, 0.2f, victoryAlpha);
+            GUI.Label(new Rect(0, Screen.height * 0.35f, Screen.width, 80), "★ 區域淨化成功！ ★", v);
         }
 
-        if (canInteractWithSmoker && !isCinematicPlaying && player != null && smokerNPC != null)
+        if (canInteract && !isCinematicPlaying && player != null && smokerNPC != null)
         {
-            float dist = Vector3.Distance(player.position, smokerNPC.position);
-            string actionText = storyType == StoryType.Story1_Father ? "爸爸" :
-                               (storyType == StoryType.Story2_Friends ? "朋友" : "阿公");
-
-            if (dist <= interactDistance)
-            {
-                GUIStyle promptStyle = new GUIStyle(GUI.skin.box);
-                promptStyle.fontSize = 20;
-                promptStyle.fontStyle = FontStyle.Bold;
-                promptStyle.alignment = TextAnchor.MiddleCenter;
-                promptStyle.normal.textColor = Color.yellow;
-
-                float pw = 360;
-                float ph = 48;
-                GUI.Box(new Rect((Screen.width - pw) / 2f, Screen.height - 180, pw, ph), $"按 [ E ] 勸阻{actionText}（捏熄菸蒂）", promptStyle);
-            }
+            bool near = Vector3.Distance(player.position, smokerNPC.position) <= interactDistance;
+            GUIStyle s = new GUIStyle(GUI.skin.box);
+            s.fontSize = near ? 20 : 16;
+            s.fontStyle = FontStyle.Bold;
+            s.alignment = TextAnchor.MiddleCenter;
+            s.normal.textColor = near ? Color.yellow : Color.white;
+            if (near)
+                GUI.Box(new Rect((Screen.width - 380) / 2f, Screen.height - 240, 380, 48), $"按 [ E ] 勸阻{SmokerLabel}", s);
             else
-            {
-                GUIStyle taskStyle = new GUIStyle(GUI.skin.box);
-                taskStyle.fontSize = 16;
-                taskStyle.alignment = TextAnchor.MiddleCenter;
-                taskStyle.normal.textColor = Color.white;
-                GUI.Box(new Rect((Screen.width - 320) / 2f, 130, 320, 38), $"目標：請前往與{actionText}對話", taskStyle);
-            }
+                GUI.Box(new Rect((Screen.width - 340) / 2f, 110, 340, 38), $"目標：請走到{SmokerLabel}身邊進行勸阻", s);
         }
 
-        if (isCinematicPlaying && !string.IsNullOrEmpty(narrativeSubtitle))
+        if (isCinematicPlaying && !string.IsNullOrEmpty(subtitle))
         {
-            int bw = 850;
-            int bh = 90;
+            float bw = Mathf.Min(860, Screen.width - 40);
+            float bh = 120;
             float bx = (Screen.width - bw) / 2f;
-            float by = Screen.height - 130;
-
+            float by = Screen.height - bh - 70;
             GUI.Box(new Rect(bx, by, bw, bh), "");
-            GUIStyle subStyle = new GUIStyle(GUI.skin.label);
-            subStyle.fontSize = 20;
-            subStyle.alignment = TextAnchor.MiddleCenter;
-            subStyle.normal.textColor = Color.white;
-            GUI.Label(new Rect(bx + 20, by + 10, bw - 40, bh - 20), narrativeSubtitle, subStyle);
+            GUIStyle st = new GUIStyle(GUI.skin.label);
+            st.fontSize = 19;
+            st.alignment = TextAnchor.MiddleCenter;
+            st.wordWrap = true;
+            st.normal.textColor = Color.white;
+            GUI.Label(new Rect(bx + 20, by + 10, bw - 40, bh - 20), subtitle, st);
         }
 
-        if (showItemAcquiredBanner)
+        if (showItemBanner)
         {
-            GUIStyle itemStyle = new GUIStyle(GUI.skin.box);
-            itemStyle.fontSize = 26;
-            itemStyle.fontStyle = FontStyle.Bold;
-            itemStyle.alignment = TextAnchor.MiddleCenter;
-            itemStyle.normal.textColor = Color.cyan;
-
-            int iw = 450;
-            int ih = 65;
-            GUI.Box(new Rect((Screen.width - iw) / 2f, Screen.height * 0.4f, iw, ih), $"✦ 獲得【{acquiredItemName}】x1 ✦", itemStyle);
+            GUIStyle it = new GUIStyle(GUI.skin.box);
+            it.fontSize = 26;
+            it.fontStyle = FontStyle.Bold;
+            it.alignment = TextAnchor.MiddleCenter;
+            it.normal.textColor = Color.cyan;
+            GUI.Box(new Rect((Screen.width - 480) / 2f, Screen.height * 0.35f, 480, 65), $"✦ 獲得【{ItemName}】x1 ✦", it);
         }
+    }
+
+    private void OnDrawGizmosSelected()
+    {
+        Gizmos.color = Color.green;
+        Gizmos.DrawWireSphere(transform.position, maxAllowedRadius);
     }
 }
