@@ -1,16 +1,163 @@
+using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
+/// <summary>以玩家為中心的平面小地圖；只讀核心清單與狀態，不保存遊戲進度。</summary>
 public class MiniMap : MonoBehaviour
 {
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
+    [Header("場景引用")]
+    [Tooltip("玩家根物件；留空時尋找既有 PlayerController。")]
+    [SerializeField] private Transform _player;
+    [Tooltip("場景內的吸菸室，可指定多個；不會自動建立場景物件。")]
+    [SerializeField] private Transform[] _smokingRooms = new Transform[0];
+    [Header("小地圖介面")]
+    [Tooltip("地圖外框。")]
+    [SerializeField] private RectTransform _panel;
+    [Tooltip("固定在小地圖原位置的滑鼠感應區。")]
+    [SerializeField] private RectTransform _compactHitArea;
+    [Tooltip("標記繪圖區。")]
+    [SerializeField] private RectTransform _plot;
+    [Tooltip("標記範本，根物件需有 Image，子物件需有 TMP_Text。")]
+    [SerializeField] private RectTransform _markerTemplate;
+    [Tooltip("玩家圖示。")]
+    [SerializeField] private RectTransform _playerMarker;
+    [Tooltip("指北標記，會隨玩家轉向改變位置。")]
+    [SerializeField] private RectTransform _northMarker;
+    [Tooltip("小地圖所在的 Canvas。")]
+    [SerializeField] private Canvas _canvas;
+    [Header("範圍與尺寸")]
+    [Tooltip("地圖中心到邊緣的水平距離（公尺）。超出範圍的標記隱藏。")]
+    [SerializeField] private float _rangeMeters = 50f;
+    [Tooltip("平常顯示尺寸；依 Canvas 參考解析度計算。")]
+    [SerializeField] private Vector2 _compactSize = new Vector2(340, 390);
+    [Tooltip("放大時的最大尺寸，仍會限制在畫面內。")]
+    [SerializeField] private Vector2 _expandedSize = new Vector2(700, 760);
+    private sealed class Marker
     {
-        
+        public RectTransform Rect;
+        public Image Image;
+        public TMP_Text Label;
     }
+    private readonly Dictionary<int, Marker> _markers = new Dictionary<int, Marker>();
+    private readonly HashSet<int> _seen = new HashSet<int>();
+    private readonly List<int> _removed = new List<int>();
+    private bool _expanded;
+    private int _baseSortOrder;
+    private Camera EventCamera => _canvas && _canvas.renderMode != RenderMode.ScreenSpaceOverlay ? _canvas.worldCamera : null;
 
-    // Update is called once per frame
-    void Update()
+    /// <summary>目前是否放大；僅供介面及驗證讀取。</summary>
+    public bool IsExpanded => _expanded;
+
+    private void Awake()
     {
-        
+        if (_canvas) _baseSortOrder = _canvas.sortingOrder;
+        if (_markerTemplate) _markerTemplate.gameObject.SetActive(false);
     }
+    private void Update()
+    {
+        if (!_player)
+        {
+            PlayerController player = FindFirstObjectByType<PlayerController>();
+            if (player) _player = player.transform;
+        }
+        if (!_panel || !_compactHitArea || !_plot || !_markerTemplate || !_canvas) return;
+        bool hover = false;
+        if (Mouse.current != null && Cursor.lockState != CursorLockMode.Locked)
+        {
+            Vector2 pointer = Mouse.current.position.ReadValue();
+            hover = RectTransformUtility.RectangleContainsScreenPoint(_compactHitArea, pointer, EventCamera)
+                || (_expanded && RectTransformUtility.RectangleContainsScreenPoint(_panel, pointer, EventCamera));
+        }
+        bool tab = Keyboard.current != null && Keyboard.current.tabKey.isPressed;
+        SetExpanded(tab || hover);
+        RefreshMarkers();
+    }
+    private void SetExpanded(bool expanded)
+    {
+        _expanded = expanded;
+        _canvas.sortingOrder = expanded ? Mathf.Max(400, _baseSortOrder) : _baseSortOrder;
+        _panel.pivot = expanded ? new Vector2(0.5f, 0.5f) : Vector2.one;
+        _panel.anchorMin = _panel.anchorMax = expanded ? new Vector2(0.5f, 0.5f) : Vector2.one;
+        _panel.anchoredPosition = expanded ? Vector2.zero : new Vector2(-20, -20);
+        if (expanded)
+        {
+            RectTransform canvasRect = _canvas.transform as RectTransform;
+            Vector2 available = canvasRect ? canvasRect.rect.size - new Vector2(40, 40) : _expandedSize;
+            _panel.sizeDelta = new Vector2(Mathf.Max(1, Mathf.Min(_expandedSize.x, available.x)),
+                Mathf.Max(1, Mathf.Min(_expandedSize.y, available.y)));
+        }
+        else _panel.sizeDelta = _compactSize;
+    }
+    private Vector2 Project(Vector3 position)
+    {
+        Vector3 local = Quaternion.Euler(0, -_player.eulerAngles.y, 0) * (position - _player.position);
+        return new Vector2(local.x, local.z) / Mathf.Max(1, _rangeMeters);
+    }
+    private Vector2 HalfPlot => _plot.rect.size * 0.5f - new Vector2(14, 14);
+    private void RefreshMarkers()
+    {
+        _seen.Clear();
+        if (_player)
+        {
+            if (_playerMarker) _playerMarker.anchoredPosition = Vector2.zero;
+            if (_northMarker)
+            {
+                Vector3 north = Quaternion.Euler(0, -_player.eulerAngles.y, 0) * Vector3.forward;
+                _northMarker.anchoredPosition = Vector2.Scale(new Vector2(north.x, north.z), HalfPlot * 0.90f);
+            }
+            foreach (SmokeMonster monster in SmokeMonster.All)
+                if (monster && monster.isActiveAndEnabled && !monster.IsDefeated)
+                    Show(monster, monster.transform.position, "Monster", "M", new Color(0.8f, 0.2f, 0.25f));
+            foreach (Transform room in _smokingRooms)
+                if (room && room.gameObject.activeInHierarchy) Show(room, room.position, "Room", "S", new Color(0.1f, 0.45f, 0.85f));
+            TreasureChest chest = TreasureChest.Instance;
+            if (chest && chest.isActiveAndEnabled && chest.IsRevealed)
+                Show(chest, chest.transform.position, "Chest", chest.IsOpened ? "t" : "T", chest.IsOpened ? Color.gray : new Color(0.85f, 0.65f, 0.1f));
+            foreach (SmokerNPC npc in SmokerNPC.All)
+                if (npc && npc.isActiveAndEnabled && npc.IsVisible)
+                    Show(npc, npc.transform.position, "Smoker", npc.IsSnuffed ? "n" : "N",
+                        npc.IsSmoking ? new Color(1, 0.4f, 0.05f) : npc.IsSnuffed ? new Color(0.15f, 0.55f, 0.3f) : Color.gray);
+        }
+        if (_playerMarker) _playerMarker.gameObject.SetActive(_player);
+        if (_northMarker) _northMarker.gameObject.SetActive(_player);
+        _removed.Clear();
+        foreach (var pair in _markers)
+            if (!_seen.Contains(pair.Key)) _removed.Add(pair.Key);
+        foreach (int id in _removed)
+        {
+            Destroy(_markers[id].Rect.gameObject);
+            _markers.Remove(id);
+        }
+    }
+    private void Show(Object source, Vector3 position, string kind, string label, Color color)
+    {
+        int id = source.GetInstanceID();
+        _seen.Add(id);
+        if (!_markers.TryGetValue(id, out Marker marker))
+        {
+            RectTransform rect = Instantiate(_markerTemplate, _plot);
+            rect.name = kind + "_" + id;
+            marker = new Marker { Rect = rect, Image = rect.GetComponent<Image>(), Label = rect.GetComponentInChildren<TMP_Text>(true) };
+            _markers.Add(id, marker);
+        }
+        Vector2 point = Project(position);
+        bool inRange = Mathf.Abs(point.x) <= 1 && Mathf.Abs(point.y) <= 1;
+        marker.Rect.gameObject.SetActive(inRange);
+        marker.Rect.anchoredPosition = Vector2.Scale(point, HalfPlot);
+        marker.Rect.localRotation = Quaternion.identity;
+        if (marker.Image) marker.Image.color = color;
+        if (marker.Label) marker.Label.text = label;
+        if (_playerMarker) _playerMarker.SetAsLastSibling();
+    }
+    private void OnDisable()
+    {
+        _expanded = false;
+        if (_canvas && _panel) SetExpanded(false);
+        foreach (Marker marker in _markers.Values)
+            if (marker.Rect) Destroy(marker.Rect.gameObject);
+        _markers.Clear();
+    }
+    private void OnValidate() => _rangeMeters = Mathf.Max(1, _rangeMeters);
 }

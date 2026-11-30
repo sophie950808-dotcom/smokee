@@ -1,7 +1,7 @@
 using TMPro;
 using UnityEngine;
 
-/// <summary>顯示玩家血量、回合剩餘時間與淨化進度。</summary>
+/// <summary>顯示玩家血量、第一階段起的用時與淨化進度。</summary>
 public class HUD : MonoBehaviour
 {
     [Header("場景資料")]
@@ -13,13 +13,19 @@ public class HUD : MonoBehaviour
     [Header("介面文字")]
     [Tooltip("顯示目前血量與最大血量。")]
     [SerializeField] private TMP_Text _hpText;
-    [Tooltip("以分、秒顯示剩餘時間。")]
+    [Tooltip("以分、秒顯示第一階段開始後的核心用時；開場與教學顯示零。")]
     [SerializeField] private TMP_Text _timeText;
     [Tooltip("顯示目前淨化百分比與目標。")]
     [SerializeField] private TMP_Text _progressText;
     [Tooltip("顯示互動提示，例如「按 E 開啟寶箱」。沒有可互動物件時隱藏。")]  // [I1 整合]
     [SerializeField] private TMP_Text _interactPromptText;
 
+    [Tooltip("顯示 TaskHint 提供的目前任務；空文字時隱藏。")]
+    [SerializeField] private TMP_Text _taskText;
+    [Tooltip("顯示短暫提示，包含 B12 拒絕警示；不覆蓋持續任務。")]
+    [SerializeField] private TMP_Text _toastText;
+
+    private float _toastRemaining;
     private GameManager _gameManager;
     private int _displayedSeconds = -1;
 
@@ -35,6 +41,10 @@ public class HUD : MonoBehaviour
         }
 
         BindGameManager(GameManager.Instance);
+        TaskHint.OnTaskChanged += ShowTask;
+        TaskHint.OnToast += ShowToast;
+        ShowTask(TaskHint.CurrentTask);
+        ClearToast();
 
         if (_playerInteractor == null)                               // [I1 整合] 互動提示
             _playerInteractor = FindFirstObjectByType<PlayerInteractor>();
@@ -64,10 +74,18 @@ public class HUD : MonoBehaviour
         if (manager != _gameManager)
             BindGameManager(manager);
 
-        if (manager == null || _timeText == null)
-            return;
+        if (_toastRemaining > 0f)
+        {
+            _toastRemaining -= Time.unscaledDeltaTime;
+            if (_toastRemaining <= 0f) ClearToast();
+        }
 
-        int seconds = Mathf.Max(0, Mathf.CeilToInt(manager.RemainingTime));
+        if (_timeText == null) return;
+
+        PhaseManager phase = PhaseManager.Instance;
+        bool beforePhase1 = phase == null || phase.CurrentPhase == GamePhase.Opening
+            || phase.CurrentPhase == GamePhase.Tutorial;
+        int seconds = manager == null || beforePhase1 ? 0 : Mathf.Max(0, Mathf.FloorToInt(manager.ElapsedTime));
         if (seconds == _displayedSeconds)
             return;
 
@@ -83,6 +101,9 @@ public class HUD : MonoBehaviour
         if (_playerInteractor != null)                               // [I1 整合]
             _playerInteractor.OnFocusChanged -= ShowInteractPrompt;
 
+        TaskHint.OnTaskChanged -= ShowTask;
+        TaskHint.OnToast -= ShowToast;
+        ClearToast();
         BindGameManager(null);
     }
 
@@ -99,6 +120,29 @@ public class HUD : MonoBehaviour
             manager.OnProgressChanged += ShowProgress;
             ShowProgress(manager.PurificationProgress);
         }
+    }
+
+    private void ShowTask(string text)
+    {
+        if (_taskText == null) return;
+        _taskText.text = text ?? "";
+        _taskText.enabled = !string.IsNullOrEmpty(text);
+    }
+
+    private void ShowToast(string text, float seconds)
+    {
+        if (_toastText == null || string.IsNullOrEmpty(text)) return;
+        _toastText.text = text;
+        _toastText.enabled = true;
+        _toastRemaining = Mathf.Max(0.1f, seconds);
+    }
+
+    private void ClearToast()
+    {
+        _toastRemaining = 0f;
+        if (_toastText == null) return;
+        _toastText.text = "";
+        _toastText.enabled = false;
     }
 
     private void ShowHealth(float current, float maximum)

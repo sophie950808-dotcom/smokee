@@ -1,0 +1,339 @@
+{
+  "Entries": [
+    {
+      "Id": "Opening_Grandma",
+      "Title": "開場｜老奶奶",
+      "EventIndex": -1,
+      "Slot": "OpeningSequence 隨機路人：老奶奶",
+      "Note": "企劃 3.2 原文；咳嗽、動作與暈倒由 B 演出。",
+      "Lines": [
+        {
+          "Speaker": "老奶奶",
+          "Text": "肖年欸！年紀輕輕就抽菸是想看我提早死翹翹嗎！"
+        }
+      ]
+    },
+    {
+      "Id": "Opening_Child",
+      "Title": "開場｜小朋友",
+      "EventIndex": -1,
+      "Slot": "OpeningSequence 隨機路人：小朋友",
+      "Note": "企劃 3.2 原文；投擲等動作由 B 演出。",
+      "Lines": [
+        {
+          "Speaker": "小朋友",
+          "Text": "你好臭！你好臭！"
+        }
+      ]
+    },
+    {
+      "Id": "Opening_Father",
+      "Title": "開場｜爸爸",
+      "EventIndex": -1,
+      "Slot": "OpeningSequence 隨機路人：爸爸",
+      "Note": "企劃 3.2 原文；動作由 B 演出。",
+      "Lines": [
+        {
+          "Speaker": "爸爸",
+          "Text": "兒子阿！你怎麼在抽菸！看我不打死你！"
+        }
+      ]
+    },
+    {
+      "Id": "Event1_Request",
+      "Title": "事件一｜小男孩求救",
+      "EventIndex": 0,
+      "Slot": "RequestDialogue",
+      "Note": "企劃 6.4 原文；事件一強制進行，不提供拒絕選項。",
+      "Lines": [
+        {
+          "Speaker": "小男孩",
+          "Text": "我的爸爸一直在抽菸！好臭！我的身上都是這個味道，你可以幫幫我嗎？"
+        }
+      ]
+    },
+    {
+      "Id": "Event1_AfterClear",
+      "Title": "事件一｜清怪後",
+      "EventIndex": 0,
+      "Slot": "AfterClearDialogue",
+      "Note": "企劃 6.4 原文。",
+      "Lines": [
+        {
+          "Speaker": "小男孩",
+          "Text": "哇！我身上臭臭的味道都消失了！謝謝你！你可以也幫助我爸爸嗎？"
+        }
+      ]
+    },
+    {
+      "Id": "Event1_Story",
+      "Title": "事件一｜爸爸的故事",
+      "EventIndex": 0,
+      "Slot": "StoryDialogue",
+      "Note": "企劃 6.4；動作轉為旁白，原台詞按句拆頁。",
+      "Lines": [
+        {
+          "Speaker": "",
+          "Text": "爸爸深吸了一口菸。"
+        },
+        {
+          "Speaker": "爸爸",
+          "Text": "唉……勤勤懇懇當了三十年的牛馬，卻被公司裁員，老婆還跟人跑了……"
+        },
+        {
+          "Speaker": "爸爸",
+          "Text": "唉……這日子真的是過不了了。"
+        }
+      ]
+    },
+    {
+      "Id": "Event1_Ending",
+      "Title": "事件一｜爸爸的決定",
+      "EventIndex": 0,
+      "Slot": "EndingDialogue",
+      "Note": "企劃 6.4 結局敘述轉為旁白；不新增未確認的角色台詞。",
+      "Lines": [
+        {
+          "Speaker": "",
+          "Text": "爸爸看見兒子畫的溫馨合照，感動地流下眼淚。"
+        },
+        {
+          "Speaker": "",
+          "Text": "為了兒子的幸福和健康，爸爸決定不再讓他吸到二手菸，轉身走向吸菸室。"
+        }
+      ]
+    },
+    {
+      "Id": "Event1_Reward",
+      "Title": "事件一｜貼片交付與真實用途",
+      "EventIndex": 0,
+      "Slot": "RewardDialogue",
+      "Note": "補寫文案，待審稿；依企劃 7.2 與衛教資料。道具發放由 B 的流程呼叫 ItemRewards。",
+      "Lines": [
+        {
+          "Speaker": "小男孩",
+          "Text": "謝謝你幫助我們！這份尼古丁貼片送給你。"
+        },
+        {
+          "Speaker": "",
+          "Text": "真實用途：尼古丁貼片是協助吸菸者戒菸的藥物，可減輕戒菸時的戒斷不適。"
+        },
+        {
+          "Speaker": "",
+          "Text": "實際用藥應經醫療專業人員評估。"
+        },
+        {
+          "Speaker": "",
+          "Text": "遊戲中的回血效果只是象徵，不代表真實藥品能抵抗二手菸。"
+        }
+      ]
+    },
+    {
+      "Id": "Event2_Request",
+      "Title": "事件二｜女孩求救",
+      "EventIndex": 1,
+      "Slot": "RequestDialogue",
+      "Note": "企劃 6.5 原文；播完後由 B 開啟 C9 幫忙／拒絕視窗。",
+      "Lines": [
+        {
+          "Speaker": "女孩",
+          "Text": "我的朋友們加入北友會之後就一直在抽菸……"
+        },
+        {
+          "Speaker": "女孩",
+          "Text": "但我聞到都會咳嗽，好不舒服，你可以幫我勸勸他們嗎？"
+        }
+      ]
+    },
+    {
+      "Id": "Event2_AfterClear",
+      "Title": "事件二｜清怪後",
+      "EventIndex": 1,
+      "Slot": "AfterClearDialogue",
+      "Note": "企劃 6.5 清怪段落轉為旁白，不補新劇情。",
+      "Lines": [
+        {
+          "Speaker": "",
+          "Text": "周圍的菸怪被消滅了。"
+        }
+      ]
+    },
+    {
+      "Id": "Event2_Story",
+      "Title": "事件二｜北友會的故事",
+      "EventIndex": 1,
+      "Slot": "StoryDialogue",
+      "Note": "企劃 6.5 原文；以朋友甲／乙區分兩位說話者。",
+      "Lines": [
+        {
+          "Speaker": "朋友甲",
+          "Text": "可是我喜歡的學長也會抽"
+        },
+        {
+          "Speaker": "朋友乙",
+          "Text": "我只是抽社交菸啦"
+        },
+        {
+          "Speaker": "玩家",
+          "Text": "真正的友誼不會傷害彼此的身體。"
+        }
+      ]
+    },
+    {
+      "Id": "Event2_Ending",
+      "Title": "事件二｜朋友們的決定",
+      "EventIndex": 1,
+      "Slot": "EndingDialogue",
+      "Note": "企劃 6.5；E 互動後播放，動作轉為旁白。",
+      "Lines": [
+        {
+          "Speaker": "",
+          "Text": "女孩拿出她去看了很多次醫生的就診紀錄。"
+        },
+        {
+          "Speaker": "朋友們",
+          "Text": "好啦好啦，不然我們去那邊的吸菸區抽。"
+        }
+      ]
+    },
+    {
+      "Id": "Event2_Reward",
+      "Title": "事件二｜口嚼錠交付與真實用途",
+      "EventIndex": 1,
+      "Slot": "RewardDialogue",
+      "Note": "補寫文案，待審稿；口嚼錠遊戲效果以 DECISIONS 為準（只清煙霧區、不清菸圈）。",
+      "Lines": [
+        {
+          "Speaker": "女孩",
+          "Text": "謝謝你願意幫忙。這份尼古丁口嚼錠送給你。"
+        },
+        {
+          "Speaker": "",
+          "Text": "真實用途：尼古丁口嚼錠是協助吸菸者戒菸的藥物，可減輕戒菸時的戒斷不適。"
+        },
+        {
+          "Speaker": "",
+          "Text": "實際用藥應經醫療專業人員評估。"
+        },
+        {
+          "Speaker": "",
+          "Text": "遊戲中的清除煙霧效果只是象徵，不代表真實藥品能抵抗二手菸。"
+        }
+      ]
+    },
+    {
+      "Id": "Event3_Request",
+      "Title": "事件三｜老奶奶求救",
+      "EventIndex": 2,
+      "Slot": "RequestDialogue",
+      "Note": "企劃 6.6 原文拆成三頁；播完後由 B 開啟 C9 幫忙／拒絕視窗。",
+      "Lines": [
+        {
+          "Speaker": "老奶奶",
+          "Text": "年輕人啊，你可以幫我一個小忙嗎？我的老伴是老菸槍，抽了一輩子的菸，"
+        },
+        {
+          "Speaker": "老奶奶",
+          "Text": "我怕再這樣跟他生活下去，一直吸那個咪咪冒冒的，我身體快要不行了……"
+        },
+        {
+          "Speaker": "老奶奶",
+          "Text": "你願意的話，請你幫我去勸勸那老頭子……"
+        }
+      ]
+    },
+    {
+      "Id": "Event3_AfterClear",
+      "Title": "事件三｜清怪後",
+      "EventIndex": 2,
+      "Slot": "AfterClearDialogue",
+      "Note": "企劃 6.6 清怪段落轉為旁白。",
+      "Lines": [
+        {
+          "Speaker": "",
+          "Text": "阿公周圍的菸怪被消滅了。"
+        }
+      ]
+    },
+    {
+      "Id": "Event3_Story",
+      "Title": "事件三｜阿公的故事",
+      "EventIndex": 2,
+      "Slot": "StoryDialogue",
+      "Note": "企劃 6.6 原文；保留 ㄙㄨㄥˋ，需字型驗證。",
+      "Lines": [
+        {
+          "Speaker": "阿公",
+          "Text": "吸吸吐吐吸吸吐……阿捏就ㄙㄨㄥˋ捏。"
+        },
+        {
+          "Speaker": "玩家",
+          "Text": "阿公話不是這樣說的啦……阿捏對奶奶身體更不好耶。"
+        }
+      ]
+    },
+    {
+      "Id": "Event3_Ending",
+      "Title": "事件三｜阿公換地方抽",
+      "EventIndex": 2,
+      "Slot": "EndingDialogue",
+      "Note": "企劃 6.6；E 互動後播放，動作轉為旁白，保留 AI 幹片／白話講解。",
+      "Lines": [
+        {
+          "Speaker": "",
+          "Text": "玩家給阿公看 AI 幹片，也就是 Reels 上常見的 AI 短劇。"
+        },
+        {
+          "Speaker": "",
+          "Text": "阿公看了影片裡的白話講解。"
+        },
+        {
+          "Speaker": "阿公",
+          "Text": "厚啦厚啦，我換個地方抽就是了。"
+        }
+      ]
+    },
+    {
+      "Id": "Event3_Reward",
+      "Title": "事件三｜家傳藏寶圖",
+      "EventIndex": 2,
+      "Slot": "RewardDialogue",
+      "Note": "補寫交付語句，待審稿；藏寶圖不是背包道具，交由 PhaseManager 處理。",
+      "Lines": [
+        {
+          "Speaker": "老奶奶",
+          "Text": "謝謝你幫忙勸我家那老頭子。這張家傳藏寶圖就交給你了。"
+        },
+        {
+          "Speaker": "",
+          "Text": "藏寶圖指向吸菸室旁的寶箱。"
+        }
+      ]
+    },
+    {
+      "Id": "Treasure_Spray",
+      "Title": "寶箱｜噴霧取得與真實用途",
+      "EventIndex": -1,
+      "Slot": "TreasureChest 取得噴霧後，由整合者串接 DialogueUI",
+      "Note": "補寫旁白，待審稿；不假設寶箱已有對話欄位，不修改核心寶箱。",
+      "Lines": [
+        {
+          "Speaker": "",
+          "Text": "你取得了尼古丁戒菸噴霧。"
+        },
+        {
+          "Speaker": "",
+          "Text": "真實用途：尼古丁戒菸噴霧是協助吸菸者戒菸的藥物。"
+        },
+        {
+          "Speaker": "",
+          "Text": "實際用藥應經醫療專業人員評估。"
+        },
+        {
+          "Speaker": "",
+          "Text": "遊戲中的遠程攻擊效果只是象徵；真實戒菸噴霧不是武器，也不能抵抗二手菸。"
+        }
+      ]
+    }
+  ]
+}
