@@ -31,10 +31,49 @@ public class SmokeMonsterSpawner : MonoBehaviour
         else Destroy(gameObject);
     }
 
+    private PhaseManager subscribedPhaseManager; // I3：記住訂閱的 PhaseManager，OnDestroy 時取消
+    private bool stage1Spawned = false;          // I3：第一階段菸怪是否已經生成過（避免重複）
+
     private void Start()
     {
-        // 進入遊戲第一階段時，自動生成街道 5 隻菸怪
+        subscribedPhaseManager = PhaseManager.Instance;
+        if (subscribedPhaseManager == null)
+        {
+            // 沒有 PhaseManager 的測試場景：照原本做法，一開始就生成街道 5 隻菸怪
+            SpawnStage1Monsters();
+            return;
+        }
+
+        // I3（A 接線）：等 PhaseManager 通知「進入第一階段」才生成街道 5 隻菸怪
+        // （原本在 Start 生成，教學時先打掉的分數會被第一階段開始時的歸零清掉）
+        subscribedPhaseManager.OnPhaseChanged += HandlePhaseChanged;
+        // I3（A 接線）：PhaseManager 通知「空檔開始」時，生成空檔街道 2 隻菸怪
+        subscribedPhaseManager.OnEventGapStarted += HandleEventGapStarted;
+
+        if (subscribedPhaseManager.CurrentPhase == GamePhase.Phase1) HandlePhaseChanged(GamePhase.Phase1);
+    }
+
+    private void OnDestroy()
+    {
+        if (subscribedPhaseManager != null)
+        {
+            subscribedPhaseManager.OnPhaseChanged -= HandlePhaseChanged;
+            subscribedPhaseManager.OnEventGapStarted -= HandleEventGapStarted;
+        }
+    }
+
+    // I3：進入第一階段時生成一次
+    private void HandlePhaseChanged(GamePhase phase)
+    {
+        if (phase != GamePhase.Phase1 || stage1Spawned) return;
+        stage1Spawned = true;
         SpawnStage1Monsters();
+    }
+
+    // I3：A 的空檔編號是 0、1，B 的空檔編號是 1、2
+    private void HandleEventGapStarted(int gapIndex)
+    {
+        SpawnIntermissionMonsters(gapIndex + 1);
     }
 
     /// <summary>生成第一階段街道 5 隻小菸怪 (共 +20%)</summary>
@@ -61,6 +100,17 @@ public class SmokeMonsterSpawner : MonoBehaviour
         SpawnBatch(targetPoints, SmokeMonster.MonsterPhaseType.IntermissionStreet, $"Intermission{intermissionIndex}_Monster");
     }
 
+    // I3（A 接線）：B 的階段分類 → A 的 MonsterGroup
+    private static MonsterGroup ToGroup(SmokeMonster.MonsterPhaseType pType)
+    {
+        switch (pType)
+        {
+            case SmokeMonster.MonsterPhaseType.StoryLocation: return MonsterGroup.StoryEvent;
+            case SmokeMonster.MonsterPhaseType.IntermissionStreet: return MonsterGroup.EventGap;
+            default: return MonsterGroup.Phase1;
+        }
+    }
+
     private void SpawnBatch(Transform[] points, SmokeMonster.MonsterPhaseType pType, string namePrefix)
     {
         if (points == null || smokeMonsterPrefab == null) return;
@@ -74,6 +124,11 @@ public class SmokeMonsterSpawner : MonoBehaviour
             if (sm != null)
             {
                 sm.phaseType = pType;
+                // I3（A 接線）：淨化值向 PhaseManager 拿整數（第一階段 40、空檔 25、事件 33/33/34）
+                // 沒有 PhaseManager 的測試場景：用 B 原本的百分比換算（1% = 10）
+                sm.PurificationUnits = PhaseManager.Instance != null
+                    ? PhaseManager.Instance.GetMonsterUnits(ToGroup(pType), i)
+                    : Mathf.RoundToInt(sm.ProgressValue * 10f);
             }
         }
     }

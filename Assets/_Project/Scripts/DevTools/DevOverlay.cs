@@ -109,7 +109,7 @@ public class DevOverlay : MonoBehaviour
             }
             GUIContent hint = new GUIContent(collapsed);
             Vector2 hintSize = _style.CalcSize(hint);
-            GUI.Box(new Rect(10f, 10f, hintSize.x, hintSize.y), hint, _style);
+            GUI.Box(new Rect(Screen.width - hintSize.x - 10f, 10f, hintSize.x, hintSize.y), hint, _style); // I3：放右上角，左上角讓給小地圖
             return;
         }
 
@@ -158,7 +158,7 @@ public class DevOverlay : MonoBehaviour
 
         GUIContent content = new GUIContent(text);
         Vector2 size = _style.CalcSize(content);
-        GUI.Box(new Rect(10f, 10f, size.x, size.y), content, _style);
+        GUI.Box(new Rect(Mathf.Max(10f, Screen.width - size.x - 10f), 10f, size.x, size.y), content, _style); // I3：放右上角
     }
 
     private static string GetPhaseText()

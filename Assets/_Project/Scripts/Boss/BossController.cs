@@ -17,6 +17,10 @@ public class BossController : MonoBehaviour
     /// <summary>場景中唯一的 BOSS。</summary>
     public static BossController Instance { get; private set; }
 
+    [Header("登場前隱藏")]
+    [Tooltip("勾選：還沒登場（Inactive）時看不到、碰不到，進入第三階段開始登場時才出現")]
+    [SerializeField] private bool _hiddenUntilIntro = true;
+
     [Header("狀態時間（秒）")]
     [Tooltip("地面停留時間（包含降落的時間）")]
     [SerializeField] private float _groundDuration = 8f;
@@ -72,6 +76,11 @@ public class BossController : MonoBehaviour
     private float _baseColliderHeight;
     private Vector3 _baseColliderCenter;
     private Vector3 _baseMuzzleLocalPosition;
+
+    // 登場前隱藏：記住被關掉的外觀與碰撞體，出現時只打開這些（原本就關著的不會被打開）
+    private readonly System.Collections.Generic.List<Renderer> _hiddenRenderers = new System.Collections.Generic.List<Renderer>();
+    private readonly System.Collections.Generic.List<Collider> _hiddenColliders = new System.Collections.Generic.List<Collider>();
+    private bool _isHidden = false;
 
     /// <summary>目前 BOSS 狀態。</summary>
     public BossState State => _state;
@@ -150,6 +159,12 @@ public class BossController : MonoBehaviour
         {
             _health.OnBossDefeated += HandleBossDefeated;
             _health.OnBossHpChanged += HandleBossHpChanged;
+        }
+
+        // 第一、二階段看不到、碰不到 BOSS（進入第三階段 BeginIntro 時才出現）
+        if (_hiddenUntilIntro && _state == BossState.Inactive)
+        {
+            SetHidden(true);
         }
     }
 
@@ -521,7 +536,61 @@ public class BossController : MonoBehaviour
 
         _state = state;
         Debug.Log("[BossController] BOSS 狀態：" + state, this);
+        if (state != BossState.Inactive)
+        {
+            SetHidden(false); // 開始登場就出現
+        }
         OnStateChanged?.Invoke(state);
+    }
+
+    /// <summary>藏起來／出現：開關 BOSS 自己和所有子物件的外觀（Renderer）與碰撞體。</summary>
+    private void SetHidden(bool hidden)
+    {
+        if (_isHidden == hidden)
+        {
+            return;
+        }
+        _isHidden = hidden;
+
+        if (hidden)
+        {
+            _hiddenRenderers.Clear();
+            _hiddenColliders.Clear();
+            foreach (Renderer bodyRenderer in GetComponentsInChildren<Renderer>(true))
+            {
+                if (bodyRenderer.enabled)
+                {
+                    bodyRenderer.enabled = false;
+                    _hiddenRenderers.Add(bodyRenderer);
+                }
+            }
+            foreach (Collider bodyCollider in GetComponentsInChildren<Collider>(true))
+            {
+                if (bodyCollider.enabled)
+                {
+                    bodyCollider.enabled = false;
+                    _hiddenColliders.Add(bodyCollider);
+                }
+            }
+            return;
+        }
+
+        foreach (Renderer bodyRenderer in _hiddenRenderers)
+        {
+            if (bodyRenderer != null)
+            {
+                bodyRenderer.enabled = true;
+            }
+        }
+        foreach (Collider bodyCollider in _hiddenColliders)
+        {
+            if (bodyCollider != null)
+            {
+                bodyCollider.enabled = true;
+            }
+        }
+        _hiddenRenderers.Clear();
+        _hiddenColliders.Clear();
     }
 
     private void OnValidate()

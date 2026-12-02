@@ -96,6 +96,8 @@ public struct DialogueLine
     public string Speaker;
     /// <summary>台詞內容。</summary>
     [TextArea] public string Text;
+    /// <summary>（I3）說話者的大頭貼；旁白不顯示。留空時 DialogueUI 顯示灰色方塊代替。</summary>
+    public Sprite Portrait;
 }
 
 /// <summary>
