@@ -1,62 +1,154 @@
-using System;
 using System.Collections;
-using System.Collections.Generic; // [I1 整合] All 清單用
+using System.Collections.Generic;
 using UnityEngine;
 
-
-
 /// <summary>
-/// 菸怪行為：受擊計數、消散、通知擊敗加分
+/// 菸怪：出生點遊走、貼地不陷地、物理避障、受擊消散、依階段加進度
 /// </summary>
 [RequireComponent(typeof(SmokeSource))]
-public class SmokeMonster : MonoBehaviour, IHittable // [I1 整合] 實作 IHittable，讓 PlayerAttack 打得到
+public class SmokeMonster : MonoBehaviour, IHittable
 {
-    /// <summary>[I1 整合] 被擊敗時增加的淨化進度（4小1大配置：小 15% / 大 40%，全滅剛好 100%）</summary>
-    public float ProgressValue => size == MonsterSize.Small ? 15f : 40f;
+    /// <summary>拒絕幫忙處罰：true 時全圖菸怪打不掉</summary>
+    public static bool GlobalInvulnerable = false;
 
-    // [I1 整合] 規格（INTERFACES.md）名稱的唯讀屬性。不改原本欄位名稱，避免 Inspector 已存的設定遺失
-    private static readonly List<SmokeMonster> allMonsters = new List<SmokeMonster>();
+    public enum MonsterPhaseType
+    {
+        Stage1Street,
+        StoryLocation,
+        IntermissionStreet
+    }
 
-    /// <summary>[I1 整合] 目前場景中所有菸怪（C 的小地圖用來顯示剩餘菸怪）</summary>
-    public static IReadOnlyList<SmokeMonster> All => allMonsters;
-    /// <summary>[I1 整合] 菸怪大小（規格名稱）</summary>
-    public MonsterSize Size => size;
-    /// <summary>[I1 整合] 擊敗所需次數（規格名稱）</summary>
-    public int HitsRequired => hitsRequired;
-    /// <summary>[I1 整合] 是否已被擊敗</summary>
-    public bool IsDefeated => isDead;
-
-    [Header("怪獸規格")]
+    [Header("怪獸階段與進度設定")]
+    public MonsterPhaseType phaseType = MonsterPhaseType.Stage1Street;
     public MonsterSize size = MonsterSize.Small;
-    [Tooltip("擊敗所需次數")]
     public int hitsRequired = 3;
 
+    public float ProgressValue
+    {
+        get
+        {
+            switch (phaseType)
+            {
+                case MonsterPhaseType.Stage1Street: return 4.0f;
+                case MonsterPhaseType.StoryLocation: return 10.0f / 3.0f;
+                case MonsterPhaseType.IntermissionStreet: return 2.5f;
+                default: return 4.0f;
+            }
+        }
+    }
+
+    [Header("遊走移動設定")]
+    public float wanderRadius = 3.0f;
+    public float wanderSpeed = 1.0f;
+    public float idleWaitTime = 2.0f;
+
     [Header("煙霧粒子元件")]
-    [Tooltip("煙霧粒子系統 (擊敗時會停止播放)")]
     public ParticleSystem smokeParticles;
+
+    private static readonly List<SmokeMonster> allMonsters = new List<SmokeMonster>();
+    public static IReadOnlyList<SmokeMonster> All => allMonsters;
+    public MonsterSize Size => size;
+    public int HitsRequired => hitsRequired;
+    public bool IsDefeated => isDead;
 
     private int currentHits = 0;
     private bool isDead = false;
     private SmokeSource smokeSource;
+    private CharacterController characterController;
+
+    private Vector3 spawnPoint;
+    private Vector3 currentTarget;
+    private bool isWaiting = false;
 
     private void Awake()
     {
         smokeSource = GetComponent<SmokeSource>();
-        // 依企劃書設定預設次數
-        if (size == MonsterSize.Small)
+        hitsRequired = 3;
+
+        SetupController();
+        SnapToGround();
+        spawnPoint = transform.position;
+    }
+
+    // 依模型實際大小設定碰撞框，底部對齊模型底部
+    private void SetupController()
+    {
+        characterController = GetComponent<CharacterController>();
+        if (characterController != null) return;
+
+        bool hasBounds = false;
+        Bounds b = new Bounds(transform.position, Vector3.zero);
+        foreach (MeshRenderer mr in GetComponentsInChildren<MeshRenderer>())
         {
-            hitsRequired = 3;
+            if (!hasBounds) { b = mr.bounds; hasBounds = true; }
+            else b.Encapsulate(mr.bounds);
+        }
+
+        characterController = gameObject.AddComponent<CharacterController>();
+        if (hasBounds)
+        {
+            Vector3 s = transform.lossyScale;
+            float height = Mathf.Max(0.3f, b.size.y / Mathf.Max(0.01f, s.y));
+            float radius = Mathf.Min(b.extents.x / Mathf.Max(0.01f, s.x), b.extents.z / Mathf.Max(0.01f, s.z));
+            radius = Mathf.Clamp(radius, 0.1f, height * 0.5f - 0.01f);
+            characterController.height = height;
+            characterController.radius = radius;
+            characterController.center = transform.InverseTransformPoint(b.center);
         }
         else
         {
-            hitsRequired = 10;
+            characterController.height = 1.0f;
+            characterController.radius = 0.35f;
+            characterController.center = new Vector3(0, 0.5f, 0);
         }
     }
 
-    // [I1 整合] 出現時加入 All，消失時移除
+    // 出生時把模型底部放到地面
+    // 出生時把模型底部放到地面（只接受腳邊附近的地面，不會踩到 NPC 或玩家頭上）
+    private void SnapToGround()
+    {
+        float bottomOffset = 0f;
+        if (characterController != null)
+        {
+            Vector3 s = transform.lossyScale;
+            float bottomLocal = characterController.center.y - characterController.height * 0.5f;
+            bottomOffset = -bottomLocal * s.y;
+            characterController.stepOffset = Mathf.Min(characterController.stepOffset, 0.1f); // 不爬上別人身上
+        }
+
+        float startY = transform.position.y;
+        Vector3 origin = transform.position + Vector3.up * 0.5f;
+        RaycastHit[] hits = Physics.RaycastAll(origin, Vector3.down, 6f, ~0, QueryTriggerInteraction.Ignore);
+
+        float bestDist = float.MaxValue;
+        bool found = false;
+        Vector3 ground = transform.position;
+
+        foreach (RaycastHit h in hits)
+        {
+            if (h.transform.IsChildOf(transform)) continue;
+            if (h.normal.y < 0.7f) continue;               // 只接受平坦的地面
+            if (h.point.y > startY + 0.5f) continue;       // 比腳高的東西 (NPC、頭頂) 不算
+            if (h.collider is CharacterController) continue;
+            if (h.collider.GetComponentInParent<CharacterController>() != null) continue; // 玩家、帶 CC 的 NPC
+            if (h.collider.GetComponentInParent<SimpleStoryNPC>() != null) continue;
+            if (h.distance < bestDist) { bestDist = h.distance; ground = h.point; found = true; }
+        }
+
+        if (found)
+        {
+            bool wasEnabled = characterController.enabled;
+            characterController.enabled = false;
+            transform.position = new Vector3(transform.position.x, ground.y + bottomOffset + 0.02f, transform.position.z);
+            characterController.enabled = wasEnabled;
+        }
+    }
+
     private void OnEnable()
     {
         if (!allMonsters.Contains(this)) allMonsters.Add(this);
+        spawnPoint = transform.position;
+        PickNewWanderTarget();
     }
 
     private void OnDisable()
@@ -64,22 +156,90 @@ public class SmokeMonster : MonoBehaviour, IHittable // [I1 整合] 實作 IHitt
         allMonsters.Remove(this);
     }
 
-    /// <summary>
-    /// 被玩家攻擊時呼叫（供 A 組員的 PlayerAttack 調用）
-    /// </summary>
-    public void TakeHit(int hitCount) // [I1 整合] 依 IHittable 加上 hitCount 參數
+    private void Update()
+    {
+        if (isDead) return;
+        HandleWandering();
+    }
+
+    private void HandleWandering()
+    {
+        if (isWaiting) return;
+
+        Vector3 moveTarget = new Vector3(currentTarget.x, transform.position.y, currentTarget.z);
+        Vector3 moveDir = moveTarget - transform.position;
+
+        if (moveDir.magnitude <= 0.25f)
+        {
+            StartCoroutine(WaitAtTargetRoutine());
+            return;
+        }
+
+        Vector3 velocity = moveDir.normalized * wanderSpeed;
+        velocity.y = -9.8f;
+
+        if (moveDir.sqrMagnitude > 0.001f)
+        {
+            Quaternion targetRot = Quaternion.LookRotation(new Vector3(moveDir.x, 0, moveDir.z));
+            transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * 3.0f);
+        }
+
+        if (characterController != null && characterController.enabled)
+            characterController.Move(velocity * Time.deltaTime);
+        else
+            transform.position = Vector3.MoveTowards(transform.position, moveTarget, wanderSpeed * Time.deltaTime);
+    }
+
+    private IEnumerator WaitAtTargetRoutine()
+    {
+        isWaiting = true;
+        yield return new WaitForSeconds(Random.Range(idleWaitTime * 0.8f, idleWaitTime * 1.2f));
+        PickNewWanderTarget();
+        isWaiting = false;
+    }
+
+    private void PickNewWanderTarget()
+    {
+        for (int retry = 0; retry < 5; retry++)
+        {
+            Vector2 c = Random.insideUnitCircle * wanderRadius;
+            Vector3 candidate = spawnPoint + new Vector3(c.x, 0, c.y);
+            candidate.y = transform.position.y;
+
+            Vector3 dir = candidate - transform.position;
+            if (dir.sqrMagnitude < 0.01f) continue;
+
+            // 射線只檢查水平方向的障礙物 (忽略自己與觸發器)
+            Vector3 rayOrigin = transform.position + Vector3.up * 0.3f;
+            bool blocked = false;
+            foreach (RaycastHit h in Physics.RaycastAll(rayOrigin, dir.normalized, dir.magnitude, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (!h.transform.IsChildOf(transform)) { blocked = true; break; }
+            }
+            if (!blocked)
+            {
+                currentTarget = candidate;
+                return;
+            }
+        }
+        currentTarget = transform.position;
+    }
+
+    public void TakeHit(int hitCount)
     {
         if (isDead) return;
 
-        currentHits += Mathf.Max(1, hitCount); // [I1 整合] 一般攻擊 +1；吸入劑效果時一次 +3
-        Debug.Log($"[菸怪受擊] {gameObject.name} 承受打擊 ({currentHits}/{hitsRequired})");
+        if (GlobalInvulnerable)
+        {
+            StartCoroutine(HitFlashEffect());
+            return;
+        }
 
+        currentHits += Mathf.Max(1, hitCount);
+        Debug.Log($"[菸怪受擊] {gameObject.name} ({currentHits}/{hitsRequired})");
         StartCoroutine(HitFlashEffect());
 
-        if (currentHits >= hitsRequired)
-        {
-            Die();
-        }
+        if (currentHits >= hitsRequired) Die();
     }
 
     private IEnumerator HitFlashEffect()
@@ -95,33 +255,29 @@ public class SmokeMonster : MonoBehaviour, IHittable // [I1 整合] 實作 IHitt
         if (isDead) return;
         isDead = true;
 
-        Debug.Log($"[菸怪消散] {gameObject.name} 已被擊敗！");
+        Debug.Log($"[菸怪消散] {gameObject.name} 被消滅！淨化進度 +{ProgressValue:F1}%");
 
-        // 停止散發煙霧
-        if (smokeParticles != null)
-        {
-            smokeParticles.Stop();
-        }
+        if (smokeParticles != null) smokeParticles.Stop();
         if (smokeSource != null)
         {
-            smokeSource.IsEmitting = false; // [I1 整合] 改用規格名稱（原本是 isActive 別名）
+            smokeSource.IsEmitting = false;
             smokeSource.enabled = false;
         }
 
-        // [I1 整合] 關掉碰撞體，消散的 1 秒內不會再被攻擊鎖定
+        if (characterController != null) characterController.enabled = false;
         foreach (Collider col in GetComponentsInChildren<Collider>())
-        {
             col.enabled = false;
-        }
 
-        // 通知 GameManager 增加淨化進度
-        // [I1 整合] 改成直接呼叫 GameManager（原本的 static 事件沒有人接收）
         if (GameManager.Instance != null)
-        {
             GameManager.Instance.AddPurificationProgress(ProgressValue);
-        }
 
-        // 延遲 1 秒後移除物件
-        Destroy(gameObject, 1.0f);
+        Destroy(gameObject, 0.8f);
+    }
+
+    private void OnDrawGizmosSelected()
+    {
+        Gizmos.color = Color.gray;
+        Vector3 center = Application.isPlaying ? spawnPoint : transform.position;
+        Gizmos.DrawWireSphere(center, wanderRadius);
     }
 }

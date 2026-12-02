@@ -1,70 +1,79 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 菸怪隨機生成器：從設定的點位清單中隨機抽取位置生成怪物
-/// 支援地圖任意擴展，免重寫代碼
+/// 依企畫書 5.2 節依階段生成菸怪：
+/// 第一階段街道 5 隻、事件1~3地點各 3 隻、空檔街道各 2 隻
 /// </summary>
 public class SmokeMonsterSpawner : MonoBehaviour
 {
-    [Header("菸怪 Prefabs")]
-    public GameObject smallMonsterPrefab;
-    public GameObject largeMonsterPrefab;
+    public static SmokeMonsterSpawner Instance { get; private set; }
 
-    [Header("生成數量設定 (企劃書 B4 階段: 4 小 1 大)")]
-    public int smallCount = 4;
-    public int largeCount = 1;
+    [Header("菸怪 Prefab")]
+    public GameObject smokeMonsterPrefab;
 
-    [Header("可用生成點位 (空物件)")]
-    [Tooltip("將地圖上的 SpawnPoint 空物件拖進來")]
-    public List<Transform> spawnPoints = new List<Transform>();
+    [Header("第一階段：街道 5 個出生點")]
+    public Transform[] stage1StreetSpawnPoints;
+
+    [Header("事件地點：各 3 個出生點")]
+    public Transform[] story1SpawnPoints;
+    public Transform[] story2SpawnPoints;
+    public Transform[] story3SpawnPoints;
+
+    [Header("空檔期間：街道各 2 個出生點")]
+    public Transform[] intermission1SpawnPoints;
+    public Transform[] intermission2SpawnPoints;
+
+    private void Awake()
+    {
+        if (Instance == null) Instance = this;
+        else Destroy(gameObject);
+    }
 
     private void Start()
     {
-        SpawnMonsters();
+        // 進入遊戲第一階段時，自動生成街道 5 隻菸怪
+        SpawnStage1Monsters();
     }
 
-    /// <summary>
-    /// 執行隨機生成
-    /// </summary>
-    public void SpawnMonsters()
+    /// <summary>生成第一階段街道 5 隻小菸怪 (共 +20%)</summary>
+    public void SpawnStage1Monsters()
     {
-        if (spawnPoints == null || spawnPoints.Count == 0)
+        SpawnBatch(stage1StreetSpawnPoints, SmokeMonster.MonsterPhaseType.Stage1Street, "Stage1_Monster");
+    }
+
+    /// <summary>生成事件地點 3 隻菸怪 (各 +10%)</summary>
+    public void SpawnStoryMonsters(int storyIndex)
+    {
+        Transform[] targetPoints = null;
+        if (storyIndex == 1) targetPoints = story1SpawnPoints;
+        else if (storyIndex == 2) targetPoints = story2SpawnPoints;
+        else if (storyIndex == 3) targetPoints = story3SpawnPoints;
+
+        SpawnBatch(targetPoints, SmokeMonster.MonsterPhaseType.StoryLocation, $"Story{storyIndex}_Monster");
+    }
+
+    /// <summary>生成事件間 40 秒空檔街道 2 隻菸怪 (各 +2.5%)</summary>
+    public void SpawnIntermissionMonsters(int intermissionIndex)
+    {
+        Transform[] targetPoints = (intermissionIndex == 1) ? intermission1SpawnPoints : intermission2SpawnPoints;
+        SpawnBatch(targetPoints, SmokeMonster.MonsterPhaseType.IntermissionStreet, $"Intermission{intermissionIndex}_Monster");
+    }
+
+    private void SpawnBatch(Transform[] points, SmokeMonster.MonsterPhaseType pType, string namePrefix)
+    {
+        if (points == null || smokeMonsterPrefab == null) return;
+
+        for (int i = 0; i < points.Length; i++)
         {
-            Debug.LogWarning("[菸怪生成] 未設置任何生成點！");
-            return;
-        }
-
-        // 複製一份可用點位列表，避免同一點重複生成兩隻怪
-        List<Transform> availablePoints = new List<Transform>(spawnPoints);
-
-        // 1. 隨機生成大型菸怪
-        for (int i = 0; i < largeCount; i++)
-        {
-            if (availablePoints.Count == 0) break;
-            int randomIndex = Random.Range(0, availablePoints.Count);
-            Transform spawnPt = availablePoints[randomIndex];
-            availablePoints.RemoveAt(randomIndex); // 移除已使用的點
-
-            if (largeMonsterPrefab != null)
+            if (points[i] == null) continue;
+            GameObject monster = Instantiate(smokeMonsterPrefab, points[i].position, points[i].rotation);
+            monster.name = $"{namePrefix}_{i + 1}";
+            SmokeMonster sm = monster.GetComponent<SmokeMonster>();
+            if (sm != null)
             {
-                Instantiate(largeMonsterPrefab, spawnPt.position, spawnPt.rotation);
-                Debug.Log($"[生成] 大型菸怪生成於: {spawnPt.name}");
-            }
-        }
-
-        // 2. 隨機生成小型菸怪
-        for (int i = 0; i < smallCount; i++)
-        {
-            if (availablePoints.Count == 0) break;
-            int randomIndex = Random.Range(0, availablePoints.Count);
-            Transform spawnPt = availablePoints[randomIndex];
-            availablePoints.RemoveAt(randomIndex); // 移除已使用的點
-
-            if (smallMonsterPrefab != null)
-            {
-                Instantiate(smallMonsterPrefab, spawnPt.position, spawnPt.rotation);
-                Debug.Log($"[生成] 小型菸怪生成於: {spawnPt.name}");
+                sm.phaseType = pType;
             }
         }
     }

@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bfd15bca6314e45f5b85bd22c95bee76, type: 3}
+  m_Name: Opening_Grandma
+  m_EditorClassIdentifier: 
+  Lines:
+  - Speaker: "\u8001\u5976\u5976"
+    Text: "\u8096\u5E74\u6B38\uFF01\u5E74\u7D00\u8F15\u8F15\u5C31\u62BD\u83F8\u662F\u60F3\u770B\u6211\u63D0\u65E9\u6B7B\u7FF9\u7FF9\u55CE\uFF01"
