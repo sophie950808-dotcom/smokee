@@ -50,8 +50,26 @@ public class StoryEventDirector : MonoBehaviour
         else Destroy(gameObject);
     }
 
+    // I3（A 接線）：聽 PhaseManager 的事件通知。A 的編號 0–2 = B 的編號 1–3
+    private PhaseManager subscribedPhaseManager;
+
+    private void OnDestroy()
+    {
+        if (subscribedPhaseManager != null)
+            subscribedPhaseManager.OnStoryEventRequested -= HandleStoryEventRequested;
+    }
+
+    private void HandleStoryEventRequested(int phaseIndex)
+    {
+        TriggerStoryEvent(phaseIndex + 1);
+    }
+
     private void Start()
     {
+        subscribedPhaseManager = PhaseManager.Instance;
+        if (subscribedPhaseManager != null)
+            subscribedPhaseManager.OnStoryEventRequested += HandleStoryEventRequested;
+
         if (player == null)
         {
             player = GameObject.FindGameObjectWithTag("Player")?.transform;
@@ -98,7 +116,68 @@ public class StoryEventDirector : MonoBehaviour
         return f.normalized;
     }
 
-    private Vector3 FindEdgeSpawn()
+    // I3（A 修正 NPC 卡住）：NPC 卡住的判斷與保底
+    private const float StuckCheckSeconds = 0.4f;   // 每隔幾秒檢查一次有沒有前進
+    private const float StuckMinDistance = 0.15f;   // 這段時間前進不到這麼多公尺 = 卡住
+    private const float PathCheckHeight = 0.8f;     // 檢查路線時，球的中心離地高度
+    private const float PathCheckRadius = 0.4f;     // 檢查路線的球半徑（約 NPC 的粗細）
+
+    /// <summary>I3：從出發點到終點之間，有沒有會擋住 NPC 的東西（忽略玩家、NPC 自己、觸發器）。</summary>
+    private bool IsPathClear(Vector3 fromGround, Vector3 toGround, GameObject npc)
+    {
+        Vector3 a = fromGround + Vector3.up * PathCheckHeight;
+        Vector3 b = new Vector3(toGround.x, fromGround.y, toGround.z) + Vector3.up * PathCheckHeight;
+        Vector3 dir = b - a;
+        float dist = dir.magnitude;
+        if (dist < 0.01f) return true;
+
+        foreach (RaycastHit h in Physics.SphereCastAll(a, PathCheckRadius, dir / dist, dist, ~0, QueryTriggerInteraction.Ignore))
+        {
+            if (player != null && h.transform.IsChildOf(player)) continue;
+            if (npc != null && h.transform.IsChildOf(npc.transform)) continue;
+            return false;
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// I3：NPC 被擋住時的保底：暫時關掉角色控制器，直接滑到玩家鏡頭前方，到了再打開。
+    /// fromKeepInFront = true 時（等待對話中），接下任務（keepNpcInFront 變 false）就立刻停止，不再打開控制器。
+    /// </summary>
+    private IEnumerator GlideToFrontRoutine(CharacterController cc, Transform npc, float speed, float footOffset, bool fromKeepInFront)
+    {
+        cc.enabled = false;
+        float timeout = 3f;
+        while (timeout > 0f && npc != null && (!fromKeepInFront || keepNpcInFront))
+        {
+            Vector3 target = player.position + GetFlatCameraForward() * stopDistance;
+            Vector3 to = target - npc.position;
+            to.y = 0f;
+            if (to.magnitude <= 0.3f) break;
+
+            Vector3 next = npc.position + Vector3.ClampMagnitude(to, Mathf.Max(1f, speed) * Time.deltaTime);
+            // 貼著地面滑：找和目前腳底高度最接近的平地（忽略 NPC 自己與玩家，不會爬上車頂、圍籬）
+            float footY = npc.position.y - footOffset;
+            float bestY = footY;
+            float bestDiff = float.MaxValue;
+            foreach (RaycastHit h in Physics.RaycastAll(next + Vector3.up * 3f, Vector3.down, 8f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (h.transform.IsChildOf(npc) || (player != null && h.transform.IsChildOf(player))) continue;
+                if (h.normal.y < 0.7f) continue;
+                float diff = Mathf.Abs(h.point.y - footY);
+                if (diff < bestDiff) { bestDiff = diff; bestY = h.point.y; }
+            }
+            if (bestDiff < 0.5f) next.y = bestY + footOffset;
+            npc.position = next;
+            npc.rotation = Quaternion.Slerp(npc.rotation, Quaternion.LookRotation(to), Time.deltaTime * 10f);
+
+            timeout -= Time.deltaTime;
+            yield return null;
+        }
+        if (npc != null && (!fromKeepInFront || keepNpcInFront)) cc.enabled = true;
+    }
+
+    private Vector3 FindEdgeSpawn(GameObject npc = null)
     {
         Camera cam = Camera.main;
         float halfHFov = 30f;
@@ -123,6 +202,9 @@ public class StoryEventDirector : MonoBehaviour
             if (!Physics.Raycast(origin, Vector3.down, out RaycastHit hit, 8f)) continue;
             if (Mathf.Abs(hit.point.y - player.position.y) > 1.5f) continue;
             if (Physics.CheckSphere(hit.point + Vector3.up * 1.0f, 0.5f)) continue;
+            // I3（A 修正 NPC 卡住）：出發點到玩家前方之間不能有東西擋住
+            Vector3 front = player.position + flatForward * stopDistance;
+            if (!IsPathClear(hit.point, front, npc)) continue;
             return hit.point;
         }
 
@@ -177,10 +259,10 @@ public class StoryEventDirector : MonoBehaviour
 
         foreach (Renderer r in npc.GetComponentsInChildren<Renderer>(true)) r.enabled = true;
 
-        // 跑步期間先鎖住玩家移動
-        SetPlayerControl(false);
+        // 跑步、等待對話期間先鎖住玩家移動（I3：只鎖移動等操作，可以轉視角、游標保持鎖定）
+        SetArriveLock(true);
 
-        Vector3 spawnGround = FindEdgeSpawn();
+        Vector3 spawnGround = FindEdgeSpawn(npc);
         cc.enabled = false;
         npc.transform.position = spawnGround + Vector3.up * footOffsets[index];
         npc.SetActive(true);
@@ -196,6 +278,8 @@ public class StoryEventDirector : MonoBehaviour
         float baseSpeed = Mathf.Max(0.1f, first.magnitude) / Mathf.Max(0.5f, arriveSeconds * 0.85f);
 
         float timeout = arriveSeconds + 3f;
+        float stuckTimer = 0f;                              // I3（A 修正 NPC 卡住）
+        Vector3 stuckCheckPos = npc.transform.position;
         while (timeout > 0f)
         {
             // 終點每一幀都跟著鏡頭正前方走
@@ -207,6 +291,21 @@ public class StoryEventDirector : MonoBehaviour
 
             float slow = Mathf.Clamp01(dist / 1.5f);
             MoveNpc(cc, npc.transform, to, baseSpeed * Mathf.Lerp(0.5f, 1f, slow));
+
+            // I3（A 修正 NPC 卡住）：一段時間幾乎沒前進 → 直接滑到玩家前方
+            stuckTimer += Time.deltaTime;
+            if (stuckTimer >= StuckCheckSeconds)
+            {
+                Vector3 moved = npc.transform.position - stuckCheckPos;
+                moved.y = 0f;
+                if (moved.magnitude < StuckMinDistance)
+                {
+                    yield return StartCoroutine(GlideToFrontRoutine(cc, npc.transform, baseSpeed, footOffsets[index], false));
+                    break;
+                }
+                stuckTimer = 0f;
+                stuckCheckPos = npc.transform.position;
+            }
 
             timeout -= Time.deltaTime;
             yield return null;
@@ -220,11 +319,13 @@ public class StoryEventDirector : MonoBehaviour
 
         // 等待對話期間，玩家轉視角時 NPC 會移到鏡頭前方，保持在畫面裡
         keepNpcInFront = true;
-        StartCoroutine(KeepNpcInFrontRoutine(cc, npc.transform));
+        StartCoroutine(KeepNpcInFrontRoutine(cc, npc.transform, footOffsets[index]));
     }
 
-    private IEnumerator KeepNpcInFrontRoutine(CharacterController cc, Transform npc)
+    private IEnumerator KeepNpcInFrontRoutine(CharacterController cc, Transform npc, float footOffset)
     {
+        float stuckTimer = 0f;                              // I3（A 修正 NPC 卡住）
+        Vector3 stuckCheckPos = npc.position;
         while (keepNpcInFront && npc != null && cc != null && cc.enabled)
         {
             Vector3 target = player.position + GetFlatCameraForward() * stopDistance;
@@ -233,9 +334,23 @@ public class StoryEventDirector : MonoBehaviour
             if (to.magnitude > 0.5f)
             {
                 MoveNpc(cc, npc, to, 7f);
+
+                // I3（A 修正 NPC 卡住）：移動中一段時間幾乎沒前進 → 直接滑到玩家前方
+                stuckTimer += Time.deltaTime;
+                if (stuckTimer >= StuckCheckSeconds)
+                {
+                    Vector3 moved = npc.position - stuckCheckPos;
+                    moved.y = 0f;
+                    if (moved.magnitude < StuckMinDistance)
+                        yield return StartCoroutine(GlideToFrontRoutine(cc, npc, 7f, footOffset, true));
+                    stuckTimer = 0f;
+                    stuckCheckPos = npc.position;
+                }
             }
             else
             {
+                stuckTimer = 0f;
+                stuckCheckPos = npc.position;
                 Vector3 face = player.position - npc.position;
                 face.y = 0f;
                 if (face.sqrMagnitude > 0.001f)
@@ -250,7 +365,10 @@ public class StoryEventDirector : MonoBehaviour
         keepNpcInFront = false;
         isRefused = false;
         smokeAlpha = 0f;
-        SmokeMonster.GlobalInvulnerable = false;
+        // I3：傳送期間鎖住全部操作（游標保持鎖定），放開 NPC 來時的部分鎖
+        SetFullLock(true);
+        SetArriveLock(false);
+        PhaseManager.Instance?.ReportEventAccepted(currentStoryIndex - 1); // I3（A 接線）
 
         Transform targetLoc = storyPoint1;
         if (currentStoryIndex == 2) targetLoc = storyPoint2;
@@ -266,6 +384,7 @@ public class StoryEventDirector : MonoBehaviour
         {
             if (cc != null) cc.enabled = true;
             SetPlayerControl(true);
+            SetFullLock(false); // I3
 
             if (SmokeMonsterSpawner.Instance != null)
                 SmokeMonsterSpawner.Instance.SpawnStoryMonsters(storyIdx);
@@ -286,20 +405,10 @@ public class StoryEventDirector : MonoBehaviour
     {
         keepNpcInFront = false;
         isRefused = true;
-        SmokeMonster.GlobalInvulnerable = true;
         SetPlayerControl(true);
-
-        if (SmokeMonsterSpawner.Instance != null && SmokeMonsterSpawner.Instance.smokeMonsterPrefab != null)
-        {
-            for (int i = 0; i < punishExtraMonsters; i++)
-            {
-                Vector2 c = Random.insideUnitCircle.normalized * Random.Range(3f, 5f);
-                Vector3 pos = player.position + new Vector3(c.x, 0, c.y);
-                if (Physics.Raycast(pos + Vector3.up * 3f, Vector3.down, out RaycastHit hit, 8f))
-                    pos = hit.point;
-                Instantiate(SmokeMonsterSpawner.Instance.smokeMonsterPrefab, pos, Quaternion.identity);
-            }
-        }
+        SetArriveLock(false); // I3：放開 NPC 來時的部分鎖
+        // I3（A 接線）：「打不掉」與補生成菸怪改由 A 的 PhaseManager／RefusalMonsterSpawner 處理
+        PhaseManager.Instance?.ReportHelpRefused(currentStoryIndex - 1);
 
         StartCoroutine(RefusedFollowRoutine());
     }
@@ -323,16 +432,18 @@ public class StoryEventDirector : MonoBehaviour
 
     public void ReturnToStreet()
     {
+        SetFullLock(true); // I3：傳送回街道期間鎖住全部操作（游標保持鎖定）
         StoryTeleporter.Instance.Teleport(player, streetReturnPoint, null, () =>
         {
             SetPlayerControl(true);
+            SetFullLock(false); // I3
             isEventActive = false;
             isRefused = false;
             keepNpcInFront = false;
             smokeAlpha = 0f;
-            SmokeMonster.GlobalInvulnerable = false;
             GameObject npc = GetNpc(currentStoryIndex);
             if (npc != null) npc.SetActive(false);
+            PhaseManager.Instance?.ReportEventCompleted(currentStoryIndex - 1); // I3（A 接線）
         });
     }
 
@@ -341,6 +452,34 @@ public class StoryEventDirector : MonoBehaviour
         if (player == null) return;
         PlayerController pc = player.GetComponent<PlayerController>();
         if (pc != null) pc.SetControlEnabled(enabled);
+    }
+
+    // I3：NPC 跑來、等待對話期間只鎖這些操作（轉視角、切換視角可以用，游標保持鎖定）
+    private const string ArriveLockKey = "StoryNpcArrive";
+    private static readonly PlayerAction[] ArriveLockedActions =
+    {
+        PlayerAction.Move, PlayerAction.Jump, PlayerAction.Run,
+        PlayerAction.Attack, PlayerAction.Interact, PlayerAction.UseItem,
+    };
+
+    /// <summary>I3：傳送期間鎖住或放開「所有操作」。逐項鎖住，所以游標保持鎖定（只有選擇按鈕時才解鎖游標）。</summary>
+    private void SetFullLock(bool locked)
+    {
+        if (player == null) return;
+        PlayerController pc = player.GetComponent<PlayerController>();
+        if (pc == null) return;
+        foreach (PlayerAction action in (PlayerAction[])System.Enum.GetValues(typeof(PlayerAction)))
+            pc.SetActionLocked(action, "StoryTeleport", locked);
+    }
+
+    /// <summary>I3：鎖住或放開 NPC 來時的部分操作（用自己的 key，不影響其他系統的鎖）。</summary>
+    private void SetArriveLock(bool locked)
+    {
+        if (player == null) return;
+        PlayerController pc = player.GetComponent<PlayerController>();
+        if (pc == null) return;
+        foreach (PlayerAction action in ArriveLockedActions)
+            pc.SetActionLocked(action, ArriveLockKey, locked);
     }
 
     private void Update()

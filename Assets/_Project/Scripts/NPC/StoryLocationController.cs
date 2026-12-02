@@ -15,9 +15,27 @@ public class StoryLocationController : MonoBehaviour
     public Transform helperNPC;        // 由 Director 傳送時自動指定
     public ParticleSystem smokerSmoke;
 
+    [Header("大頭貼（I3）")]
+    [Tooltip("吸菸者（爸爸／朋友／阿公）的大頭貼。留空 = 灰色方塊")]
+    public Sprite smokerPortrait;
+    [Tooltip("求助 NPC 的大頭貼。會優先用求助 NPC 身上 SimpleStoryNPC 的大頭貼；兩個都空 = 灰色方塊")]
+    public Sprite helperPortrait;
+
+    [Header("提示位置（I3，畫面高度比例：0 = 最上面、1 = 最下面）")]
+    [Tooltip("「★ 區域淨化成功！★」的位置")]
+    [Range(0f, 1f)] public float victoryTextY = 0.35f;
+    [Tooltip("靠近吸菸者時「按 [ E ] 勸阻○○」的位置")]
+    [Range(0f, 1f)] public float interactPromptY = 0.78f;
+    [Tooltip("還沒靠近時「目標：請走到○○身邊進行勸阻」的位置")]
+    [Range(0f, 1f)] public float goalTextY = 0.10f;
+    [Tooltip("「✦ 獲得【道具】x1 ✦」的位置")]
+    [Range(0f, 1f)] public float itemBannerY = 0.35f;
+
     [Header("互動與範圍")]
     public float interactDistance = 3.0f;
     public float maxAllowedRadius = 15.0f;
+    [Tooltip("I3：事件範圍（長方形）。用移動／縮放／旋轉工具調整這個物件；留空 = 用上面的圓形半徑")]
+    public Transform eventArea;
 
     private Transform player;
     private Camera mainCamera;
@@ -28,6 +46,7 @@ public class StoryLocationController : MonoBehaviour
     private bool isMonitoring = false;
     private bool canInteract = false;
     private bool isCinematicPlaying = false;
+    private bool isConfining = false; // I3：傳送過來到回街道之前，玩家不能離開事件範圍
 
     private bool showVictory = false;
     private float victoryAlpha = 0f;
@@ -44,6 +63,7 @@ public class StoryLocationController : MonoBehaviour
         player = GameObject.FindGameObjectWithTag("Player")?.transform;
         if (player == null) player = FindFirstObjectByType<PlayerController>()?.transform;
         centerPoint = transform.position;
+        SetSmokerVisible(false); // I3（A 依組長決定）：吸菸者平常藏起來，事件開始才出現
     }
 
     public void StartStoryMonitoring()
@@ -51,6 +71,8 @@ public class StoryLocationController : MonoBehaviour
         centerPoint = transform.position;
         isMonitoring = true;
         canInteract = false;
+        isConfining = true;      // I3：一傳送過來就限制範圍
+        SetSmokerVisible(true);  // I3：事件開始，吸菸者出現
         StartCoroutine(WatchMonstersRoutine());
     }
 
@@ -72,8 +94,7 @@ public class StoryLocationController : MonoBehaviour
             yield return new WaitForSeconds(0.3f);
         }
 
-        // 勝利字樣：鎖定玩家
-        SetPlayerControl(false);
+        // 勝利字樣（I3：A 決定不鎖玩家，可以照常走動、轉視角）
         showVictory = true;
         float t = 0;
         while (t < 0.4f) { t += Time.deltaTime; victoryAlpha = Mathf.Clamp01(t / 0.4f); yield return null; }
@@ -81,24 +102,27 @@ public class StoryLocationController : MonoBehaviour
         while (t > 0) { t -= Time.deltaTime; victoryAlpha = Mathf.Clamp01(t / 0.4f); yield return null; }
         showVictory = false;
 
-        SetPlayerControl(true);
         canInteract = true;
     }
 
     private void Update()
     {
-        if (!canInteract || isCinematicPlaying || player == null || smokerNPC == null) return;
+        if (player == null) return;
 
-        // 範圍限制：不能離開本事件區域
-        Vector3 flat = player.position - centerPoint;
-        flat.y = 0f;
-        if (flat.magnitude > maxAllowedRadius)
+        // 範圍限制：不能離開本事件區域（I3：整個事件期間都限制，範圍可以是長方形）
+        if (isConfining && !isCinematicPlaying)
         {
-            Vector3 back = -flat.normalized * 4f * Time.deltaTime;
-            CharacterController pcc = player.GetComponent<CharacterController>();
-            if (pcc != null && pcc.enabled) pcc.Move(back);
-            else player.position += back;
+            Vector3 pushDir = GetPushBackDirection(player.position);
+            if (pushDir != Vector3.zero)
+            {
+                Vector3 back = pushDir * 4f * Time.deltaTime;
+                CharacterController pcc = player.GetComponent<CharacterController>();
+                if (pcc != null && pcc.enabled) pcc.Move(back);
+                else player.position += back;
+            }
         }
+
+        if (!canInteract || isCinematicPlaying || smokerNPC == null) return;
 
         if (Vector3.Distance(player.position, smokerNPC.position) <= interactDistance && Input.GetKeyDown(KeyCode.E))
             StartCoroutine(CinematicRoutine());
@@ -131,31 +155,42 @@ public class StoryLocationController : MonoBehaviour
             }
         }
 
-        // 吸菸者劇情
-        string first, second, helperLine;
+        // 吸菸者劇情（I3，A 修改：改用 C 的 DialogueUI，按滑鼠左鍵翻下一句；
+        // 旁白與角色台詞分開，角色台詞顯示大頭貼。台詞文字沿用 B 原本的內容）
+        Sprite helperPic = helperPortrait;
+        if (helperNPC != null)
+        {
+            SimpleStoryNPC helperScript = helperNPC.GetComponent<SimpleStoryNPC>();
+            if (helperScript != null && helperScript.portrait != null) helperPic = helperScript.portrait;
+        }
+
+        List<DialogueLine> first = new List<DialogueLine>();
+        List<DialogueLine> second = new List<DialogueLine>();
+        List<DialogueLine> helperLine = new List<DialogueLine>();
         if (storyIndex == 1)
         {
-            first = "爸爸看著兒子畫的溫馨全家福，眼眶泛紅……\n「好……為了兒子的健康，我不會再讓你在家吸二手菸了。」";
-            second = "（爸爸親手捏熄了菸蒂，走向吸菸室。）";
-            helperLine = "小男孩：「謝謝你拯救我爸爸！這個【尼古丁貼片】送給你！」";
+            first.Add(Narration("爸爸看著兒子畫的溫馨全家福，眼眶泛紅……"));
+            first.Add(Speech("爸爸", "好……為了兒子的健康，我不會再讓你在家吸二手菸了。", smokerPortrait));
+            second.Add(Narration("（爸爸親手捏熄了菸蒂，走向吸菸室。）"));
+            helperLine.Add(Speech("小男孩", "小男孩：謝謝你拯救我爸爸！這個【尼古丁貼片】送給你！", helperPic));
         }
         else if (storyIndex == 2)
         {
-            first = "女孩拿出厚厚一疊氣喘就診紀錄……\n「真正的友誼不會傷害彼此的身體。」";
-            second = "朋友們低頭反省：「好啦好啦，不然我們去那邊的吸菸區抽……」";
-            helperLine = "女孩：「謝謝你！這個【尼古丁口嚼錠】送給你！」";
+            first.Add(Narration("女孩拿出厚厚一疊氣喘就診紀錄……"));
+            first.Add(Speech("女孩", "真正的友誼不會傷害彼此的身體。", helperPic));
+            second.Add(Speech("朋友", "朋友們低頭反省：好啦好啦，不然我們去那邊的吸菸區抽……", smokerPortrait));
+            helperLine.Add(Speech("女孩", "女孩：謝謝你！這個【尼古丁口嚼錠】送給你！", helperPic));
         }
         else
         {
-            first = "你拿出手機，給阿公看 AI 生成的衛教短影音……\n阿公愣了一下：「厚啦厚啦！我換個地方抽就是了。」";
-            second = "（阿公熄掉菸，慢慢走向吸菸區。）";
-            helperLine = "老奶奶：「謝謝你！這是家裡傳下來的【家傳藏寶圖】，送給你！」";
+            first.Add(Narration("你拿出手機，給阿公看 AI 生成的衛教短影音……"));
+            first.Add(Speech("阿公", "阿公愣了一下：厚啦厚啦！我換個地方抽就是了。", smokerPortrait));
+            second.Add(Narration("（阿公熄掉菸，慢慢走向吸菸區。）"));
+            helperLine.Add(Speech("老奶奶", "老奶奶：謝謝你！這是家裡傳下來的【家傳藏寶圖】，送給你！", helperPic));
         }
 
-        subtitle = first;
-        yield return new WaitForSeconds(3.5f);
+        yield return PlayDialogue(first);
         if (smokerSmoke != null) smokerSmoke.Stop();
-        subtitle = second;
 
         if (smokerNPC != null)
         {
@@ -167,10 +202,9 @@ public class StoryLocationController : MonoBehaviour
                 yield return null;
             }
         }
-        yield return new WaitForSeconds(1.2f);
+        yield return PlayDialogue(second);
 
         // 求助 NPC 給道具
-        subtitle = helperLine;
         GameObject item = GameObject.CreatePrimitive(PrimitiveType.Cube);
         item.transform.localScale = Vector3.one * 0.25f;
         Destroy(item.GetComponent<Collider>());
@@ -192,8 +226,12 @@ public class StoryLocationController : MonoBehaviour
         }
         Destroy(item);
 
+        // I3（A 接線）：道具真的放進背包（事件三的藏寶圖由 PhaseManager 處理，不放背包）
+        if (storyIndex == 1) ItemRewards.Grant(ItemType.NicotinePatch);
+        else if (storyIndex == 2) ItemRewards.Grant(ItemType.NicotineGum);
+
         showItemBanner = true;
-        yield return new WaitForSeconds(2.0f);
+        yield return PlayDialogue(helperLine); // 求助 NPC 道謝，玩家按左鍵後才結束
         showItemBanner = false;
         subtitle = "";
 
@@ -204,14 +242,57 @@ public class StoryLocationController : MonoBehaviour
         }
 
         isCinematicPlaying = false;
+        isConfining = false;      // I3：回街道，不再限制範圍
+        SetSmokerVisible(false);  // I3：吸菸者離開（藏起來）
         if (StoryEventDirector.Instance != null) StoryEventDirector.Instance.ReturnToStreet();
+        SetPlayerControl(true); // I3：放開自己的鎖（回街道的傳送由 Director 自己鎖住）
     }
 
+    // I3：旁白（沒有說話者、不顯示大頭貼）
+    private static DialogueLine Narration(string text)
+    {
+        return new DialogueLine { Speaker = "", Text = text, Portrait = null };
+    }
+
+    // I3：角色台詞（顯示名字與大頭貼）
+    private static DialogueLine Speech(string speaker, string text, Sprite portrait)
+    {
+        return new DialogueLine { Speaker = speaker, Text = text, Portrait = portrait };
+    }
+
+    // I3：用 C 的 DialogueUI 播放一組台詞，等玩家用左鍵翻完才繼續。
+    // 場景沒有 DialogueUI 時（例如 B 的測試場景）：保留原本的字幕，每句顯示 3 秒。
+    private IEnumerator PlayDialogue(List<DialogueLine> lines)
+    {
+        DialogueUI dialogue = DialogueUI.Instance;
+        if (dialogue != null && dialogue.isActiveAndEnabled && !dialogue.IsShowing)
+        {
+            bool done = false;
+            dialogue.Show(lines, () => done = true);
+            while (!done) yield return null;
+            yield break;
+        }
+
+        foreach (DialogueLine line in lines)
+        {
+            subtitle = line.Text;
+            yield return new WaitForSeconds(3f);
+        }
+        subtitle = "";
+    }
+
+    // I3：劇情期間逐項鎖住操作（用自己的 key），游標保持鎖定；
+    // 轉視角、切換視角不鎖（A 決定：劇情對話時可以轉視角，吸菸者站在原地）
     private void SetPlayerControl(bool enabled)
     {
         if (player == null) return;
         PlayerController pc = player.GetComponent<PlayerController>();
-        if (pc != null) pc.SetControlEnabled(enabled);
+        if (pc == null) return;
+        foreach (PlayerAction action in (PlayerAction[])System.Enum.GetValues(typeof(PlayerAction)))
+        {
+            if (action == PlayerAction.Look || action == PlayerAction.ViewToggle) continue;
+            pc.SetActionLocked(action, "StoryLocation", !enabled);
+        }
     }
 
     private void OnGUI()
@@ -223,7 +304,7 @@ public class StoryLocationController : MonoBehaviour
             v.fontStyle = FontStyle.Bold;
             v.alignment = TextAnchor.MiddleCenter;
             v.normal.textColor = new Color(1f, 0.85f, 0.2f, victoryAlpha);
-            GUI.Label(new Rect(0, Screen.height * 0.35f, Screen.width, 80), "★ 區域淨化成功！ ★", v);
+            GUI.Label(new Rect(0, Screen.height * victoryTextY, Screen.width, 80), "★ 區域淨化成功！ ★", v);
         }
 
         if (canInteract && !isCinematicPlaying && player != null && smokerNPC != null)
@@ -235,9 +316,9 @@ public class StoryLocationController : MonoBehaviour
             s.alignment = TextAnchor.MiddleCenter;
             s.normal.textColor = near ? Color.yellow : Color.white;
             if (near)
-                GUI.Box(new Rect((Screen.width - 380) / 2f, Screen.height - 240, 380, 48), $"按 [ E ] 勸阻{SmokerLabel}", s);
+                GUI.Box(new Rect((Screen.width - 380) / 2f, Screen.height * interactPromptY, 380, 48), $"按 [ E ] 勸阻{SmokerLabel}", s);
             else
-                GUI.Box(new Rect((Screen.width - 340) / 2f, 110, 340, 38), $"目標：請走到{SmokerLabel}身邊進行勸阻", s);
+                GUI.Box(new Rect((Screen.width - 340) / 2f, Screen.height * goalTextY, 340, 38), $"目標：請走到{SmokerLabel}身邊進行勸阻", s);
         }
 
         if (isCinematicPlaying && !string.IsNullOrEmpty(subtitle))
@@ -262,12 +343,54 @@ public class StoryLocationController : MonoBehaviour
             it.fontStyle = FontStyle.Bold;
             it.alignment = TextAnchor.MiddleCenter;
             it.normal.textColor = Color.cyan;
-            GUI.Box(new Rect((Screen.width - 480) / 2f, Screen.height * 0.35f, 480, 65), $"✦ 獲得【{ItemName}】x1 ✦", it);
+            GUI.Box(new Rect((Screen.width - 480) / 2f, Screen.height * itemBannerY, 480, 65), $"✦ 獲得【{ItemName}】x1 ✦", it);
         }
+    }
+
+    // I3：玩家在範圍外時，回傳推回去的水平方向；在範圍內回傳 Vector3.zero
+    private Vector3 GetPushBackDirection(Vector3 position)
+    {
+        if (eventArea != null)
+        {
+            // 換算到範圍物件的本地座標：範圍內是 -0.5 ~ 0.5（大小由物件的縮放決定）
+            Vector3 local = eventArea.InverseTransformPoint(position);
+            Vector3 clamped = new Vector3(Mathf.Clamp(local.x, -0.5f, 0.5f), local.y, Mathf.Clamp(local.z, -0.5f, 0.5f));
+            if (clamped == local) return Vector3.zero;
+            Vector3 toInside = eventArea.TransformPoint(clamped) - position;
+            toInside.y = 0f;
+            return toInside.sqrMagnitude > 0.0001f ? toInside.normalized : Vector3.zero;
+        }
+
+        Vector3 flat = position - centerPoint;
+        flat.y = 0f;
+        return flat.magnitude > maxAllowedRadius ? -flat.normalized : Vector3.zero;
+    }
+
+    // I3：吸菸者（和他的煙）藏起來／出現
+    private void SetSmokerVisible(bool visible)
+    {
+        if (smokerNPC != null && smokerNPC != transform && !transform.IsChildOf(smokerNPC))
+            smokerNPC.gameObject.SetActive(visible);
+
+        // 煙不在吸菸者底下時另外開關（不能關到本物件自己）
+        if (smokerSmoke != null && (smokerNPC == null || !smokerSmoke.transform.IsChildOf(smokerNPC))
+            && !transform.IsChildOf(smokerSmoke.transform))
+            smokerSmoke.gameObject.SetActive(visible);
+    }
+
+    // I3：長方形範圍一直畫在 Scene 視窗（綠色框），方便調整
+    private void OnDrawGizmos()
+    {
+        if (eventArea == null) return;
+        Gizmos.color = Color.green;
+        Gizmos.matrix = Matrix4x4.TRS(eventArea.position, eventArea.rotation, eventArea.lossyScale);
+        Gizmos.DrawWireCube(Vector3.zero, Vector3.one);
+        Gizmos.matrix = Matrix4x4.identity;
     }
 
     private void OnDrawGizmosSelected()
     {
+        if (eventArea != null) return; // 有長方形範圍時，圓形範圍不再使用
         Gizmos.color = Color.green;
         Gizmos.DrawWireSphere(transform.position, maxAllowedRadius);
     }

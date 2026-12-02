@@ -78,9 +78,10 @@ public class MiniMap : MonoBehaviour
     {
         _expanded = expanded;
         _canvas.sortingOrder = expanded ? Mathf.Max(400, _baseSortOrder) : _baseSortOrder;
-        _panel.pivot = expanded ? new Vector2(0.5f, 0.5f) : Vector2.one;
-        _panel.anchorMin = _panel.anchorMax = expanded ? new Vector2(0.5f, 0.5f) : Vector2.one;
-        _panel.anchoredPosition = expanded ? Vector2.zero : new Vector2(-20, -20);
+        // I3（A 依組長決定修改）：平常放在畫面左上角（原本右上角）；放大時仍在正中間
+        _panel.pivot = expanded ? new Vector2(0.5f, 0.5f) : new Vector2(0, 1);
+        _panel.anchorMin = _panel.anchorMax = expanded ? new Vector2(0.5f, 0.5f) : new Vector2(0, 1);
+        _panel.anchoredPosition = expanded ? Vector2.zero : new Vector2(20, -20);
         if (expanded)
         {
             RectTransform canvasRect = _canvas.transform as RectTransform;

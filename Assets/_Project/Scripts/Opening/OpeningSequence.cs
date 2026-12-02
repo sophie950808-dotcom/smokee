@@ -14,6 +14,8 @@ public class OpeningSequence : MonoBehaviour
         public string roleName;       // 角色稱呼
         public string attackMethod;   // 動手方式
         public string line;           // 台詞
+        [Tooltip("I3：對話框左上角的大頭貼。留空 = 灰色方塊")]
+        public Sprite portrait;
     }
 
     [Header("隨機路人名單 (企劃書規格 3.2)")]
@@ -273,6 +275,24 @@ public class OpeningSequence : MonoBehaviour
         player.position = startPosition + Vector3.up * 0.4f;
         yield return new WaitForSeconds(0.6f);
 
+        // I3（A 修改）：有 C 的 DialogueUI 時，先在倒地畫面用對話框播放台詞（左鍵翻頁），再轉黑。
+        // 原因：OnGUI 的黑畫面一定會蓋住 Canvas 的對話框，所以改成「先講話、再變黑」。台詞文字不變。
+        DialogueUI dialogue = DialogueUI.Instance;
+        bool useDialogueUI = dialogue != null && dialogue.isActiveAndEnabled && !dialogue.IsShowing;
+        if (useDialogueUI)
+        {
+            var lines = new System.Collections.Generic.List<DialogueLine>
+            {
+                new DialogueLine { Speaker = "", Text = $"{profile.roleName}咳了幾聲大罵：" },
+                // I3：NPC 台詞不顯示「」（台詞存在場景裡，所以播放時才去掉）
+                new DialogueLine { Speaker = profile.roleName, Text = (profile.line ?? "").Replace("「", "").Replace("」", ""), Portrait = profile.portrait },
+                new DialogueLine { Speaker = "", Text = $"然後{profile.attackMethod}將你擊倒！" },
+            };
+            bool done = false;
+            dialogue.Show(lines, () => done = true);
+            while (!done) yield return null;
+        }
+
         // 畫面漸黑
         while (blackFadeAlpha < 1f)
         {
@@ -280,10 +300,11 @@ public class OpeningSequence : MonoBehaviour
             yield return null;
         }
 
-        // 顯示企劃書規範台詞與教訓說明
-        narrativeSubtitle = $"{profile.roleName}咳了幾聲大罵：\n{profile.line}\n然後{profile.attackMethod}將你擊倒！\n\n【二手菸會危害周遭的人！請重新選擇】";
+        // 黑畫面字幕停 3.5 秒（I3：有對話框時只留教訓說明；沒有對話框時保留原本完整字幕）
+        narrativeSubtitle = useDialogueUI
+            ? "【二手菸會危害周遭的人！請重新選擇】"
+            : $"{profile.roleName}咳了幾聲大罵：\n{profile.line}\n然後{profile.attackMethod}將你擊倒！\n\n【二手菸會危害周遭的人！請重新選擇】";
         showSubtitle = true;
-
         yield return new WaitForSeconds(3.5f);
 
         // 通知 RouteManager 重置回開場選擇（沿用 RouteManager，不重複重載場景）
