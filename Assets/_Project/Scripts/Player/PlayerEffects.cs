@@ -107,6 +107,10 @@ public class PlayerEffects : MonoBehaviour
         {
             Debug.LogWarning("[PlayerEffects] 同一個物件上找不到 PlayerHealth，尼古丁貼片沒有效果。", this);
         }
+        if (GetComponent<ItemVfxFeedback>() == null)
+        {
+            gameObject.AddComponent<ItemVfxFeedback>();
+        }
     }
 
     /// <summary>

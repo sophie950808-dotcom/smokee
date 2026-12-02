@@ -33,9 +33,11 @@ public class SmokeMonsterSpawner : MonoBehaviour
 
     private PhaseManager subscribedPhaseManager; // I3：記住訂閱的 PhaseManager，OnDestroy 時取消
     private bool stage1Spawned = false;          // I3：第一階段菸怪是否已經生成過（避免重複）
+    private readonly List<SmokeMonster> activeGapMonsters = new List<SmokeMonster>();
 
     private void Start()
     {
+        SmokeMonster.OnAnyDefeated += HandleAnyMonsterDefeated;
         subscribedPhaseManager = PhaseManager.Instance;
         if (subscribedPhaseManager == null)
         {
@@ -55,6 +57,7 @@ public class SmokeMonsterSpawner : MonoBehaviour
 
     private void OnDestroy()
     {
+        SmokeMonster.OnAnyDefeated -= HandleAnyMonsterDefeated;
         if (subscribedPhaseManager != null)
         {
             subscribedPhaseManager.OnPhaseChanged -= HandlePhaseChanged;
@@ -74,6 +77,31 @@ public class SmokeMonsterSpawner : MonoBehaviour
     private void HandleEventGapStarted(int gapIndex)
     {
         SpawnIntermissionMonsters(gapIndex + 1);
+    }
+
+    private void HandleAnyMonsterDefeated(SmokeMonster defeated)
+    {
+        if (activeGapMonsters.Count == 0) return;
+
+        bool allCleared = true;
+        for (int i = 0; i < activeGapMonsters.Count; i++)
+        {
+            SmokeMonster m = activeGapMonsters[i];
+            if (m != null && !m.IsDefeated)
+            {
+                allCleared = false;
+                break;
+            }
+        }
+
+        if (allCleared)
+        {
+            activeGapMonsters.Clear();
+            if (PhaseManager.Instance != null)
+            {
+                PhaseManager.Instance.NotifyEventGapMonstersCleared();
+            }
+        }
     }
 
     /// <summary>生成第一階段街道 5 隻小菸怪 (共 +20%)</summary>
@@ -96,8 +124,9 @@ public class SmokeMonsterSpawner : MonoBehaviour
     /// <summary>生成事件間 40 秒空檔街道 2 隻菸怪 (各 +2.5%)</summary>
     public void SpawnIntermissionMonsters(int intermissionIndex)
     {
+        activeGapMonsters.Clear();
         Transform[] targetPoints = (intermissionIndex == 1) ? intermission1SpawnPoints : intermission2SpawnPoints;
-        SpawnBatch(targetPoints, SmokeMonster.MonsterPhaseType.IntermissionStreet, $"Intermission{intermissionIndex}_Monster");
+        SpawnBatch(targetPoints, SmokeMonster.MonsterPhaseType.IntermissionStreet, $"Intermission{intermissionIndex}_Monster", activeGapMonsters);
     }
 
     // I3（A 接線）：B 的階段分類 → A 的 MonsterGroup
@@ -111,7 +140,7 @@ public class SmokeMonsterSpawner : MonoBehaviour
         }
     }
 
-    private void SpawnBatch(Transform[] points, SmokeMonster.MonsterPhaseType pType, string namePrefix)
+    private void SpawnBatch(Transform[] points, SmokeMonster.MonsterPhaseType pType, string namePrefix, List<SmokeMonster> trackList = null)
     {
         if (points == null || smokeMonsterPrefab == null) return;
 
@@ -129,6 +158,7 @@ public class SmokeMonsterSpawner : MonoBehaviour
                 sm.PurificationUnits = PhaseManager.Instance != null
                     ? PhaseManager.Instance.GetMonsterUnits(ToGroup(pType), i)
                     : Mathf.RoundToInt(sm.ProgressValue * 10f);
+                if (trackList != null) trackList.Add(sm);
             }
         }
     }

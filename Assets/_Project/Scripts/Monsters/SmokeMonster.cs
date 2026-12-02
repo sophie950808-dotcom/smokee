@@ -53,6 +53,7 @@ public class SmokeMonster : MonoBehaviour, IHittable
     public MonsterSize Size => size;
     public int HitsRequired => hitsRequired;
     public bool IsDefeated => isDead;
+    public static event System.Action<SmokeMonster> OnAnyDefeated;
 
     private int currentHits = 0;
     private bool isDead = false;
@@ -276,6 +277,7 @@ public class SmokeMonster : MonoBehaviour, IHittable
         if (GameManager.Instance != null)
             GameManager.Instance.AddPurification(PurificationUnits);
 
+        OnAnyDefeated?.Invoke(this);
         Destroy(gameObject, 0.8f);
     }
 

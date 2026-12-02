@@ -46,10 +46,10 @@ public class SmokerNPC : MonoBehaviour, IQteInteractable, IInteractCondition
 
     [Header("QTE 連打")]
     [Tooltip("要連打 E 幾下（第一下就算）")]
-    [SerializeField] private int _qteRequiredPresses = 5;
+    [SerializeField] private int _qteRequiredPresses = 8;
 
     [Tooltip("幾秒內要完成")]
-    [SerializeField] private float _qteDuration = 2f;
+    [SerializeField] private float _qteDuration = 3.5f;
 
     private SmokeSource _smokeSource;
     private Collider[] _colliders;
