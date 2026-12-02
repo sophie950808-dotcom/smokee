@@ -13,6 +13,7 @@ using UnityEngine.InputSystem;
 /// （A15）拒絕效果是否進行中、菸怪煙霧倍率、下次擴大倒數、菸怪數量與其中無法消除的數量；
 /// （A17）寶箱狀態、背包三種道具數量、最近一次短暫提示（C 的 HUD 接上前，Toast 只能在這裡看到）；
 /// 遊戲結束時另外顯示完整的 ScoreResult。
+/// （I4）`_showCollapsedHint` 取消勾選時，隱藏狀態連小框都不顯示。
 /// 找不到 PlayerHealth／ExposureSystem／PhaseManager／PlayerInteractor／PlayerEffects 時該欄顯示 N/A。
 /// </summary>
 public class DevOverlay : MonoBehaviour
@@ -22,6 +23,9 @@ public class DevOverlay : MonoBehaviour
 
     [Tooltip("按 Play 時面板是否直接顯示（遊戲中按 ` 切換）")]
     [SerializeField] private bool _startVisible = false;
+
+    [Tooltip("（I4）面板隱藏時，是否在右上角留一個小框（提示按 ` 打開，並顯示任務與提示）。展示用的 GameScene 取消勾選，畫面就完全乾淨")]
+    [SerializeField] private bool _showCollapsedHint = true;
 
     private bool _isVisible;
 
@@ -98,6 +102,10 @@ public class DevOverlay : MonoBehaviour
 
         if (!_isVisible)
         {
+            if (!_showCollapsedHint)
+            {
+                return; // I4：完全隱藏，按 ` 才出現
+            }
             string collapsed = "[DEV] 按 ` 顯示面板";
             if (!string.IsNullOrEmpty(TaskHint.CurrentTask))
             {
