@@ -166,6 +166,11 @@ public class BossController : MonoBehaviour
         {
             SetHidden(true);
         }
+
+        if (GetComponent<BossVisualFeedback>() == null)
+        {
+            gameObject.AddComponent<BossVisualFeedback>();
+        }
     }
 
     private void OnEnable()

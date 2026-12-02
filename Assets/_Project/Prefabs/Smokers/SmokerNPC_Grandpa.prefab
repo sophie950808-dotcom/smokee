@@ -93,8 +93,8 @@ MonoBehaviour:
   _hiddenUntilPhase3: 1
   _snuffDistance: 2
   _snuffAngle: 90
-  _qteRequiredPresses: 5
-  _qteDuration: 2
+  _qteRequiredPresses: 8
+  _qteDuration: 3.5
 --- !u!1001 &6286286487690630835
 PrefabInstance:
   m_ObjectHideFlags: 0

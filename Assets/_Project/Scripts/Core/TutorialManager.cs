@@ -48,7 +48,7 @@ public class TutorialManager : MonoBehaviour
     [Tooltip("第 1 步的任務提示")]
     [SerializeField] private string _switchViewHint = "按 V 鍵切換視角";
     [Tooltip("第 2 步的任務提示")]
-    [SerializeField] private string _moveHint = "試著按 WASD 走走看看吧！";
+    [SerializeField] private string _moveHint = "試著按 WASD 走走看看吧！\n按 Shift 可以跑步喔！";
     [Tooltip("第 3 步的任務提示")]
     [SerializeField] private string _approachHint = "試著走到小煙怪旁邊！";
     [Tooltip("第 4 步的任務提示")]

@@ -27,9 +27,9 @@ public class BossAttack : MonoBehaviour
 
     [Header("小菸圈（地面、天上共用同一組）")]
     [Tooltip("每隔幾秒吐一個")]
-    [SerializeField] private float _smokeRingInterval = 2f;
+    [SerializeField] private float _smokeRingInterval = 2.6f;
     [Tooltip("命中玩家扣多少 HP")]
-    [SerializeField] private float _smokeRingDamage = 8f;
+    [SerializeField] private float _smokeRingDamage = 6f;
     [Tooltip("飛行速度（公尺／秒）【暫定】")]
     [SerializeField] private float _smokeRingSpeed = 6f;
     [Tooltip("存在幾秒後消失（地面、天上共用）【暫定】")]

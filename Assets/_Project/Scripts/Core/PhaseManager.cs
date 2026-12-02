@@ -679,6 +679,17 @@ public class PhaseManager : MonoBehaviour
         RequestStoryEvent(gapIndex + 1);
     }
 
+    /// <summary>空檔期間生成的菸怪全部清完時呼叫：提早結束空檔，立刻觸發下一個 NPC 事件。</summary>
+    public void NotifyEventGapMonstersCleared()
+    {
+        if (!_isInEventGap)
+        {
+            return;
+        }
+        Debug.Log("[PhaseManager] 空檔菸怪已全數消滅，提早觸發下一個 NPC 故事事件。", this);
+        EndEventGap();
+    }
+
     private void SetHelpRefused(bool refused)
     {
         if (_isHelpRefused == refused)

@@ -190,10 +190,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   _maxHp: 150
-  _meleeDamage: 3
-  _groundRegenPerSmoker: 1
-  _skyRegenBase: 1
-  _skyRegenPerSmoker: 1
+  _meleeDamage: 6
+  _groundRegenPerSmoker: 0.5
+  _skyRegenBase: 0.5
+  _skyRegenPerSmoker: 0.5
 --- !u!114 &1653369885093249352
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -212,8 +212,8 @@ MonoBehaviour:
   _ringObstacleMask:
     serializedVersion: 2
     m_Bits: 4294967295
-  _smokeRingInterval: 2
-  _smokeRingDamage: 8
+  _smokeRingInterval: 2.6
+  _smokeRingDamage: 6
   _smokeRingSpeed: 6
   _smokeRingLifetime: 10
   _smokeRingHitRadius: 0.8

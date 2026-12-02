@@ -73,12 +73,29 @@ public class StoryLocationController : MonoBehaviour
         canInteract = false;
         isConfining = true;      // I3：一傳送過來就限制範圍
         SetSmokerVisible(true);  // I3：事件開始，吸菸者出現
+        TaskHint.SetTask("StoryEvent", "消滅附近的煙怪！");
         StartCoroutine(WatchMonstersRoutine());
     }
 
     private IEnumerator WatchMonstersRoutine()
     {
         yield return new WaitForSeconds(0.5f);
+
+        // 進入事件地點時，由求助 NPC 說一句引導台詞
+        Sprite introHelperPic = helperPortrait;
+        if (helperNPC != null)
+        {
+            SimpleStoryNPC helperScript = helperNPC.GetComponent<SimpleStoryNPC>();
+            if (helperScript != null && helperScript.portrait != null) introHelperPic = helperScript.portrait;
+        }
+        string introLine = storyIndex == 1
+            ? "這邊好多煙怪，怎麼辦……！請先幫忙消滅附近的煙怪！"
+            : (storyIndex == 2
+                ? "這裡到處都是煙怪，怎麼辦……！先幫忙消滅附近的煙怪吧！"
+                : "咳咳……這邊好多煙怪擋住了，怎麼辦……！請先幫忙消滅它們！");
+        SetPlayerControl(false);
+        yield return PlayDialogue(new List<DialogueLine> { Speech(HelperLabel, introLine, introHelperPic) });
+        SetPlayerControl(true);
 
         // 只認本地點生成的怪 (名字含 Story{n}_)
         List<SmokeMonster> targets = new List<SmokeMonster>();
@@ -102,6 +119,7 @@ public class StoryLocationController : MonoBehaviour
         while (t > 0) { t -= Time.deltaTime; victoryAlpha = Mathf.Clamp01(t / 0.4f); yield return null; }
         showVictory = false;
 
+        TaskHint.SetTask("StoryEvent", $"請走到{SmokerLabel}身邊按 E 勸阻");
         canInteract = true;
     }
 
@@ -244,6 +262,7 @@ public class StoryLocationController : MonoBehaviour
         isCinematicPlaying = false;
         isConfining = false;      // I3：回街道，不再限制範圍
         SetSmokerVisible(false);  // I3：吸菸者離開（藏起來）
+        TaskHint.ClearTask("StoryEvent");
         if (StoryEventDirector.Instance != null) StoryEventDirector.Instance.ReturnToStreet();
         SetPlayerControl(true); // I3：放開自己的鎖（回街道的傳送由 Director 自己鎖住）
     }
@@ -310,15 +329,15 @@ public class StoryLocationController : MonoBehaviour
         if (canInteract && !isCinematicPlaying && player != null && smokerNPC != null)
         {
             bool near = Vector3.Distance(player.position, smokerNPC.position) <= interactDistance;
-            GUIStyle s = new GUIStyle(GUI.skin.box);
-            s.fontSize = near ? 20 : 16;
-            s.fontStyle = FontStyle.Bold;
-            s.alignment = TextAnchor.MiddleCenter;
-            s.normal.textColor = near ? Color.yellow : Color.white;
             if (near)
+            {
+                GUIStyle s = new GUIStyle(GUI.skin.box);
+                s.fontSize = 20;
+                s.fontStyle = FontStyle.Bold;
+                s.alignment = TextAnchor.MiddleCenter;
+                s.normal.textColor = Color.yellow;
                 GUI.Box(new Rect((Screen.width - 380) / 2f, Screen.height * interactPromptY, 380, 48), $"按 [ E ] 勸阻{SmokerLabel}", s);
-            else
-                GUI.Box(new Rect((Screen.width - 340) / 2f, Screen.height * goalTextY, 340, 38), $"目標：請走到{SmokerLabel}身邊進行勸阻", s);
+            }
         }
 
         if (isCinematicPlaying && !string.IsNullOrEmpty(subtitle))

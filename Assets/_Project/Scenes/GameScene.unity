@@ -4000,7 +4000,7 @@ Transform:
   m_GameObject: {fileID: 137532222}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 3.98, y: 0, z: 0}
+  m_LocalPosition: {x: 3.98, y: -1.5369436, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -5395,7 +5395,7 @@ MonoBehaviour:
   _approachRadius: 3
   _fallbackMoveDistance: 3
   _switchViewHint: "\u6309 V \u9375\u5207\u63DB\u8996\u89D2"
-  _moveHint: "\u8A66\u8457\u6309 WASD \u8D70\u8D70\u770B\u770B\u5427\uFF01"
+  _moveHint: "\u8A66\u8457\u6309 WASD \u8D70\u8D70\u770B\u770B\u5427\uFF01\n\u6309 Shift \u53EF\u4EE5\u8DD1\u6B65\u5594\uFF01"
   _approachHint: "\u8A66\u8457\u8D70\u5230\u5C0F\u7159\u602A\u65C1\u908A\uFF01"
   _attackHint: "\u6309\u4E0B\u5DE6\u9375\u6D88\u6EC5\u83F8\u602A\uFF01"
 --- !u!114 &178173671
@@ -22525,7 +22525,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6710622558000234168, guid: 2cc9cf4dd0a194172b1d3bd6a9005bd7, type: 3}
       propertyPath: m_AnchoredPosition.y
-      value: -691
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7333266490943274258, guid: 2cc9cf4dd0a194172b1d3bd6a9005bd7, type: 3}
       propertyPath: m_Name
@@ -22533,7 +22533,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7463450108478554380, guid: 2cc9cf4dd0a194172b1d3bd6a9005bd7, type: 3}
       propertyPath: m_AnchoredPosition.y
-      value: -597
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
