@@ -3,8 +3,13 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
-/// <summary>通用對話播放器；不保存故事流程，也不直接修改游標。</summary>
+/// <summary>
+/// 通用對話播放器；不保存故事流程，也不直接修改游標。
+/// （I3，A 依組長決定修改）只用滑鼠左鍵翻下一句；對話中只鎖移動等操作，可以轉視角、游標保持鎖定；
+/// 有說話者時在對話框左上角顯示大頭貼（旁白不顯示）。
+/// </summary>
 [DefaultExecutionOrder(-100)]
 public sealed class DialogueUI : MonoBehaviour
 {
@@ -16,7 +21,19 @@ public sealed class DialogueUI : MonoBehaviour
     [Tooltip("當前一句的台詞文字。")]
     [SerializeField] private TMP_Text _dialogueText;
 
+    [Header("大頭貼（I3）")]
+    [Tooltip("對話框左上角的大頭貼；旁白時隱藏。留空 = 不顯示大頭貼。")]
+    [SerializeField] private Image _portraitImage;
+    [Tooltip("台詞沒有設定大頭貼時，用這個顏色的方塊代替。")]
+    [SerializeField] private Color _portraitPlaceholderColor = new Color(0.55f, 0.55f, 0.55f, 1f);
+
     private const string LockKey = "Dialogue";
+    // I3：對話中鎖住的操作（轉視角、切換視角不鎖；逐項鎖住所以游標保持鎖定）
+    private static readonly PlayerAction[] LockedActions =
+    {
+        PlayerAction.Move, PlayerAction.Jump, PlayerAction.Run,
+        PlayerAction.Attack, PlayerAction.Interact, PlayerAction.UseItem,
+    };
     private DialogueLine[] _lines;
     private int _index;
     private int _shownFrame;
@@ -73,7 +90,7 @@ public sealed class DialogueUI : MonoBehaviour
         _releasePending = false;
         _lockedPlayer = _lockedPlayer ? _lockedPlayer : FindFirstObjectByType<PlayerController>();
         _lockedManager = _lockedManager ? _lockedManager : GameManager.Instance;
-        if (_lockedPlayer) _lockedPlayer.SetControlLock(LockKey, true);
+        SetPlayerLocks(true);
         if (_lockedManager) _lockedManager.SetTimerPaused(LockKey, true);
         IsShowing = true;
         DisplayLine();
@@ -91,10 +108,9 @@ public sealed class DialogueUI : MonoBehaviour
     {
         if (!IsShowing || Time.timeScale == 0 || Time.frameCount == _shownFrame
             || Time.frameCount == _advancedFrame) return;
+        // 唯一的輸入入口：不再同時訂閱 Button.onClick。（I3：只用滑鼠左鍵，空白鍵不翻頁）
         bool click = Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
-        bool space = Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame;
-        // 唯一的輸入入口：不再同時訂閱 Button.onClick，兩鍵同幀也只前進一句。
-        if (click || space) Advance();
+        if (click) Advance();
     }
 
     private void Advance()
@@ -122,6 +138,23 @@ public sealed class DialogueUI : MonoBehaviour
         _speakerText.text = line.Speaker ?? string.Empty;
         _speakerText.gameObject.SetActive(!string.IsNullOrEmpty(line.Speaker));
         _dialogueText.text = line.Text ?? string.Empty;
+
+        // I3：有說話者才顯示大頭貼；沒有圖片時用代替色方塊
+        if (_portraitImage)
+        {
+            bool hasSpeaker = !string.IsNullOrEmpty(line.Speaker);
+            _portraitImage.gameObject.SetActive(hasSpeaker);
+            _portraitImage.sprite = line.Portrait;
+            _portraitImage.color = line.Portrait ? Color.white : _portraitPlaceholderColor;
+        }
+    }
+
+    // I3：逐項鎖住／放開玩家操作（不用 SetControlLock，避免解鎖游標、鎖住轉視角）
+    private void SetPlayerLocks(bool locked)
+    {
+        if (!_lockedPlayer) return;
+        foreach (PlayerAction action in LockedActions)
+            _lockedPlayer.SetActionLocked(action, LockKey, locked);
     }
 
     private void LateUpdate()
@@ -132,7 +165,7 @@ public sealed class DialogueUI : MonoBehaviour
 
     private void ReleaseLocks()
     {
-        if (_lockedPlayer) _lockedPlayer.SetControlLock(LockKey, false);
+        SetPlayerLocks(false);
         if (_lockedManager) _lockedManager.SetTimerPaused(LockKey, false);
         _lockedPlayer = null;
         _lockedManager = null;

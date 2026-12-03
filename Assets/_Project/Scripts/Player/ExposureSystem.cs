@@ -20,10 +20,10 @@ public class ExposureSystem : MonoBehaviour
 
     [Header("暴露值變化")]
     [Tooltip("在煙霧範圍內的上升速度係數。實際每秒上升 = 這個值 ×（1 − 距離 ÷ 半徑）")]
-    [SerializeField] private float _riseRate = 54f;
+    [SerializeField] private float _riseRate = 18f;
 
     [Tooltip("不在任何煙霧範圍內時，每秒下降多少")]
-    [SerializeField] private float _decayRate = 18f;
+    [SerializeField] private float _decayRate = 12f;
 
     [Header("拒絕幫忙（A15）")]
     [Tooltip("拒絕幫忙期間，不管在不在煙霧裡，整個場景統一每秒上升多少（取代範圍內上升與範圍外下降）。2 = 約 50 秒從 0 到 100")]

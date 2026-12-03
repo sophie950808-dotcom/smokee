@@ -8,9 +8,6 @@ using UnityEngine;
 [RequireComponent(typeof(SmokeSource))]
 public class SmokeMonster : MonoBehaviour, IHittable
 {
-    /// <summary>拒絕幫忙處罰：true 時全圖菸怪打不掉</summary>
-    public static bool GlobalInvulnerable = false;
-
     public enum MonsterPhaseType
     {
         Stage1Street,
@@ -37,6 +34,12 @@ public class SmokeMonster : MonoBehaviour, IHittable
         }
     }
 
+    /// <summary>
+    /// I3（A 接線）：淨化值（整數，1000 = 100%）。由 SmokeMonsterSpawner 用 PhaseManager.GetMonsterUnits 設定。
+    /// 預設 0：教學菸怪、拒絕時補生成的菸怪不加分（INTERFACES 第 17 節）。
+    /// </summary>
+    public int PurificationUnits { get; set; }
+
     [Header("遊走移動設定")]
     public float wanderRadius = 3.0f;
     public float wanderSpeed = 1.0f;
@@ -50,6 +53,7 @@ public class SmokeMonster : MonoBehaviour, IHittable
     public MonsterSize Size => size;
     public int HitsRequired => hitsRequired;
     public bool IsDefeated => isDead;
+    public static event System.Action<SmokeMonster> OnAnyDefeated;
 
     private int currentHits = 0;
     private bool isDead = false;
@@ -229,7 +233,8 @@ public class SmokeMonster : MonoBehaviour, IHittable
     {
         if (isDead) return;
 
-        if (GlobalInvulnerable)
+        // I3（A 接線）：拒絕幫忙中「打不掉」改看 A 的 SmokeSource（INTERFACES 第 17 節）
+        if (smokeSource != null && smokeSource.IsIndestructible)
         {
             StartCoroutine(HitFlashEffect());
             return;
@@ -255,7 +260,7 @@ public class SmokeMonster : MonoBehaviour, IHittable
         if (isDead) return;
         isDead = true;
 
-        Debug.Log($"[菸怪消散] {gameObject.name} 被消滅！淨化進度 +{ProgressValue:F1}%");
+        Debug.Log($"[菸怪消散] {gameObject.name} 被消滅！淨化進度 +{PurificationUnits}（1000 = 100%）");
 
         if (smokeParticles != null) smokeParticles.Stop();
         if (smokeSource != null)
@@ -268,9 +273,11 @@ public class SmokeMonster : MonoBehaviour, IHittable
         foreach (Collider col in GetComponentsInChildren<Collider>())
             col.enabled = false;
 
+        // I3（A 接線）：改用整數版 AddPurification，避免 33.3% 這類小數加總少 1
         if (GameManager.Instance != null)
-            GameManager.Instance.AddPurificationProgress(ProgressValue);
+            GameManager.Instance.AddPurification(PurificationUnits);
 
+        OnAnyDefeated?.Invoke(this);
         Destroy(gameObject, 0.8f);
     }
 

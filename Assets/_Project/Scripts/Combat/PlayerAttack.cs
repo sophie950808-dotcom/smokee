@@ -12,7 +12,7 @@ public class PlayerAttack : MonoBehaviour
 {
     [Header("攻擊範圍")]
     [Tooltip("攻擊距離（公尺），從胸口位置算起")]
-    [SerializeField] private float _range = 2f;
+    [SerializeField] private float _range = 3.2f;
 
     [Tooltip("攻擊角度（度），角色正前方左右各一半。例如 90 = 左右各 45 度")]
     [Range(1f, 360f)]

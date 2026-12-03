@@ -320,6 +320,12 @@ public class PlayerController : MonoBehaviour
 
     private void HandleMovement()
     {
+        // 角色控制器被其他系統暫時關掉時（例如 B 的傳送）不移動，避免 Unity 印錯誤（I3）
+        if (!_controller.enabled)
+        {
+            return;
+        }
+
         Vector2 input = Vector2.zero;
         bool isRunning = false;
         bool jumpPressed = false;

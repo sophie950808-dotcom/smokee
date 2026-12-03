@@ -10,6 +10,16 @@ public class SimpleStoryNPC : MonoBehaviour
     public int storyIndex = 1;
     public string npcName = "小男孩";
 
+    [Tooltip("I3：對話框左上角的大頭貼。留空 = 顯示灰色方塊")]
+    public Sprite portrait;
+
+    [Header("提示位置（I3，畫面高度比例：0 = 最上面、1 = 最下面）")]
+    [Tooltip("「按 [ E ] 與○○對話」的位置")]
+    [Range(0f, 1f)] public float talkPromptY = 0.78f;
+    [Tooltip("拒絕後回頭「按 [ E ] 接下○○的任務」的位置")]
+    [Range(0f, 1f)] public float acceptPromptY = 0.78f;
+
+    private bool usingDialogueUI = false; // I3：這次對話是不是用 C 的 DialogueUI 播放
     private string[] lines;
     private bool isWaitingForFirstE = false;
     private bool isTalking = false;
@@ -28,8 +38,8 @@ public class SimpleStoryNPC : MonoBehaviour
             npcName = "小男孩";
             lines = new string[]
             {
-                "「我的爸爸一直在抽菸！好臭！我的身上都是這個味道……」",
-                "「你可以幫幫我嗎？求求你救救我爸爸！」"
+                "我的爸爸一直在抽菸！好臭！我的身上都是這個味道……",
+                "你可以幫幫我嗎？求求你救救我爸爸！"
             };
         }
         else if (index == 2)
@@ -37,8 +47,8 @@ public class SimpleStoryNPC : MonoBehaviour
             npcName = "女孩";
             lines = new string[]
             {
-                "「我的朋友們自從加入北友會後就一直在抽菸，我聞到二手菸就狂咳，氣喘快發作了……」",
-                "「你可以幫我去勸勸他們嗎？」"
+                "我的朋友們自從加入北友會後就一直在抽菸，我聞到二手菸就狂咳，氣喘快發作了……",
+                "你可以幫我去勸勸他們嗎？"
             };
         }
         else
@@ -46,8 +56,8 @@ public class SimpleStoryNPC : MonoBehaviour
             npcName = "老奶奶";
             lines = new string[]
             {
-                "「年輕人啊……我家老伴抽了一輩子的菸，整天咪咪冒冒，我的身體快受不了了……」",
-                "「你願意幫我去勸勸那個老頭子嗎？」"
+                "年輕人啊……我家老伴抽了一輩子的菸，整天咪咪冒冒，我的身體快受不了了……",
+                "你願意幫我去勸勸那個老頭子嗎？"
             };
         }
     }
@@ -73,23 +83,23 @@ public class SimpleStoryNPC : MonoBehaviour
             isWaitingForFirstE = false;
             isTalking = true;
             lineIndex = 0;
-        }
-        else if (isTalking && Input.GetKeyDown(KeyCode.E))
-        {
-            lineIndex++;
-            if (lineIndex >= lines.Length)
+
+            // I3（A 修改）：改用 C 的 DialogueUI 播放，按滑鼠左鍵翻下一句、顯示大頭貼
+            DialogueUI dialogue = DialogueUI.Instance;
+            usingDialogueUI = dialogue != null && dialogue.isActiveAndEnabled && !dialogue.IsShowing;
+            if (usingDialogueUI)
             {
-                isTalking = false;
-                if (storyIndex == 1)
-                {
-                    StoryEventDirector.Instance?.AcceptHelpAndProceed();
-                }
-                else
-                {
-                    lineIndex = lines.Length - 1; // 選擇視窗仍顯示最後一句
-                    BeginChoosing();
-                }
+                var dialogueLines = new System.Collections.Generic.List<DialogueLine>();
+                foreach (string line in lines)
+                    dialogueLines.Add(new DialogueLine { Speaker = npcName, Text = line, Portrait = portrait });
+                dialogue.Show(dialogueLines, FinishTalking);
             }
+        }
+        else if (isTalking && !usingDialogueUI && Input.GetKeyDown(KeyCode.E))
+        {
+            // 場景沒有 DialogueUI 時（例如 B 的測試場景）：保留原本的 E 翻頁
+            lineIndex++;
+            if (lineIndex >= lines.Length) FinishTalking();
         }
         else if (isRefusedState && player != null)
         {
@@ -102,6 +112,22 @@ public class SimpleStoryNPC : MonoBehaviour
         }
     }
 
+    // 對話講完：事件一強制出發；事件二、三出現【幫忙/拒絕】
+    private void FinishTalking()
+    {
+        isTalking = false;
+        usingDialogueUI = false;
+        if (storyIndex == 1)
+        {
+            StoryEventDirector.Instance?.AcceptHelpAndProceed();
+        }
+        else
+        {
+            lineIndex = lines.Length - 1; // 選擇視窗仍顯示最後一句
+            BeginChoosing();
+        }
+    }
+
     private void BeginChoosing()
     {
         isChoosing = true;
@@ -109,6 +135,7 @@ public class SimpleStoryNPC : MonoBehaviour
         savedVisible = Cursor.visible;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
+        SetChoiceLock(true); // I3：選擇時鎖住全部操作（不會轉視角）、游標解鎖
     }
 
     private void EndChoosing()
@@ -116,6 +143,14 @@ public class SimpleStoryNPC : MonoBehaviour
         isChoosing = false;
         Cursor.lockState = savedLock;
         Cursor.visible = savedVisible;
+        SetChoiceLock(false); // I3：選完放開，游標由 PlayerController 鎖回去
+    }
+
+    // I3：選擇「幫忙／拒絕」期間用自己的 key 鎖住玩家
+    private void SetChoiceLock(bool locked)
+    {
+        PlayerController pc = player != null ? player.GetComponent<PlayerController>() : FindFirstObjectByType<PlayerController>();
+        if (pc != null) pc.SetControlLock("StoryChoice", locked);
     }
 
     private void DrawDialogueBox(string text, float height)
@@ -148,10 +183,10 @@ public class SimpleStoryNPC : MonoBehaviour
             s.fontStyle = FontStyle.Bold;
             s.alignment = TextAnchor.MiddleCenter;
             s.normal.textColor = Color.yellow;
-            GUI.Box(new Rect((Screen.width - 360) / 2f, Screen.height - 240, 360, 55), $"按 [ E ] 與 {npcName} 對話", s);
+            GUI.Box(new Rect((Screen.width - 360) / 2f, Screen.height * talkPromptY, 360, 55), $"按 [ E ] 與 {npcName} 對話", s);
         }
 
-        if (isTalking && lines != null && lineIndex < lines.Length)
+        if (isTalking && !usingDialogueUI && lines != null && lineIndex < lines.Length)
         {
             DrawDialogueBox(lines[lineIndex], 150);
             GUIStyle h = new GUIStyle(GUI.skin.label);
@@ -189,7 +224,7 @@ public class SimpleStoryNPC : MonoBehaviour
             s.fontStyle = FontStyle.Bold;
             s.alignment = TextAnchor.MiddleCenter;
             s.normal.textColor = Color.green;
-            GUI.Box(new Rect((Screen.width - 420) / 2f, Screen.height - 240, 420, 52), $"按 [ E ] 接下 {npcName} 的任務", s);
+            GUI.Box(new Rect((Screen.width - 420) / 2f, Screen.height * acceptPromptY, 420, 52), $"按 [ E ] 接下 {npcName} 的任務", s);
         }
     }
 }

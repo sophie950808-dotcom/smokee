@@ -14,6 +14,7 @@ using UnityEngine;
 /// Prefab：SmokerNPC_○○.prefab（A，這支腳本＋SmokeSource＋碰撞體）裡巢狀 SmokerNPCVisual_○○.prefab（B，外觀）。
 /// 規格見 docs/INTERFACES.md 第 15 節。
 /// 【A16-2 完成】
+/// 12/03：BOSS 戰開始後在站點半徑 4 公尺內隨意走動（玩家靠近、QTE 中停下）。
 /// </summary>
 public class SmokerNPC : MonoBehaviour, IQteInteractable, IInteractCondition
 {
@@ -46,12 +47,31 @@ public class SmokerNPC : MonoBehaviour, IQteInteractable, IInteractCondition
 
     [Header("QTE 連打")]
     [Tooltip("要連打 E 幾下（第一下就算）")]
-    [SerializeField] private int _qteRequiredPresses = 5;
+    [SerializeField] private int _qteRequiredPresses = 8;
 
     [Tooltip("幾秒內要完成")]
-    [SerializeField] private float _qteDuration = 2f;
+    [SerializeField] private float _qteDuration = 3.5f;
+
+    [Header("BOSS 戰隨意走動（12/03）")]
+    [Tooltip("勾選 = BOSS 戰開始後在站點附近隨意走動")]
+    [SerializeField] private bool _wanderInBossFight = true;
+    [Tooltip("只在站點（StreetPoint）半徑幾公尺內走動，不會離開")]
+    [SerializeField] private float _wanderRadius = 4f;
+    [Tooltip("走路速度（公尺／秒）")]
+    [SerializeField] private float _wanderSpeed = 1.1f;
+    [Tooltip("走到目的地後停幾秒（隨機範圍）")]
+    [SerializeField] private Vector2 _wanderPauseRange = new Vector2(1f, 3f);
+    [Tooltip("玩家在幾公尺內時停下來（方便捏熄）")]
+    [SerializeField] private float _wanderStopNearPlayer = 3f;
 
     private SmokeSource _smokeSource;
+    private bool _wandering;
+    private Vector3 _wanderCenter;
+    private Vector3 _wanderTarget;
+    private bool _hasWanderTarget;
+    private float _wanderPause;
+    private float _wanderStuckTimer;
+    private float _footOffset = -1f;
     private Collider[] _colliders;
     private readonly List<GameObject> _hiddenChildren = new List<GameObject>();
     private Vector3 _homePosition;
@@ -202,6 +222,8 @@ public class SmokerNPC : MonoBehaviour, IQteInteractable, IInteractCondition
 
     private void Update()
     {
+        UpdateWander(Time.deltaTime);
+
         if (_activeQte != this)
         {
             return;
@@ -303,6 +325,7 @@ public class SmokerNPC : MonoBehaviour, IQteInteractable, IInteractCondition
 
         MoveToStreetPoint();
         SetVisible(true);
+        StartWandering();
         _isSmoking = true;
         if (_smokeSource != null)
         {
@@ -387,6 +410,119 @@ public class SmokerNPC : MonoBehaviour, IQteInteractable, IInteractCondition
         OnSnuffed?.Invoke(this);
         OnAnySnuffed?.Invoke(this);
         OnSmokingCountChanged?.Invoke(remaining);
+    }
+
+    /// <summary>BOSS 戰開始：以目前位置（站點）為中心開始隨意走動。</summary>
+    private void StartWandering()
+    {
+        if (!_wanderInBossFight || _wandering)
+        {
+            return;
+        }
+        _wandering = true;
+        _wanderCenter = transform.position;
+        _hasWanderTarget = false;
+        _wanderPause = UnityEngine.Random.Range(_wanderPauseRange.x, _wanderPauseRange.y);
+        if (_footOffset < 0f)
+        {
+            _footOffset = Physics.Raycast(transform.position + Vector3.up * 0.5f, Vector3.down, out RaycastHit hit, 5f, ~0, QueryTriggerInteraction.Ignore)
+                ? Mathf.Max(0f, transform.position.y - hit.point.y)
+                : 0f;
+        }
+    }
+
+    /// <summary>
+    /// 隨意走動：BOSS 戰進行中（地面、天上、最終局面）、看得到、不在 QTE、玩家不在旁邊時才走；
+    /// 目的地一律在站點半徑 _wanderRadius 內，所以不會離開這塊地。被擋住就換目的地。
+    /// </summary>
+    private void UpdateWander(float deltaTime)
+    {
+        if (!_wandering || !_isVisible || _activeQte == this)
+        {
+            return;
+        }
+        BossController boss = BossController.Instance;
+        if (boss == null || !(boss.State == BossState.Ground || boss.State == BossState.Sky || boss.State == BossState.Final))
+        {
+            return;
+        }
+        GameManager gameManager = GameManager.Instance;
+        if (gameManager != null && (gameManager.State != GameState.Playing || gameManager.IsTimerPaused))
+        {
+            return;
+        }
+
+        Transform player = GetPlayer();
+        if (player != null)
+        {
+            Vector3 toPlayer = player.position - transform.position;
+            toPlayer.y = 0f;
+            if (toPlayer.magnitude <= _wanderStopNearPlayer)
+            {
+                // 玩家靠近：停下來、轉向玩家
+                if (toPlayer.sqrMagnitude > 0.01f)
+                {
+                    transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(toPlayer), deltaTime * 4f);
+                }
+                return;
+            }
+        }
+
+        if (!_hasWanderTarget)
+        {
+            _wanderPause -= deltaTime;
+            if (_wanderPause > 0f)
+            {
+                return;
+            }
+            Vector2 offset = UnityEngine.Random.insideUnitCircle * _wanderRadius;
+            _wanderTarget = _wanderCenter + new Vector3(offset.x, 0f, offset.y);
+            _hasWanderTarget = true;
+            _wanderStuckTimer = 0f;
+        }
+
+        Vector3 to = _wanderTarget - transform.position;
+        to.y = 0f;
+        if (to.magnitude <= 0.2f)
+        {
+            FinishWanderLeg();
+            return;
+        }
+
+        Vector3 dir = to.normalized;
+        float step = Mathf.Min(_wanderSpeed * deltaTime, to.magnitude);
+
+        // 前面有東西擋住（牆、車、其他 NPC、玩家）→ 換目的地
+        Vector3 origin = transform.position + Vector3.up * (1f - _footOffset);
+        foreach (RaycastHit hit in Physics.SphereCastAll(origin, 0.35f, dir, 0.6f, ~0, QueryTriggerInteraction.Ignore))
+        {
+            if (hit.transform == transform || hit.transform.IsChildOf(transform))
+            {
+                continue;
+            }
+            _wanderStuckTimer += deltaTime;
+            if (_wanderStuckTimer > 0.3f)
+            {
+                FinishWanderLeg();
+            }
+            return;
+        }
+
+        Vector3 next = transform.position + dir * step;
+        // 貼著地面走
+        if (Physics.Raycast(next + Vector3.up * 1.5f, Vector3.down, out RaycastHit ground, 4f, ~0, QueryTriggerInteraction.Ignore)
+            && !ground.transform.IsChildOf(transform))
+        {
+            next.y = ground.point.y + _footOffset;
+        }
+        transform.position = next;
+        transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), deltaTime * 6f);
+    }
+
+    private void FinishWanderLeg()
+    {
+        _hasWanderTarget = false;
+        _wanderPause = UnityEngine.Random.Range(_wanderPauseRange.x, _wanderPauseRange.y);
     }
 
     private void MoveToStreetPoint()
@@ -477,5 +613,9 @@ public class SmokerNPC : MonoBehaviour, IQteInteractable, IInteractCondition
         _snuffAngle = Mathf.Clamp(_snuffAngle, 1f, 360f);
         _qteRequiredPresses = Mathf.Max(1, _qteRequiredPresses);
         _qteDuration = Mathf.Max(0.1f, _qteDuration);
+        _wanderRadius = Mathf.Max(0f, _wanderRadius);
+        _wanderSpeed = Mathf.Max(0f, _wanderSpeed);
+        _wanderPauseRange.x = Mathf.Max(0f, _wanderPauseRange.x);
+        _wanderPauseRange.y = Mathf.Max(_wanderPauseRange.x, _wanderPauseRange.y);
     }
 }

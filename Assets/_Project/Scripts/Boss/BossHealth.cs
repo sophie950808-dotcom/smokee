@@ -21,17 +21,17 @@ public class BossHealth : MonoBehaviour, IHittable, IBossDamageable
     [SerializeField] private float _maxHp = 150f;
 
     [Tooltip("玩家近戰每下造成的傷害（BOSS 在天上時打不到）")]
-    [SerializeField] private float _meleeDamage = 3f;
+    [SerializeField] private float _meleeDamage = 6f;
 
     [Header("回血（每秒，A16 使用）")]
     [Tooltip("BOSS 在地面時，每位還在抽菸的 NPC 每秒回多少")]
-    [SerializeField] private float _groundRegenPerSmoker = 1f;
+    [SerializeField] private float _groundRegenPerSmoker = 0.5f;
 
     [Tooltip("BOSS 在天上時，每秒基本回多少")]
-    [SerializeField] private float _skyRegenBase = 1f;
+    [SerializeField] private float _skyRegenBase = 0.5f;
 
     [Tooltip("BOSS 在天上時，每位還在抽菸的 NPC 每秒再回多少")]
-    [SerializeField] private float _skyRegenPerSmoker = 1f;
+    [SerializeField] private float _skyRegenPerSmoker = 0.5f;
 
     private float _currentHp;
     private bool _isDefeated;

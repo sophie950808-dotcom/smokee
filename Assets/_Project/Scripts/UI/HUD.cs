@@ -66,6 +66,8 @@ public class HUD : MonoBehaviour
 
         if (_playerInteractor != null)                               // [I1 整合] 啟動時先讀一次目前的互動目標
             ShowInteractPrompt(_playerInteractor.CurrentTarget);
+
+        ShowTask(TaskHint.CurrentTask);
     }
 
     private void Update()
