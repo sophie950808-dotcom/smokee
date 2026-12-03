@@ -31,6 +31,14 @@ public class StoryLocationController : MonoBehaviour
     [Tooltip("「✦ 獲得【道具】x1 ✦」的位置")]
     [Range(0f, 1f)] public float itemBannerY = 0.35f;
 
+    [Header("離場（12/03）")]
+    [Tooltip("勸阻成功後吸菸者往前走幾秒")]
+    public float walkAwaySeconds = 3.0f;
+    [Tooltip("走路速度（公尺／秒）")]
+    public float walkAwaySpeed = 1.4f;
+    [Tooltip("最後幾秒開始淡出")]
+    public float fadeOutSeconds = 1.5f;
+
     [Header("互動與範圍")]
     public float interactDistance = 3.0f;
     public float maxAllowedRadius = 15.0f;
@@ -210,17 +218,24 @@ public class StoryLocationController : MonoBehaviour
         yield return PlayDialogue(first);
         if (smokerSmoke != null) smokerSmoke.Stop();
 
+        // 12/03（A 修改）：吸菸者轉身背對玩家，一邊播「走向吸菸室」的台詞一邊往前走、慢慢淡出
+        Coroutine walkAway = null;
         if (smokerNPC != null)
         {
             Quaternion s0 = smokerNPC.rotation;
-            Quaternion e0 = s0 * Quaternion.Euler(0, 180, 0);
+            Vector3 away = smokerNPC.position - player.position;
+            away.y = 0f;
+            Quaternion e0 = away.sqrMagnitude > 0.01f ? Quaternion.LookRotation(away) : s0 * Quaternion.Euler(0, 180, 0);
             for (float r = 0; r < 0.8f; r += Time.deltaTime)
             {
                 smokerNPC.rotation = Quaternion.Slerp(s0, e0, r / 0.8f);
                 yield return null;
             }
+            smokerNPC.rotation = e0;
+            walkAway = StartCoroutine(WalkAwayAndFadeRoutine(smokerNPC));
         }
         yield return PlayDialogue(second);
+        if (walkAway != null) yield return walkAway; // 台詞比走路先翻完時，等走完再繼續
 
         // 求助 NPC 給道具
         GameObject item = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -265,6 +280,108 @@ public class StoryLocationController : MonoBehaviour
         TaskHint.ClearTask("StoryEvent");
         if (StoryEventDirector.Instance != null) StoryEventDirector.Instance.ReturnToStreet();
         SetPlayerControl(true); // I3：放開自己的鎖（回街道的傳送由 Director 自己鎖住）
+    }
+
+    // 12/03（A 新增）：吸菸者往前走、最後淡出。前方被擋住就停在原地淡出。
+    // 材質切成半透明來淡出；材質不支援半透明時改成縮小消失。
+    private IEnumerator WalkAwayAndFadeRoutine(Transform npc)
+    {
+        Vector3 startPos = npc.position;
+        Vector3 startScale = npc.localScale;
+        CharacterController cc = npc.GetComponent<CharacterController>();
+        bool ccWasEnabled = cc != null && cc.enabled;
+        if (cc != null) cc.enabled = false; // 直接移動位置，不讓控制器卡住
+
+        List<Material> fadeMats = new List<Material>();
+        List<Color> baseColors = new List<Color>();
+        bool fadePrepared = false;
+
+        float total = Mathf.Max(0.1f, walkAwaySeconds);
+        float fadeStart = Mathf.Max(0f, total - fadeOutSeconds);
+        bool blocked = false;
+        for (float t = 0f; t < total; t += Time.deltaTime)
+        {
+            if (npc == null) yield break;
+
+            if (!blocked)
+            {
+                Vector3 dir = npc.forward;
+                dir.y = 0f;
+                dir.Normalize();
+                Vector3 origin = npc.position + Vector3.up * 0.2f;
+                foreach (RaycastHit h in Physics.SphereCastAll(origin, 0.3f, dir, 0.6f, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    if (h.transform.IsChildOf(npc) || (player != null && h.transform.IsChildOf(player))) continue;
+                    if (h.normal.y > 0.7f) continue; // 地面不算
+                    blocked = true;
+                    break;
+                }
+                if (!blocked) npc.position += dir * walkAwaySpeed * Time.deltaTime;
+            }
+
+            if (t >= fadeStart)
+            {
+                if (!fadePrepared)
+                {
+                    fadePrepared = true;
+                    PrepareFade(npc, fadeMats, baseColors);
+                }
+                float a = 1f - Mathf.Clamp01((t - fadeStart) / Mathf.Max(0.01f, total - fadeStart));
+                if (fadeMats.Count > 0)
+                {
+                    for (int i = 0; i < fadeMats.Count; i++)
+                    {
+                        Color c = baseColors[i];
+                        c.a *= a;
+                        SetMaterialColor(fadeMats[i], c);
+                    }
+                }
+                else
+                {
+                    npc.localScale = startScale * Mathf.Max(0.01f, a);
+                }
+            }
+            yield return null;
+        }
+
+        // 走完：藏起來，再放回原位、原大小（之後不會再出現，只是保持乾淨）
+        SetSmokerVisible(false);
+        if (npc.gameObject.activeSelf) yield break; // 吸菸者沒辦法藏起來（例如就是本物件）：保持淡出的樣子，不放回去
+        npc.position = startPos;
+        npc.localScale = startScale;
+        for (int i = 0; i < fadeMats.Count; i++) SetMaterialColor(fadeMats[i], baseColors[i]);
+        if (cc != null) cc.enabled = ccWasEnabled;
+    }
+
+    private static void PrepareFade(Transform npc, List<Material> mats, List<Color> colors)
+    {
+        foreach (Renderer r in npc.GetComponentsInChildren<Renderer>())
+        {
+            if (r is ParticleSystemRenderer) continue;
+            foreach (Material m in r.materials) // materials 會複製一份，不會改到原本的材質檔
+            {
+                if (m == null || !m.HasProperty("_Surface")) continue; // 不是 URP Lit 類的材質
+                m.SetFloat("_Surface", 1f);
+                m.SetFloat("_Blend", 0f);
+                m.SetOverrideTag("RenderType", "Transparent");
+                m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                if (m.HasProperty("_SrcBlendAlpha")) m.SetFloat("_SrcBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
+                if (m.HasProperty("_DstBlendAlpha")) m.SetFloat("_DstBlendAlpha", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                m.SetFloat("_ZWrite", 0f);
+                m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+                mats.Add(m);
+                colors.Add(m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : m.color);
+            }
+        }
+    }
+
+    private static void SetMaterialColor(Material m, Color c)
+    {
+        if (m == null) return;
+        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+        else m.color = c;
     }
 
     // I3：旁白（沒有說話者、不顯示大頭貼）

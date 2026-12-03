@@ -9,6 +9,7 @@ using UnityEngine;
 /// 掛在 BOSS 根物件，讀同一個物件上 BossController 的狀態決定要不要攻擊；遊戲暫停、「暫停計時」中不攻擊。
 /// 規格見 docs/INTERFACES.md 第 14 節。
 /// 【A14 完成】地面菸圈；【A16-1 完成】天上菸圈與煙霧區；【A16-2 完成】物理攻擊。
+/// 12/03：揮拳預備改 1.5 秒；加簡易揮拳動畫（球當拳頭，暫時外觀）。
 /// </summary>
 public class BossAttack : MonoBehaviour
 {
@@ -52,8 +53,20 @@ public class BossAttack : MonoBehaviour
     [SerializeField] private float _meleeInterval = 3f;
     [Tooltip("命中扣多少 HP")]
     [SerializeField] private float _meleeDamage = 10f;
-    [Tooltip("揮下前的預備時間（秒），讓玩家有機會閃開【暫定】")]
-    [SerializeField] private float _meleeWindup = 0.6f;
+    [Tooltip("揮下前的預備時間（秒），讓玩家有機會閃開（12/03 A 決定 0.6 → 1.5）")]
+    [SerializeField] private float _meleeWindup = 1.5f;
+
+    [Header("簡易揮拳動畫（暫時外觀，B 做好正式動畫後可取消勾選）")]
+    [Tooltip("勾選 = 最終局面時在 BOSS 身前顯示一顆球當拳頭：預備時往後拉、揮下時往前打")]
+    [SerializeField] private bool _showSimpleFist = true;
+    [Tooltip("拳頭球的直徑（公尺）")]
+    [SerializeField] private float _fistSize = 0.8f;
+    [Tooltip("拳頭離地高度（公尺）")]
+    [SerializeField] private float _fistHeight = 1.6f;
+    [Tooltip("平常拳頭在 BOSS 中心前方幾公尺")]
+    [SerializeField] private float _fistRestDistance = 1.3f;
+    [Tooltip("揮下時拳頭打到 BOSS 中心前方幾公尺")]
+    [SerializeField] private float _fistPunchDistance = 2.8f;
 
     private const float DefaultMuzzleHeight = 2f;
 
@@ -68,6 +81,16 @@ public class BossAttack : MonoBehaviour
     private float _meleeCooldown;
     private readonly List<BossSmokeRing> _activeRings = new List<BossSmokeRing>();
     private readonly List<BossSmokeZone> _activeZones = new List<BossSmokeZone>();
+
+    // 簡易揮拳動畫
+    private Transform _fist;
+    private Renderer _fistRenderer;
+    private float _punchTimer;      // 揮下後的出拳動畫剩餘秒數
+    private bool _lastSwingHit;
+    private const float PunchAnimSeconds = 0.35f;
+    private static readonly Color FistIdleColor = new Color(0.55f, 0.5f, 0.45f);
+    private static readonly Color FistWindupColor = new Color(1f, 0.55f, 0.1f);
+    private static readonly Color FistHitColor = new Color(1f, 0.15f, 0.1f);
 
     /// <summary>場上還在飛的菸圈數量（開發者工具用）。</summary>
     public int ActiveRingCount => _activeRings.Count;
@@ -151,6 +174,97 @@ public class BossAttack : MonoBehaviour
         }
     }
 
+    private void LateUpdate()
+    {
+        UpdateSimpleFist();
+    }
+
+    /// <summary>簡易揮拳動畫：只在最終局面顯示。預備時拳頭慢慢往後拉（變橘色），揮下時快速打出去（打中變紅色）。</summary>
+    private void UpdateSimpleFist()
+    {
+        bool show = _showSimpleFist && _controller != null && _controller.State == BossState.Final;
+        if (!show)
+        {
+            if (_fist != null && _fist.gameObject.activeSelf)
+            {
+                _fist.gameObject.SetActive(false);
+            }
+            return;
+        }
+
+        if (_fist == null)
+        {
+            GameObject sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            sphere.name = "SimpleFist（暫時外觀）";
+            Destroy(sphere.GetComponent<Collider>());
+            _fist = sphere.transform;
+            _fist.SetParent(transform, true);
+            _fistRenderer = sphere.GetComponent<Renderer>();
+        }
+        if (!_fist.gameObject.activeSelf)
+        {
+            _fist.gameObject.SetActive(true);
+        }
+
+        // 拳頭朝向玩家（沒有玩家時朝 BOSS 前方）
+        Vector3 dir = transform.forward;
+        if (_player == null)
+        {
+            _player = FindFirstObjectByType<PlayerHealth>();
+        }
+        if (_player != null)
+        {
+            Vector3 toPlayer = _player.transform.position - transform.position;
+            toPlayer.y = 0f;
+            if (toPlayer.sqrMagnitude > 0.01f)
+            {
+                dir = toPlayer.normalized;
+            }
+        }
+        dir.y = 0f;
+        if (dir.sqrMagnitude < 0.0001f)
+        {
+            dir = Vector3.forward;
+        }
+        dir.Normalize();
+
+        float distance = _fistRestDistance;
+        float extraHeight = 0f;
+        Color color = FistIdleColor;
+        if (_isWindingUp)
+        {
+            // 預備：往後拉、舉高，越接近揮下越明顯
+            float t = _meleeWindup > 0f ? 1f - Mathf.Clamp01(_windupRemaining / _meleeWindup) : 1f;
+            distance = Mathf.Lerp(_fistRestDistance, _fistRestDistance * 0.4f, t);
+            extraHeight = Mathf.Lerp(0f, 1.2f, t);
+            color = Color.Lerp(FistIdleColor, FistWindupColor, t);
+            _fist.localScale = Vector3.one * (_fistSize * (1f + 0.15f * Mathf.Sin(Time.time * 20f) * t));
+        }
+        else if (_punchTimer > 0f)
+        {
+            // 揮下：快速打出去再收回
+            _punchTimer -= Time.deltaTime;
+            float p = 1f - Mathf.Clamp01(_punchTimer / PunchAnimSeconds);
+            float reach = Mathf.Sin(p * Mathf.PI); // 0 → 1 → 0
+            distance = Mathf.Lerp(_fistRestDistance, _fistPunchDistance, reach);
+            extraHeight = Mathf.Lerp(0.6f, -0.3f, p);
+            color = _lastSwingHit ? FistHitColor : FistWindupColor;
+            _fist.localScale = Vector3.one * _fistSize * 1.2f;
+        }
+        else
+        {
+            // 平常：輕輕上下晃
+            extraHeight = Mathf.Sin(Time.time * 3f) * 0.1f;
+            _fist.localScale = Vector3.one * _fistSize;
+        }
+
+        _fist.position = transform.position + dir * distance + Vector3.up * (_fistHeight + extraHeight);
+        if (_fistRenderer != null)
+        {
+            _fistRenderer.material.color = color;
+        }
+    }
+
     /// <summary>
     /// 最終局面的物理攻擊：降落完成後，冷卻好了而且玩家在 _meleeRange 公尺內（水平距離）→ 預備 _meleeWindup 秒（OnMeleeWindup）
     /// → 揮下（OnMeleeSwing）：那一刻玩家還在範圍內才扣 _meleeDamage HP。從這次揮下到下次揮下最快 _meleeInterval 秒。
@@ -180,6 +294,8 @@ public class BossAttack : MonoBehaviour
                 _player.TakeDamage(_meleeDamage, DamageSource.BossMelee);
             }
             Debug.Log("[BossAttack] 物理攻擊揮下：" + (hit ? "打中玩家（" + _meleeDamage + "）" : "沒打中"), this);
+            _punchTimer = PunchAnimSeconds;
+            _lastSwingHit = hit;
             OnMeleeSwing?.Invoke(hit);
             return;
         }
@@ -347,5 +463,6 @@ public class BossAttack : MonoBehaviour
         _meleeInterval = Mathf.Max(0.1f, _meleeInterval);
         _meleeDamage = Mathf.Max(0f, _meleeDamage);
         _meleeWindup = Mathf.Max(0f, _meleeWindup);
+        _fistSize = Mathf.Max(0.05f, _fistSize);
     }
 }
