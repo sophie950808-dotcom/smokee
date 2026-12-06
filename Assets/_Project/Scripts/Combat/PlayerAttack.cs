@@ -44,6 +44,14 @@ public class PlayerAttack : MonoBehaviour
     /// <summary>命中目標時觸發。參數：被打中的目標、命中位置（世界座標）。B 可以接命中音效、特效。</summary>
     public event Action<IHittable, Vector3> OnHit;
 
+#pragma warning disable 67 // A28 才會觸發
+    /// <summary>
+    /// （3.0）一次近戰命中處理完成後觸發，帶完整的命中資料（傷害、是不是 BOSS、有沒有被擋下）。
+    /// A 的 HitFeedback、C 的傷害數字監聽。【A28 完成】目前不會觸發。
+    /// </summary>
+    public event Action<HitInfo> OnHitResolved;
+#pragma warning restore 67
+
     private const float GizmoFlashSeconds = 0.2f;
 
     private PlayerController _playerController;

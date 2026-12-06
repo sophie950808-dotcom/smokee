@@ -33,6 +33,24 @@ public class RouteManager : MonoBehaviour
     /// <summary>玩家選擇的路線。</summary>
     public OpeningRoute ChosenRoute => _chosenRoute;
 
+    /// <summary>
+    /// （3.0）這次遊玩是否已經看過序章（PrologueSequence 第一幕）。
+    /// 為 true 時「重新開始」直接回到接受／拒絕選擇，不重播序章。重新載入場景也會保留（static）。
+    /// </summary>
+    public static bool HasSeenPrologue { get; private set; }
+
+    /// <summary>（3.0）【B 的 PrologueSequence 呼叫】序章第一幕播完、要跳出接受／拒絕選擇時呼叫。</summary>
+    public static void MarkPrologueSeen()
+    {
+        HasSeenPrologue = true;
+    }
+
+    /// <summary>（3.0）【只給 GameManager.ReturnToMainMenu 使用】清掉「看過序章」，回主選單後再開始會重播序章。</summary>
+    public static void ClearPrologueSeen()
+    {
+        HasSeenPrologue = false;
+    }
+
     /// <summary>玩家選好路線時觸發（B 的 OpeningSequence 監聽，播放對應演出）。</summary>
     public event Action<OpeningRoute> OnRouteChosen;
 
@@ -47,6 +65,7 @@ public class RouteManager : MonoBehaviour
     private static void ResetStatics()
     {
         Instance = null;
+        HasSeenPrologue = false;
     }
 
     private void Awake()

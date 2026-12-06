@@ -92,6 +92,15 @@ public class GameManager : MonoBehaviour
     /// <summary>【開發者工具用】目前申請「暫停計時」的所有 key。</summary>
     public IReadOnlyCollection<string> TimerPauseKeys => _timerPauseKeys;
 
+    /// <summary>
+    /// （3.0 名稱）目前是不是「中斷狀態」（對話、小遊戲、道具取得畫面、過場、傳送…）。
+    /// 和 IsTimerPaused 是同一件事：中斷中用時、暴露值、HP、空檔倒數都不變。
+    /// </summary>
+    public bool IsInterrupted => IsTimerPaused;
+
+    /// <summary>（3.0 名稱）【開發者工具用】目前申請中斷的所有 key。和 TimerPauseKeys 相同。</summary>
+    public IReadOnlyCollection<string> InterruptKeys => _timerPauseKeys;
+
     /// <summary>淨化進度（整數 0–1000）。寶箱等判斷一律用這個。</summary>
     public int PurificationUnits => _purificationUnits;
 
@@ -127,6 +136,15 @@ public class GameManager : MonoBehaviour
 
     /// <summary>「暫停計時」狀態改變時觸發。參數：是否暫停計時中。</summary>
     public event Action<bool> OnTimerPausedChanged;
+
+    /// <summary>（3.0 名稱）中斷狀態改變時觸發。參數：是否中斷中。和 OnTimerPausedChanged 同時觸發。</summary>
+    public event Action<bool> OnInterruptChanged;
+
+    /// <summary>
+    /// 淨化進度「真的增加」時觸發（被上限擋掉、第三階段鎖住時不觸發）。
+    /// 參數：實際增加的單位（1000 = 100%）、來源。C 的淨化飄字監聽。
+    /// </summary>
+    public event Action<int, PurificationSource> OnPurificationAdded;
 
     /// <summary>新手教學結束、第一階段開始時觸發：用時歸零、HP 補滿、暴露值與淨化歸零。</summary>
     public event Action OnRunReset;
@@ -260,7 +278,17 @@ public class GameManager : MonoBehaviour
         if (wasPaused != IsTimerPaused)
         {
             OnTimerPausedChanged?.Invoke(IsTimerPaused);
+            OnInterruptChanged?.Invoke(IsTimerPaused);
         }
+    }
+
+    /// <summary>
+    /// （3.0 名稱）申請或取消「中斷狀態」。每個系統用自己的 key，所有 key 都放開才結束中斷。
+    /// 和 SetTimerPaused 完全相同（舊名稱保留，兩個都可以用）。
+    /// </summary>
+    public void SetInterrupted(string key, bool interrupted)
+    {
+        SetTimerPaused(key, interrupted);
     }
 
     /// <summary>
@@ -315,6 +343,15 @@ public class GameManager : MonoBehaviour
     /// </summary>
     public void AddPurification(int units)
     {
+        AddPurification(units, PurificationSource.Monster);
+    }
+
+    /// <summary>
+    /// （3.0）增加淨化進度並註明來源（菸怪、故事完成、開發者）。規則同 AddPurification(int)；
+    /// 真的增加時觸發 OnPurificationAdded。
+    /// </summary>
+    public void AddPurification(int units, PurificationSource source)
+    {
         if (_state != GameState.Playing || units == 0)
         {
             return;
@@ -325,7 +362,17 @@ public class GameManager : MonoBehaviour
             return;
         }
 
+        int before = _purificationUnits;
         SetPurificationUnits(_purificationUnits + units);
+        NotifyPurificationAdded(_purificationUnits - before, source);
+    }
+
+    private void NotifyPurificationAdded(int added, PurificationSource source)
+    {
+        if (added > 0)
+        {
+            OnPurificationAdded?.Invoke(added, source);
+        }
     }
 
     /// <summary>
@@ -424,11 +471,12 @@ public class GameManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 返回主選單：載入 MainMenu 場景。會清掉第三階段快照。C 的暫停選單「返回主選單」按鈕呼叫。B、C 不要自己 LoadScene。
+    /// 返回主選單：載入 MainMenu 場景。會清掉第三階段快照與「看過序章」紀錄。C 的暫停選單「返回主選單」按鈕呼叫。B、C 不要自己 LoadScene。
     /// </summary>
     public void ReturnToMainMenu()
     {
         Phase3Checkpoint.Clear();
+        RouteManager.ClearPrologueSeen(); // 回主選單後再開始要重播序章
         Time.timeScale = 1f;
         SceneManager.LoadScene(_mainMenuSceneName);
     }
@@ -484,7 +532,9 @@ public class GameManager : MonoBehaviour
             Debug.Log("[GameManager] 第三階段淨化進度固定 60%，已忽略 DevSetPurification(" + units + ")。", this);
             return;
         }
+        int before = _purificationUnits;
         SetPurificationUnits(units);
+        NotifyPurificationAdded(_purificationUnits - before, PurificationSource.Dev);
     }
 
     private void SetPurificationUnits(int units)

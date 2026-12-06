@@ -47,6 +47,30 @@ public class BossHealth : MonoBehaviour, IHittable, IBossDamageable
     /// <summary>是否已被打倒。</summary>
     public bool IsDefeated => _isDefeated;
 
+    /// <summary>（3.0）玩家近戰每下造成的傷害（C 的傷害數字、A 的 HitInfo 使用）。</summary>
+    public float MeleeDamage => _meleeDamage;
+
+    /// <summary>
+    /// （3.0）現在近戰打得到嗎：BOSS 戰進行中、沒被打倒、沒中斷，而且 BOSS 不在天上。
+    /// A 的打擊回饋、C 的「打不到」提示使用。
+    /// </summary>
+    public bool CanTakeMeleeHit => CanChangeHp() && _controller.State != BossState.Sky;
+
+    /// <summary>（3.0）傷害數字要出現的位置（世界座標）：碰撞體上方；沒有碰撞體時用 BOSS 位置往上 4 公尺。</summary>
+    public Vector3 DamageNumberPoint
+    {
+        get
+        {
+            Collider bossCollider = GetComponentInChildren<Collider>();
+            if (bossCollider != null)
+            {
+                Bounds bounds = bossCollider.bounds;
+                return new Vector3(bounds.center.x, bounds.max.y, bounds.center.z);
+            }
+            return transform.position + Vector3.up * 4f;
+        }
+    }
+
     /// <summary>
     /// 目前每秒回多少血（開發者工具用）：地面 = 抽菸人數 × 每人；天上 = 基本 + 抽菸人數 × 每人；其他狀態（含 Final）0。
     /// </summary>

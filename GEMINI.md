@@ -5,18 +5,28 @@
 
 ## 你的使用者
 - **組員 B**，負責場景、菸怪、開場演出、NPC 故事事件、BOSS 外觀與特效、過場動畫、暴露畫面效果
-- 遊戲名稱《菸菸一熄》；企劃書是 `docs/GDD_v3.1.md`，規格以 `docs/DECISIONS.md` 為準（2026-11-22 新版：沒有倒數、三階段、BOSS 戰；**護送 NPC 已刪除**）
+- 遊戲名稱《菸菸一熄》；企劃書是 **`docs/GDD_3.0.pdf`**（舊的 GDD_v3.1 已作廢），規格以 `docs/DECISIONS.md` 為準（3.0：序章、故事完成制、小遊戲、拒絕只在故事二三、取消規則視窗）
 - B 是程式、Git 與 vibecoding 的初學者，請用繁體中文、一步一步說明
 - **任何改動前都要先說明會改什麼、會有什麼結果，等 B 同意才執行**（見 AGENTS.md 第一節）
 
 ## B 負責的範圍
 - `Assets/_Project/Scripts/Monsters/`（但 `SmokeSource.cs` 是 A 的，只能使用、不能改）
-- `Assets/_Project/Scripts/Opening/`、`Scripts/NPC/`（故事事件）、`Scripts/VFX/`（含 BOSS 外觀特效）
+- `Assets/_Project/Scripts/Opening/`、`Scripts/NPC/`（故事事件）、`Scripts/VFX/`（含 BOSS 外觀特效）、🆕`Scripts/Ambient/`（環境對話）
 - BOSS 的**戰鬥邏輯**（血量、回血、攻擊判定）在 `Scripts/Boss/`，是 A 的；B 只負責外觀、動畫、特效，依 A 提供的事件播放
 - **`GameScene.unity` 只有 B 可以修改**；A、C 會把做好的 Prefab 交給 B 放進場景
 - 測試場景：`TestScene_B.unity`
 
-## B 必須照著 docs/INTERFACES.md 實作的介面（v3.1，A11 更新：2026-11-25）
+## 🆕 3.0（第三次檢核）B 要看的介面（A22，2026-12-07）— 先讀這段
+**這段和下面 2.x 的舊說明衝突時，以這段與 INTERFACES 3.0 為準。**
+- **INTERFACES 必看**：第 23 節（中斷狀態與 key）、24（序章：`RouteManager.HasSeenPrologue`／`MarkPrologueSeen()`）、**25（故事步驟序列，A 的提案，B 確認後再實作）**、**26（拒絕機制分工）**、27（`PlayerAttack.OnHitResolved`、`CameraShake.Shake`）、30（環境對話、B 的類別 3.0 變動）、31（三條流程）；參考 4（PhaseManager 3.0 改變）、12（`ItemRewards.Grant(type, onClosed)`）、20（舊介面表）
+- **B 要和 A 確認的**：① 故事步驟序列（第 25 節的 `StoryEventData`／`StoryStep`／`StoryStepType`／`StoryChoiceOption`）② 拒絕機制分工（第 26 節：生成在 A，「打不動」回饋、淡出外觀、NPC 台詞與跟隨、場景設定在 B）
+- 規則（DECISIONS 3.0）：拒絕只在故事二、三；故事一選項 B 只改台詞（兩個選項都呼叫 `ReportEventAccepted(0)`）；故事二淡入淡出傳送；空檔 20 秒、空檔 2 隻清完呼叫 `PhaseManager.NotifyEventGapMonstersCleared()` 提前（拒絕補生成的不算）；故事一、二沒有菸怪；故事三 3 隻 `MonsterGroup.StoryEvent`（淨化 0）；取消規則介紹視窗
+- 序章、第一幕期間：`GameManager.SetInterrupted("Prologue", true)`、`PlayerController.SetControlLock("Prologue", true)`；看過序章後「重新開始」、接受路線暈倒都直接跳到選擇
+- 選擇、旁白、小遊戲、就診紀錄、道具取得畫面都用 **C 的 UI**（ChoiceUI、NarrationUI、MiniGameHost、MedicalRecordUI；給道具用 `ItemRewards.Grant(type, onClosed)`）。C 的類別還沒合併前不要直接呼叫，先等 C 交空殼或用 INTERFACES 的名稱寫好、等合併後再編譯
+- `SmokeMonster` 要加 `MonsterGroup Group { get; set; }`；`BossVisualFeedback` 自己跳的階段 Toast 改由 A 的 BossHintDirector 負責（I5 時確認刪除）
+- 標記 `[Obsolete]` 的東西（黃色警告）**不要自己刪**，等各自的刪除任務
+
+## B 必須照著 docs/INTERFACES.md 實作的介面（2.x 舊說明，v3.1，A11 更新：2026-11-25）
 **B 要看 INTERFACES.md 的：第 0 節（共用型別）、第 4 節（PhaseManager 給 B 的事件與方法）、第 5 節（教學發光）、第 6 節（TaskHint）、第 8 節（PlayerController 鎖操作、TeleportTo、SetCameraOverride）、第 11 節（SmokeSource 拒絕懲罰）、第 12 節（ItemRewards）、第 14–15 節（BOSS 事件）、第 17 節（B 擁有的類別）、第 18 節（三條流程）、第 22 節（第三階段起點）。**
 
 **A11 的變動（B 要注意）**
@@ -98,15 +108,29 @@
 | 12/01 | I4 | 把所有 Prefab 放進 GameScene | I3 |
 | 12/02 | F5 | 檢查場景、碰撞與效能 | T2 |
 
-### 第三次檢核（12/17：可發表版本）
-| 日期 | 編號 | 內容 |
-|---|---|---|
-| 12/04 | B14 | BOSS 正式外觀與模型 |
-| 12/06 | B15 | 菸圈、菸炮、煙霧區特效；BOSS 隨血量降低並縮小 |
-| 12/08 | B16 | BOSS 登場動畫 |
-| 12/10 | B17 | 結局動畫（BOSS 遺言、綠色無煙城市） |
-| 12/12 | I6 | 新的 Prefab 與動畫放進 GameScene |
-| 12/15 | F8 | 檢查場景、碰撞與效能 |
+### 第三次檢核（12/17：可發表版本；依試算表「第三次檢核完整進度」分頁）
+| 日期 | 編號 | 內容 | 前置 |
+|---|---|---|---|
+| 12/07 | B18 | PrologueSequence：序章灰色城市鏡頭與三行旁白、車庫第一幕佈景、巷子三位路人；第一幕只能看與點擊；**重新選擇時不重播序章**（`RouteManager.HasSeenPrologue`） | A22 |
+| 12/08 | B19 | OpeningSequence：接受路線改第一幕三位路人隨機一位；拒絕路線朋友點菸 → 煙化成第一隻小菸怪、畫面變灰、字幕 → 車庫門打開 | B18 |
+| 12/08 | B20 | StoryEvent 改成可設定的步驟序列（INTERFACES 第 25 節，**先和 A 確認**）；完成時回報；移除故事一、二的菸怪；舊的 `Input.GetKeyDown(E)` 改成 `IInteractable` | A22 |
+| 12/09 | B21 | 故事一接新流程（求救圖示 → 選項 → 傳送 → 塗色 → 捏熄菸蒂與遞畫 → 選項 → 爸爸走向吸菸室 → 交付貼片）。**選項 B 只改台詞、兩個選項都算接受** | B20 |
+| 12/09 | B22 | 故事二接新流程（**淡入淡出傳送**，不做跟隨步行、NpcFollowGuide）：選項（拒絕觸發拒絕機制）→ 文字重組 → 就診紀錄 → 交付口嚼錠 | B20 |
+| 12/10 | B23 | 故事三接新流程：選項（可拒絕）→ 相簿 → 阿公身旁 3 隻菸怪（淨化 0）→ 按 E 轉小音量 → 翻頁動畫（自動）→ 阿公走向巷口 → **老奶奶交付**（「老奶奶似乎有東西想交給你。」）→ 藏寶圖 | B20 |
+| 12/10 | B24 | 拒絕機制新版（故事二、三）：NPC 台詞 → 警告 → 跟隨；菸怪「打不動」回饋、淡出外觀、場景設定。**補生成菸怪由 A 的 RefusalMonsterSpawner 負責**（INTERFACES 第 26 節） | B20、A25 |
+| 12/10 | I6 | 第一波新 Prefab 放進 GameScene | I5 |
+| 12/11 | B25 | AmbientDialogue＋AmbientDialogueManager（`Scripts/Ambient/`，INTERFACES 第 30 節）。**第一個 commit 先交資料類別**，C27 才能建資料 | A23 |
+| 12/11 | B27 | 菸怪受擊表現：閃白 0.1 秒、擊退 0.5 公尺、粒子、消散（監聽 `PlayerAttack.OnHitResolved`） | A28 |
+| 12/11 | B14 | BOSS 正式外觀與模型、地面／天上動作 | — |
+| 12/12 | B26 | 街上配置四類環境 NPC（各至少 2 位） | B25 |
+| 12/12 | SND02 | 劇情音效：咳嗽、AI 短劇、奶奶哼歌（自製旋律）、車庫門、傳送 | — |
+| 12/12 | B15 | 菸圈、煙霧區特效；BOSS 隨血量降低高度並縮小 | B14 |
+| 12/13 | B16 | BOSS 登場動畫（**登場後直接開戰，沒有規則視窗**） | B14、S04 |
+| 12/14 | B17 | 結局動畫：BOSS 遺言、綠色無煙城市 | B14、S15 |
+| 12/14 | I8 | 第二波新 Prefab、動畫與正式美術放進 GameScene | I7 |
+| 12/16 | F8 | 檢查場景、碰撞與效能 | T4 |
+
+另有美術任務（S01–S15、M01–M02、V01–V04、V06、V10、V15–V16、D02、D13、ANI06、ANI12–13、ART02、ART04）見試算表。
 
 ## 注意
 - 需要安裝套件（例如後製效果）或修改 Project Settings 時，**不要自己做，請 B 去找 A**
