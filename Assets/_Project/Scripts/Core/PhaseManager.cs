@@ -48,6 +48,9 @@ public class PhaseManager : MonoBehaviour
     [Tooltip("一個事件結束後，幾秒後下一位 NPC 跑來求救（暫停計時期間不倒數）")]
     [SerializeField] private float _eventGapSeconds = 40f;
 
+    [Tooltip("（3.0）每段故事完成時增加的淨化值（100 = 10%）。【A24 啟用】目前還沒有加進度")]
+    [SerializeField] private int _storyCompletedUnits = 100;
+
     [Header("拒絕幫忙（A15）")]
     [Tooltip("拒絕當下（含再拒絕一次），跟著玩家的 NPC 說的話。B 監聽 OnRefusalNpcLine 顯示")]
     [TextArea]
@@ -107,7 +110,28 @@ public class PhaseManager : MonoBehaviour
     public bool IsHelpRefused => _isHelpRefused;
 
     /// <summary>拒絕期間菸怪的煙霧倍率。A15 決定拒絕時煙霧不擴大，固定 1（= SmokeSource.RefusalMultiplier）。</summary>
+    [Obsolete("3.0 取消煙霧範圍擴大（拒絕改成無法消除的菸怪），A25 之後刪除。")]
     public float RefusalSmokeMultiplier => SmokeSource.RefusalMultiplier;
+
+    /// <summary>（3.0）每段故事完成時增加的淨化值（預設 100 = 10%）。</summary>
+    public int StoryCompletedUnits => _storyCompletedUnits;
+
+    /// <summary>（3.0）已完成幾段故事（0–3）。</summary>
+    public int CompletedStoryCount
+    {
+        get
+        {
+            int count = 0;
+            for (int i = 0; i < StoryEventCount; i++)
+            {
+                if (GetStoryState(i) == StoryState.Completed)
+                {
+                    count++;
+                }
+            }
+            return count;
+        }
+    }
 
     /// <summary>【開發者工具用】是否正在等 NPC 講完拒絕台詞（講完才顯示警告）。</summary>
     public bool IsWaitingRefusalLine => _isWaitingRefusalLine;
@@ -147,7 +171,15 @@ public class PhaseManager : MonoBehaviour
     public event Action OnBossIntroRequested;
 
     /// <summary>BOSS 登場演出播完、要顯示第三階段規則介紹視窗時觸發。C 的 RulesIntroWindow 監聽。</summary>
+    [Obsolete("3.0 取消規則介紹視窗，BOSS 登場後直接開戰。BOSS 血條請改聽 OnPhaseChanged(Phase3)／OnBossFightStarted。A27 之後刪除。")]
     public event Action OnRulesIntroRequested;
+
+    /// <summary>
+    /// （3.0）故事狀態改變時觸發。參數：故事編號 0/1/2、新狀態。
+    /// 觸發時機：NPC 請求、接受、第一次拒絕、完成；開發者跳到第三階段時，沒完成的故事會一起變成 Completed。
+    /// B 的 NPC 頭上圖示、C 的小地圖可以監聽。
+    /// </summary>
+    public event Action<int, StoryState> OnStoryStateChanged;
 
     /// <summary>規則視窗關掉、BOSS 戰正式開始時觸發（接著 BossController.StartFight）。C 的 BOSS 血條顯示。</summary>
     public event Action OnBossFightStarted;
@@ -361,6 +393,53 @@ public class PhaseManager : MonoBehaviour
         }
         _eventStage = EventStage.InProgress;
         Debug.Log("[PhaseManager] 接下事件 " + index + "。", this);
+        OnStoryStateChanged?.Invoke(index, StoryState.InProgress);
+    }
+
+    /// <summary>
+    /// （3.0）查詢某段故事的狀態。index 0/1/2；超出範圍回傳 NotStarted。
+    /// 比目前編號小的一律 Completed，比目前編號大的一律 NotStarted。
+    /// </summary>
+    public StoryState GetStoryState(int index)
+    {
+        if (index < 0 || index >= StoryEventCount)
+        {
+            return StoryState.NotStarted;
+        }
+        if (_currentEventIndex < 0 || index > _currentEventIndex)
+        {
+            return StoryState.NotStarted;
+        }
+        if (index < _currentEventIndex)
+        {
+            return StoryState.Completed;
+        }
+
+        switch (_eventStage)
+        {
+            case EventStage.Requested:
+                return StoryState.Requested;
+            case EventStage.Refused:
+                return StoryState.Refused;
+            case EventStage.InProgress:
+                return StoryState.InProgress;
+            case EventStage.Completed:
+                return StoryState.Completed;
+            default:
+                return StoryState.NotStarted;
+        }
+    }
+
+    /// <summary>（3.0）某段故事是否已完成。</summary>
+    public bool IsStoryCompleted(int index)
+    {
+        return GetStoryState(index) == StoryState.Completed;
+    }
+
+    /// <summary>（3.0）某段故事能不能拒絕：只有故事二、三（index 1、2）可以；故事一的選項 B 只改台詞。</summary>
+    public bool CanRefuse(int index)
+    {
+        return index == 1 || index == 2;
     }
 
     /// <summary>【B 的 StoryEventDirector 呼叫】事件二、三按「拒絕」時（可以重複拒絕）。事件一不能拒絕。</summary>
@@ -391,6 +470,7 @@ public class PhaseManager : MonoBehaviour
         _eventStage = EventStage.Refused;
         SetHelpRefused(true);
         Debug.Log("[PhaseManager] 拒絕事件 " + index + "。", this);
+        OnStoryStateChanged?.Invoke(index, StoryState.Refused);
     }
 
     /// <summary>
@@ -411,6 +491,7 @@ public class PhaseManager : MonoBehaviour
 
         _eventStage = EventStage.Completed;
         Debug.Log("[PhaseManager] 完成事件 " + index + "。", this);
+        OnStoryStateChanged?.Invoke(index, StoryState.Completed);
 
         if (index < StoryEventCount - 1)
         {
@@ -435,6 +516,7 @@ public class PhaseManager : MonoBehaviour
     }
 
     /// <summary>【C 的 RulesIntroWindow 呼叫】玩家點擊關掉規則介紹視窗時 → BOSS 戰開始。只在規則視窗顯示中有效。</summary>
+    [Obsolete("3.0 取消規則介紹視窗（C23 刪除 RulesIntroWindow），A27 之後刪除。")]
     public void NotifyRulesIntroClosed()
     {
         if (_currentPhase != GamePhase.Phase3 || _bossFlowStage != BossFlowStage.Rules)
@@ -656,6 +738,7 @@ public class PhaseManager : MonoBehaviour
         _currentEventIndex = index;
         _eventStage = EventStage.Requested;
         Debug.Log("[PhaseManager] 請求故事事件 " + index + "（NPC 跑來求救）。", this);
+        OnStoryStateChanged?.Invoke(index, StoryState.Requested);
         OnStoryEventRequested?.Invoke(index);
     }
 
@@ -779,7 +862,13 @@ public class PhaseManager : MonoBehaviour
             return;
         }
 
-        // 教學與三個事件都視為已完成
+        // 教學與三個事件都視為已完成（先記下原本的狀態，等一下對有改變的故事觸發 OnStoryStateChanged）
+        StoryState[] statesBefore = new StoryState[StoryEventCount];
+        for (int i = 0; i < StoryEventCount; i++)
+        {
+            statesBefore[i] = GetStoryState(i);
+        }
+
         _isInEventGap = false;
         _eventGapIndex = -1;
         _eventGapRemaining = 0f;
@@ -790,6 +879,13 @@ public class PhaseManager : MonoBehaviour
         _currentEventIndex = StoryEventCount - 1;
         _eventStage = EventStage.Completed;
         _hasTreasureMap = true;
+        for (int i = 0; i < StoryEventCount; i++)
+        {
+            if (statesBefore[i] != StoryState.Completed)
+            {
+                OnStoryStateChanged?.Invoke(i, StoryState.Completed);
+            }
+        }
 
         // 淨化 60% 並鎖住（會觸發 60% 里程碑）
         gameManager.LockPurificationForPhase3();
@@ -835,6 +931,7 @@ public class PhaseManager : MonoBehaviour
     private void RequestRulesIntro()
     {
         _bossFlowStage = BossFlowStage.Rules;
+#pragma warning disable 618 // 舊規則視窗流程，A27 移除
         if (OnRulesIntroRequested == null)
         {
             Debug.Log("[PhaseManager] 沒有規則介紹視窗（沒有人監聽 OnRulesIntroRequested），直接開始 BOSS 戰。", this);
@@ -842,6 +939,7 @@ public class PhaseManager : MonoBehaviour
             return;
         }
         OnRulesIntroRequested.Invoke();
+#pragma warning restore 618
     }
 
     /// <summary>

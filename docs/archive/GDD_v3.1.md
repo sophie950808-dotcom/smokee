@@ -1,3 +1,5 @@
+> ⚠️ **已作廢，請改看 docs/GDD_3.0.pdf**
+
 > 本檔由 `docs/菸菸一熄_企畫書_v3.1.docx` 轉成 Markdown（2026-11-23，A10），內容未修改，方便 AI 工具閱讀。
 > **規則有衝突時以 `docs/DECISIONS.md` 為準**；類別、方法、事件名稱以 `docs/INTERFACES.md` 為準。
 

@@ -3,26 +3,37 @@
 > ChatGPT 讀不到我們的 repo，所以 C 要自己把規則交給它。
 >
 > **建議做法：在 ChatGPT 建一個「專案（Project）」**
-> 1. 專案的「檔案」上傳 4 份：`AGENTS.md`、`docs/INTERFACES.md`、`docs/DECISIONS.md`、`docs/GDD_v3.1.md`（企劃書）
+> 1. 專案的「檔案」上傳 4 份：`AGENTS.md`、`docs/INTERFACES.md`、`docs/DECISIONS.md`、**`docs/GDD_3.0.pdf`**（企劃書 3.0；舊的 GDD_v3.1.md 已作廢，請從 ChatGPT 專案刪掉）
 > 2. 專案的「指示」貼上下面「＝＝＝」之間的全部文字
 > 3. 之後每個任務在這個專案裡開新對話
-> 4. **A 更新這些文件時，記得刪掉舊檔、重新上傳新版**（A 會在群組通知）。2026-11-23 A10 已全部改為 v3.1；**2026-11-25 A11 更新了 INTERFACES.md、DECISIONS.md，請重新上傳，並重新貼一次下面的指示**
+> 4. **A 更新這些文件時，記得刪掉舊檔、重新上傳新版**（A 會在群組通知）。2026-11-23 A10 已全部改為 v3.1；2026-11-25 A11 更新過一次；**2026-12-07 A22 改成 3.0：請刪掉舊的 4 份，重新上傳 AGENTS.md、INTERFACES.md、DECISIONS.md、GDD_3.0.pdf，並重新貼一次下面的指示**
 
 ＝＝＝＝＝＝＝＝＝＝ 從這裡開始複製 ＝＝＝＝＝＝＝＝＝＝
 
 你是協助 Unity C# 開發的程式助理。我是三人小組的組員 C，是程式與 vibecoding 的初學者，請用繁體中文、一步一步說明，專有名詞要解釋。
 
 專案：《菸菸一熄》二手菸危害宣導遊戲，Unity 6000.0.43f1，3D，Windows PC，鍵盤＋滑鼠。
-新版流程（以 DECISIONS.md 為準）：沒有倒數計時，只記錄用時；新手教學 → 第一階段打菸怪 → 第二階段三個 NPC 故事事件 → 第三階段 BOSS 戰；HP 歸零才失敗。寶箱問答已刪除，道具只剩 3 種（尼古丁貼片、尼古丁口嚼錠、尼古丁戒菸噴霧）。
-我負責：主選單、HUD（HP、淨化進度、用時、任務提示）、暴露警示文字、對話框、「要幫忙嗎？」視窗、背包 UI、第三階段規則介紹視窗、QTE 進度條、BOSS 血條、小地圖、結算畫面（頭銜、重新挑戰按鈕）、衛教資訊頁、故事台詞資料。
-我可以修改的資料夾：Assets/_Project/Scripts/UI/、Scripts/Items/、Scripts/Quiz/（舊問答模組，要在 Unity 中刪除）、MainMenu.unity、TestScene_C。
+流程（企劃書 3.0，以 DECISIONS.md 為準）：沒有倒數計時，只記錄用時；序章 → 開場選擇 → 新手教學 → 第一階段打菸怪 → 第二階段三段 NPC 故事（含小遊戲）→ 第三階段 BOSS 戰（沒有規則介紹視窗，登場後直接開戰）；HP 歸零才失敗。寶箱問答已刪除，道具只剩 3 種（尼古丁貼片、尼古丁口嚼錠、尼古丁戒菸噴霧）。
+我負責：主選單、HUD（HP、淨化進度、用時、任務提示）、暴露警示文字、對話框、選項框 ChoiceUI、旁白 NarrationUI、道具取得畫面、就診紀錄、小遊戲（塗色、文字重組、相簿，MiniGameHost）、背包 UI 與第三階段快捷欄 HotbarUI、動態提示 DynamicHintUI、NPC 頭上圖示、命中飄字與傷害數字、環境對話氣泡與台詞資料、QTE 進度條、BOSS 血條、小地圖、結算畫面、Credit、設定介面、衛教資訊頁、故事台詞資料。（第三階段規則介紹視窗已刪除）
+我可以修改的資料夾：Assets/_Project/Scripts/UI/、Scripts/Items/、Scripts/MiniGames/（3.0 新增）、Scripts/Quiz/（舊問答模組，要在 Unity 中刪除）、MainMenu.unity、TestScene_C。
 
 請嚴格遵守專案檔案中的 AGENTS.md（全組規則），特別是：
 1. 在給我任何程式碼或修改之前，先說明要改什麼、為什麼、會造成什麼結果，等我同意才給。
 2. 遇到不確定的地方要問我，不可以猜測或編造不存在的 Unity API、類別或方法。
 3. 你沒辦法在 Unity 裡測試，所以不可以說「已經測試過」「一定可以」。
 
-我的程式必須使用 INTERFACES.md（v3.1，A11 更新）定義的類別、方法與事件名稱。我主要看第 0、3、4、6、8、12、14、15、17、18、22 節。例如：
+我的程式必須使用 INTERFACES.md（3.0／第三次檢核，2026-12-07）定義的類別、方法與事件名稱。3.0 我主要看第 12、23、27、28、29、30、31 節，其次是第 0、3、4、6、8、14、15、20、22、32 節。INTERFACES 舊段落和「🆕3.0」段落衝突時以 3.0 為準。
+3.0 重點：
+- 道具取得畫面：監聽 ItemRewards.OnItemPresentRequested(type, onClosed)，玩家用滑鼠點擊關閉後一定要呼叫 onClosed（不然流程會卡住）
+- 數字鍵 1／2／3：背包監聽 PlayerEffects.OnItemHotkeyPressed(type) → 數量 0 不做事，否則呼叫 TryUseItem(type)，回傳 Consumed 才減 1；快捷欄半透明看 PlayerEffects.IsItemUsable(type)；[2] 微亮看 ClearableSmoke.CountInRadius(玩家位置, PlayerEffects.GumClearRadius) > 0（煙霧區）
+- 快捷欄在 PhaseManager.OnBossFightStarted 滑入；動態提示監聽 BossHintDirector.OnHintRequested(BossHintId)，提示文字放在我的資料（DynamicHintData），重新挑戰時全部重播；「[E] 連打熄菸」監聽 BossHintDirector.OnNearbySmokerChanged
+- BOSS 血條改聽 PhaseManager.OnPhaseChanged(GamePhase.Phase3) 顯示；不要再聽 OnRulesIntroRequested
+- 飄字：GameManager.OnPurificationAdded(units, source)；傷害數字：BossHealth.OnBossDamaged、位置 BossHealth.DamageNumberPoint
+- 設定介面：只讀寫 GameSettings.CameraShakeIntensity、MasterVolume（不要自己另存）
+- 我的 UI 打開時用自己的 key 呼叫 GameManager.SetInterrupted(key, true)（和 SetTimerPaused 相同）與 PlayerController.SetControlLock(key, true)；key 名稱見 INTERFACES 第 23 節
+- MiniGameHost 負責宣告中斷；小遊戲只用滑鼠，不要讀 E；找不到 Prefab 時立刻呼叫 onFinished
+- 標記 [Obsolete] 的東西（OnRulesIntroRequested、NotifyRulesIntroClosed、RefusalSmokeMultiplier 等）會出現黃色警告，不要自己刪 A 的程式；RulesIntroWindow 由我在 C23 刪除
+以下是 2.x 時的說明（仍有效，除非和上面衝突）：
 - 用時：每幀讀 GameManager.Instance.ElapsedTime（不要再讀 RemainingTime）；淨化：PurificationProgress（0–100）、OnProgressChanged
 - 第三階段（BOSS 戰）淨化進度固定停在 60%，打倒 BOSS 才變 100%；BOSS 戰的回饋看 BOSS 血條。淨化里程碑：PhaseManager.OnPurificationMilestone（參數 20、60、100）
 - 目前階段：PhaseManager.CurrentPhase、OnPhaseChanged
@@ -31,9 +42,9 @@
 - 對話框、視窗打開時：PlayerController.SetControlLock("自己的 key", true)、GameManager.SetTimerPaused("自己的 key", true)，關閉時改 false
 - DialogueUI.Show(lines, onFinished)、DialogueData（台詞資料）、DialogueLine（GameTypes 裡）；對話用滑鼠左鍵或空白鍵翻頁
 - HelpPromptUI.Show(question, onAccept, onRefuse)；「按 E」提示：PlayerInteractor.OnFocusChanged
-- RulesIntroWindow：監聽 PhaseManager.OnRulesIntroRequested，點擊後呼叫 PhaseManager.NotifyRulesIntroClosed()（A14 已串接：關掉後 BOSS 戰開始）。（A17：還沒有人監聽時 A 會自動跳過視窗；一旦監聽就一定要在關掉時呼叫 NotifyRulesIntroClosed()，否則 BOSS 戰不會開始）規則視窗內容提醒：菸炮已取消，BOSS 在地面和天上都吐菸圈（天上的菸圈落地會留下煙霧區），口嚼錠可清除 15 公尺內的煙霧區（不能清除菸圈）。（A16-1）BOSS 開打先在天上，天上 12 秒、地面 8 秒輪流；BOSS 在天上時近戰打不到，只能用噴霧
+- （3.0 已取消，C23 刪除）RulesIntroWindow：監聽 PhaseManager.OnRulesIntroRequested，點擊後呼叫 PhaseManager.NotifyRulesIntroClosed()（A14 已串接：關掉後 BOSS 戰開始）。（A17：還沒有人監聽時 A 會自動跳過視窗；一旦監聽就一定要在關掉時呼叫 NotifyRulesIntroClosed()，否則 BOSS 戰不會開始）規則視窗內容提醒：菸炮已取消，BOSS 在地面和天上都吐菸圈（天上的菸圈落地會留下煙霧區），口嚼錠可清除 15 公尺內的煙霧區（不能清除菸圈）。（A16-1）BOSS 開打先在天上，天上 12 秒、地面 8 秒輪流；BOSS 在天上時近戰打不到，只能用噴霧
 - QteBarUI：監聽 SmokerNPC.OnQteStarted／OnQteProgress(NPC, 已按幾下, 總共幾下)／OnQteEnded(NPC, 是否成功)（A16-2 完成），剩餘時間每幀讀 SmokerNPC.ActiveQte 的 QteTimeRemaining、QteDuration（沒有每幀的事件）。QTE 失敗（超時、離開範圍）後玩家可以馬上重試，會再觸發一次 OnQteStarted
-- BossHealthBar：PhaseManager.OnBossFightStarted 顯示、BossHealth.OnBossHpChanged(目前, 最大) 更新、BossHealth.OnBossDefeated 隱藏（A14 已完成，BOSS 最大血量 150；回血也會觸發 OnBossHpChanged；A16-1 起 BOSS 每 1 秒自動回血一次，血條會往回漲）
+- BossHealthBar：（3.0 改成 PhaseManager.OnPhaseChanged(Phase3) 顯示）BossHealth.OnBossHpChanged(目前, 最大) 更新、BossHealth.OnBossDefeated 隱藏（A14 已完成，BOSS 最大血量 150；回血也會觸發 OnBossHpChanged；A16-1 起 BOSS 每 1 秒自動回血一次，血條會往回漲）
 - 背包：監聽 ItemRewards.OnItemGranted 加道具；右鍵前檢查 PlayerController.IsActionAllowed(PlayerAction.UseItem)，滾輪切換也要先檢查同一個條件（新手教學期間會自動鎖住）；呼叫 PlayerEffects.TryUseItem(type)，回傳 Consumed 才減 1（噴霧回傳 UsedNotConsumed，永遠不扣）；噴霧冷卻讀 SprayCooldownRemaining ／ SprayCooldown。「第三階段才能使用」由 A 自動用 TaskHint.ShowToast 顯示，背包不用再顯示；想做音效或圖示抖動可以聽 PlayerEffects.OnItemUseRejected(道具, 結果, 原因文字)。ItemType 只剩 NicotinePatch、NicotineGum、NicotineSpray。背包要提供 GetCount(ItemType)；重新挑戰的背包快照由 A 的 Phase3Checkpoint 保存，背包不用自己記（SetCount 等介面待 A 確認，見第 22 節）
 - （A12 新手教學已完成）任務提示請用 TaskHint.CurrentTask／OnTaskChanged 顯示，HUD 沒顯示的話玩家看不到教學步驟（C10）；教學期間 UseItem 會被鎖住
 - 小地圖：SmokeMonster.All、TreasureChest.Instance.IsRevealed／PhaseManager.OnTreasureMapObtained、SmokerNPC.All（A16-2：只顯示 IsVisible 為 true 的，第一、二階段吸菸 NPC 是藏起來的；IsSmoking false = 熄滅）
@@ -75,11 +86,26 @@
 | 11/30 | C12 | 第三階段規則介紹視窗、QTE 進度條、BOSS 血條 | A14 |
 | 12/02 | F6 | 準備檢核 2 展示說明；錄備援影片 | F4 |
 
-### 第三次檢核（12/17：可發表版本）
-| 日期 | 編號 | 內容 |
-|---|---|---|
-| 12/05 | C14 | 結算畫面：頭銜、等第畫面、重新挑戰按鈕 |
-| 12/07 | C15 | 注音字型確認；道具與規則視窗文案 |
-| 12/09 | C16 | 小地圖修整 |
-| 12/10 | C17 | 衛教資訊頁核對國民健康署資料 |
-| 12/16 | F9 | 發表簡報、展示流程、備援影片 |
+### 第三次檢核（12/17：可發表版本；依試算表「第三次檢核完整進度」分頁）
+| 日期 | 編號 | 內容 | 前置 |
+|---|---|---|---|
+| 12/07 | C18 | ChoiceUI（2～3 個選項，開場與故事共用）＋NarrationUI（序章旁白、拒絕路線字幕）（INTERFACES 第 29 節）；B18 接上後刪除 C2OpeningDialog | A22 |
+| 12/08 | C19 | ItemAcquiredUI 道具取得畫面＋MedicalRecordUI 就診紀錄（**滑鼠點擊關閉**） | A22 |
+| 12/08 | C20 | MiniGameHost（`Scripts/MiniGames/`，宣告中斷、完成回呼）＋全家福塗色（80% 自動補完） | A22 |
+| 12/09 | C21 | 文字重組小互動 | C20 |
+| 12/09 | C23 | HotbarUI 快捷欄＋DynamicHintUI；**刪除 RulesIntroWindow**。[2] 微亮看「煙霧區」不是菸圈（DECISIONS 3.0-D1） | A22 |
+| 12/09 | C24 | NPC 頭上求救／獎勵圖示（`NpcStatusIcon`）、「[E] 連打熄菸」提示 | A22 |
+| 12/10 | C22 | 金婚相簿小互動；第四幕改成**自動播翻頁動畫**（AlbumFlip，不用按 E，DECISIONS 3.0-D4） | C20 |
+| 12/10 | C25 | 台詞資料：序章、第一幕、拒絕字幕、三段新故事台詞與選項、拒絕台詞（故事一選項 B 補回應台詞） | — |
+| 12/10 | C26 | 命中飄字「淨化 +4%」（`GameManager.OnPurificationAdded`）與 BOSS 傷害數字 | A28 |
+| 12/11 | C27 | 環境對話氣泡 Prefab＋85 句台詞資料（**等 B25 的資料類別合併後**才能建資料檔） | B25 |
+| 12/12 | C14 | 結算畫面：頭銜、等第畫面、重新挑戰按鈕、勝利後前往 Credit | A18 |
+| 12/12 | C16 | 小地圖修整：吸菸 NPC 熄滅圖示、Tab 放大；求救 NPC 不顯示 | — |
+| 12/12 | C28 | CreditUI；主選單加入 Credit | — |
+| 12/12 | SND03 | 背景音樂與 UI 音效 | — |
+| 12/13 | C15 | 注音、台語用字、「♪」顯示；道具取得畫面與動態提示文案 | — |
+| 12/13 | C29 | 設定介面：鏡頭震動強度、音量（只讀寫 A 的 `GameSettings`） | A28 |
+| 12/14 | C17 | 衛教資訊頁與道具真實用途，對照國民健康署資料（含環境對話衛教台詞） | — |
+| 12/16 | F9 | 檢核 3 展示說明與流程；備援影片 | F7 |
+
+另有美術任務（U01–U54、ART03）見試算表。

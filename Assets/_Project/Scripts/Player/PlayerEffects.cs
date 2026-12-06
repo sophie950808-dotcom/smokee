@@ -99,6 +99,15 @@ public class PlayerEffects : MonoBehaviour
     /// <summary>口嚼錠使用時觸發。參數：中心、半徑、清掉幾個。B 可以播特效（也可以聽 ClearableSmoke.OnCleared）。</summary>
     public event Action<Vector3, float, int> OnGumUsed;
 
+#pragma warning disable 67 // A26 才會觸發
+    /// <summary>
+    /// （3.0）玩家按下數字鍵 1／2／3 時觸發（1 = 貼片、2 = 口嚼錠、3 = 噴霧）。參數：道具種類。
+    /// C 的 Inventory 監聽：檢查數量 → 呼叫 TryUseItem → 回傳 Consumed 才扣 1（和右鍵相同）。
+    /// 【A26 完成】數字鍵讀取還沒做，目前不會觸發。
+    /// </summary>
+    public event Action<ItemType> OnItemHotkeyPressed;
+#pragma warning restore 67
+
     private void Awake()
     {
         _playerController = GetComponent<PlayerController>();
@@ -149,6 +158,32 @@ public class PlayerEffects : MonoBehaviour
 
             default:
                 return Reject(type, ItemUseResult.Failed, _failedMessage, false);
+        }
+    }
+
+    /// <summary>
+    /// （3.0）這個道具「現在」能不能用（不看背包數量）。C 的快捷欄用來把格子變灰。
+    /// 會檢查：操作沒被鎖、沒有中斷、遊戲沒結束；貼片與口嚼錠要第三階段；噴霧要冷卻結束；貼片要沒滿血。
+    /// </summary>
+    public bool IsItemUsable(ItemType type)
+    {
+        if (!CanUseNow())
+        {
+            return false;
+        }
+
+        switch (type)
+        {
+            case ItemType.NicotinePatch:
+                return IsPhase3ItemAvailable
+                    && _playerHealth != null
+                    && _playerHealth.CurrentHp < _playerHealth.MaxHp;
+            case ItemType.NicotineGum:
+                return IsPhase3ItemAvailable;
+            case ItemType.NicotineSpray:
+                return SprayCooldownRemaining <= 0f;
+            default:
+                return false;
         }
     }
 

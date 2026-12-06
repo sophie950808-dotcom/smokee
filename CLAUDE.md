@@ -13,7 +13,7 @@
 見 `AGENTS.md` 第四節。A 是唯一可以改共用文件、`ProjectSettings/`、`Packages/` 的人，但**改之前一樣要先問 A、說明結果、等同意**。
 
 ## A 的任務清單（分工表）
-完整分工與每天的任務見 Google 試算表「煙煙一息 分工大表」；規格見 `docs/DECISIONS.md` 與企畫書 `docs/GDD_v3.1.md`。
+完整分工與每天的任務見 Google 試算表「煙煙一息 分工大表」；規格見 `docs/DECISIONS.md` 與企畫書 `docs/GDD_3.0.pdf`（舊的 `GDD_v3.1.md` 已移到 `docs/archive/`，作廢）。
 第一次檢核的 A1–A9、I1 已完成。A10（2026-11-23）：INTERFACES／DECISIONS 改為 v3.1，A 的新類別空殼已建立（`PhaseManager`、`TutorialManager`、`TaskHint`、`ItemRewards`、`TreasureChest`、`Scripts/Boss/` 4 支），舊介面標記 `[Obsolete]`；各空殼的完成任務標在程式註解「【Axx 完成】」。
 
 ### 第二次檢核（12/03：整局可從頭玩到尾）
@@ -30,15 +30,30 @@
 | 12/01 | I3 | 合併確認、串接所有介面、修編譯錯誤 | 全部 |
 | 12/02 | F4 | 修正阻斷流程的錯誤；開發者快捷鍵跳到第三階段 | T2 |
 
-### 第三次檢核（12/17：可發表版本）
-| 日期 | 編號 | 內容 |
-|---|---|---|
-| 12/04 | A18 | ScoreCalculator：用時分、等第與頭銜 |
-| 12/05 | A19 | 從第三階段重新挑戰（HP 與道具快照、用時累計） |
-| 12/07 | A20 | BOSS、QTE、煙霧擴大數值整理成 Inspector 參數 |
-| 12/09 | A21 | 修正檢核 2 回饋的問題 |
-| 12/11 | I5 | 合併確認、串接、修編譯錯誤 |
-| 12/15 | F7 | 修正阻斷流程的錯誤；凍結介面 |
+### 第三次檢核（12/17：可發表版本；依試算表「第三次檢核完整進度」分頁）
+A22（2026-12-07）：依企劃書 3.0 改寫 INTERFACES／DECISIONS（3.0），A 的新成員與空殼已建立（`GameSettings`、`HitFeedback`、`CameraShake`、`BossHintDirector`；GameManager、PhaseManager、RouteManager、ItemRewards、PlayerEffects、PlayerAttack、BossHealth、ClearableSmoke 新增成員），舊介面標 `[Obsolete]`；完成任務標在程式註解「【Axx 完成】」。
+
+| 日期 | 編號 | 內容 | 前置 |
+|---|---|---|---|
+| 12/07 | A22 | 依企劃書 3.0 更新 INTERFACES、DECISIONS，建立 A 的介面空殼 | — |
+| 12/08 | A23 | GameManager 中斷狀態：對話、小互動、道具取得畫面、傳送期間暫停用時、暴露值與環境對話 | A22 |
+| 12/08 | A24 | 淨化改故事完成制（每段 +100）；故事三 3 隻菸怪 0；空檔 20 秒、清完提前 | A22 |
+| 12/09 | A25 | 拒絕機制新版暴露規則（故事二、三）：全城每秒 +2、中斷時停；取代 A15 煙霧擴大；補生成菸怪 `Group = Refusal` | A22 |
+| 12/09 | A26 | PlayerEffects 數字鍵 1／2／3、「此道具將於第三階段使用」；DevHotkeys 改 Shift + 1／2／3 | A22 |
+| 12/09 | A27 | BOSS 登場流程改版：取消規則介紹視窗，登場後直接開戰；寶箱改成道具取得畫面關掉後才進第三階段 | A22 |
+| 12/10 | A28 | HitFeedback／CameraShake：命中頓幀、鏡頭震動、玩家受擊閃紅；PlayerAttack.OnHitResolved | A22 |
+| 12/10 | A29 | BossHintDirector：動態提示的觸發條件、次數、冷卻（重新挑戰全部重播，DECISIONS 3.0-D12） | A22 |
+| 12/10 | I5 | 第一波合併確認：序章、三段新故事、拒絕機制、快捷欄與動態提示，修編譯錯誤 | A23–A29、B18–B24、C18–C26 |
+| 12/11 | A18 | ScoreCalculator：用時分、等第與頭銜 | — |
+| 12/11 | A21 | 修正檢核 2 回饋與測試記錄中的問題 | — |
+| 12/11 | SND01 | 音效：打擊、揮空、受擊、菸怪消散、QTE、噴霧 | — |
+| 12/12 | A19 | 從第三階段重新挑戰（HP 與道具快照、用時累計、血量分取最後一次） | — |
+| 12/13 | A20 | BOSS、QTE（2 秒 8 次）、拒絕機制、打擊回饋、環境對話數值整理成 Inspector 參數並平衡 | — |
+| 12/13 | A30 | 開發者工具：跳到任一故事、第三階段、調整 HP | — |
+| 12/14 | I7 | 第二波合併確認：環境 NPC、Credit、設定、結算頭銜、BOSS 正式外觀、重新挑戰，修編譯錯誤 | T3、A18–A21、A30、B14–B17、B25–B27、C14–C17、C27–C29、SND01–03 |
+| 12/16 | F7 | 修正阻斷流程的錯誤；凍結介面，打上 release 標記 | T4 |
+
+另有美術任務（D01、D03–D12、P01–P10、V05、V07、V11–V14、ANI01–09、ANI15、ART01）見試算表。
 
 ## A 的測試場景
 `Assets/_Project/Scenes/TestScene_A.unity`（不要動 GameScene）
