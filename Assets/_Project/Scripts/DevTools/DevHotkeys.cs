@@ -36,6 +36,8 @@ public class DevHotkeys : MonoBehaviour
         "\\ 在玩家前方生成一隻菸怪\n" +
         "── 寶箱（A17）──\n" +
         "O 直接打開寶箱　P 淨化設為 59.9%（599）\n" +
+        "── 中斷狀態（A23）──\n" +
+        "I 測試中斷 A 開／關　U 測試中斷 B 開／關（任何狀態都可以按）\n" +
         "= 重新開始（重新載入場景，和暫停選單的「重新開始」相同）";
 
     [Tooltip("F9 每次扣多少 HP")]
@@ -56,9 +58,30 @@ public class DevHotkeys : MonoBehaviour
     [Tooltip("\\ 鍵生成在玩家前方幾公尺")]
     [SerializeField] private float _devMonsterSpawnDistance = 3f;
 
+    private const string DevInterruptKeyA = "DevTestA";
+    private const string DevInterruptKeyB = "DevTestB";
+
     private PlayerHealth _playerHealth;
     private PlayerEffects _playerEffects;
     private PlayerController _playerController;
+
+    /// <summary>A23：開關一個測試用的中斷 key（已在中斷清單裡就解除，否則申請）。</summary>
+    private void ToggleDevInterrupt(GameManager gameManager, string key)
+    {
+        bool isOn = false;
+        foreach (string existing in gameManager.InterruptKeys)
+        {
+            if (existing == key)
+            {
+                isOn = true;
+                break;
+            }
+        }
+
+        gameManager.SetInterrupted(key, !isOn);
+        Debug.Log("[DevHotkeys] 測試中斷「" + key + "」" + (isOn ? "解除" : "開啟") + "，目前"
+                  + (gameManager.IsInterrupted ? "中斷中" : "沒有中斷") + "。", this);
+    }
 
     private void Update()
     {
@@ -75,6 +98,16 @@ public class DevHotkeys : MonoBehaviour
             Debug.Log("[DevHotkeys] 重新開始（GameManager.RestartToOpening）。", this);
             gameManager.RestartToOpening();
             return;
+        }
+
+        // A23：I／U 開關測試用中斷（任何狀態都可以，含 Esc 暫停中）
+        if (keyboard.iKey.wasPressedThisFrame)
+        {
+            ToggleDevInterrupt(gameManager, DevInterruptKeyA);
+        }
+        if (keyboard.uKey.wasPressedThisFrame)
+        {
+            ToggleDevInterrupt(gameManager, DevInterruptKeyB);
         }
 
         if (gameManager.State == GameState.Opening)

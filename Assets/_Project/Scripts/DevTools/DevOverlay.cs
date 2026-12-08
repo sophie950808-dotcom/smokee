@@ -136,9 +136,10 @@ public class DevOverlay : MonoBehaviour
             ? RouteManager.Instance.ChosenRoute.ToString()
             : "N/A（沒有 RouteManager）";
 
-        string timerPauseText = gameManager.IsTimerPaused
-            ? "暫停中（" + string.Join("、", new List<string>(gameManager.TimerPauseKeys)) + "）"
-            : "計時中";
+        string timerPauseText = gameManager.State == GameState.Paused
+            ? "Esc 暫停中"
+            : (gameManager.IsInterrupted ? "停止（中斷中）" : "計時中");
+        string interruptText = GetInterruptText(gameManager);
 
         string currentTask = TaskHint.CurrentTask;
 
@@ -150,6 +151,7 @@ public class DevOverlay : MonoBehaviour
                 + "（" + gameManager.PurificationProgress.ToString("F1") + "%）"
                 + (gameManager.IsPurificationLocked ? "【第三階段鎖定】" : "") + "\n" +
             "用時：" + FormatTime(gameManager.ElapsedTime) + "　" + timerPauseText + "\n" +
+            interruptText +
             "任務提示：" + (string.IsNullOrEmpty(currentTask) ? "（無）" : currentTask) + "\n" +
             "第三階段快照：" + (Phase3Checkpoint.HasSnapshot ? Phase3Checkpoint.Snapshot.ToString() : "（無）") + "\n" +
             "HP：" + hpText + "\n" +
@@ -167,6 +169,22 @@ public class DevOverlay : MonoBehaviour
         GUIContent content = new GUIContent(text);
         Vector2 size = _style.CalcSize(content);
         GUI.Box(new Rect(Mathf.Max(10f, Screen.width - size.x - 10f), 10f, size.x, size.y), content, _style); // I3：放右上角
+    }
+
+    /// <summary>A23：是否中斷中、每個中斷 key 已持續幾秒（Esc 暫停的時間不算）。</summary>
+    private static string GetInterruptText(GameManager gameManager)
+    {
+        if (!gameManager.IsInterrupted)
+        {
+            return "中斷：否\n";
+        }
+
+        List<string> parts = new List<string>();
+        foreach (string key in gameManager.InterruptKeys)
+        {
+            parts.Add(key + " " + gameManager.GetInterruptDuration(key).ToString("F1") + " 秒");
+        }
+        return "中斷中：" + string.Join("、", parts) + "\n";
     }
 
     private static string GetPhaseText()

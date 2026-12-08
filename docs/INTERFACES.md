@@ -20,7 +20,8 @@
 | 檔案 | 成員 | 狀態 |
 |---|---|---|
 | `Core/GameTypes.cs` | `StoryState`、`MiniGameType`、`BossHintId`、`PurificationSource`、`NpcIconState`、`HitInfo`、`MonsterGroup.Refusal` | ✅ 可用 |
-| `Core/GameManager.cs` | `IsInterrupted`、`SetInterrupted`、`OnInterruptChanged`、`InterruptKeys`、`OnPurificationAdded`、`AddPurification(int, PurificationSource)` | ✅ 可用（故事完成的 +100 在 A24） |
+| `Core/GameManager.cs` | `IsInterrupted`、`SetInterrupted`、`OnInterruptChanged`、`InterruptKeys`、`OnPurificationAdded`、`AddPurification(int, PurificationSource)`；🆕A23 `GetInterruptDuration` | ✅ 可用（故事完成的 +100 在 A24；中斷防呆 ✅A23） |
+| 🆕A23 `Core/InterruptWhileActive.cs` | 掛上去：物件啟用就中斷、停用就解除（第 23 節） | ✅ 可用 |
 | `Core/PhaseManager.cs` | `GetStoryState`、`IsStoryCompleted`、`CompletedStoryCount`、`CanRefuse`、`OnStoryStateChanged`、`StoryCompletedUnits` | ✅ 可用（流程改變在 A24、A27） |
 | `Core/RouteManager.cs` | `HasSeenPrologue`、`MarkPrologueSeen()`、`ClearPrologueSeen()` | ✅ 可用 |
 | `Core/ItemRewards.cs` | `Grant(type, onClosed)`、`OnItemPresentRequested` | ✅ 可用 |
@@ -1278,15 +1279,39 @@ public static class Phase3Checkpoint {
 
 ---
 
-## 23. 🆕3.0 中斷狀態 `GameManager`（擁有者：A；A22 已可用，A23 補齊各系統）
+## 23. 🆕3.0 中斷狀態 `GameManager`（擁有者：A；✅A23 完成）
 
 | 成員 | 說明 |
 |---|---|
 | 🆕3.0 `bool IsInterrupted { get; }` | 目前有沒有任何系統申請中斷。**和 `IsTimerPaused` 完全相同**（同一份 key 清單） |
 | 🆕3.0 `void SetInterrupted(string key, bool interrupted)` | **和 `SetTimerPaused(key, …)` 完全相同**。用自己的 key；所有 key 都放開才結束；同一個 key 重複申請不會疊加、也不會覆蓋別人的 key |
-| 🆕3.0 `event Action<bool> OnInterruptChanged` | 進入（true）／離開（false）中斷時。和 `OnTimerPausedChanged` 同一時間觸發 |
+| 🆕3.0 `event Action<bool> OnInterruptChanged` | 進入（true）／離開（false）中斷時。和 `OnTimerPausedChanged` 同一時間觸發。**B25 環境對話監聽這個** |
 | 🆕3.0 `IReadOnlyCollection<string> InterruptKeys { get; }` | 【開發者工具】= `TimerPauseKeys` |
+| 🆕A23 `float GetInterruptDuration(string key)` | 【開發者工具】這個 key 已經中斷幾秒（Esc 暫停不算）；沒有在中斷時回傳 0 |
 | `SetTimerPaused`／`IsTimerPaused`／`OnTimerPausedChanged`／`TimerPauseKeys` | **保留、不加 Obsolete**（DECISIONS 3.0-D8）。新程式請用新名稱 |
+
+**🆕A23 防呆（Console 黃字，不會報錯）**
+- 同一個 key 中斷超過 **60 秒**（GameManager Inspector「中斷狀態防呆」可調，Esc 暫停的時間不算）→ 印一次警告，寫出 key。遊戲結束（`Ended`）後不檢查；Inspector「不檢查的 key」預設只有 `"BossDefeated"`。
+- 解除一個沒有在中斷的 key（重複解除、key 打錯）→ 印警告。**舊名稱 `SetTimerPaused` 也會**。請只在自己真的申請過之後才解除。
+- key 是空字串 → 印警告並忽略。
+- 重新載入場景時 GameManager 是新的，所有 key 自動清空。
+
+### 🆕A23 輔助元件 `InterruptWhileActive` `Scripts/Core/InterruptWhileActive.cs`（擁有者：A）
+掛在任何 GameObject 上：**物件啟用 → 自動申請中斷；停用或刪除 → 自動解除**。key 自動產生（`前綴#唯一編號`，前綴預設是物件名稱，Inspector「Key Label」可改），不會和別人重複。
+
+| 成員 | 說明 |
+|---|---|
+| `string Key { get; }` | 這個元件用的 key |
+| `bool IsInterrupting { get; }` | 現在是否真的在中斷中 |
+
+| 情況 | 用哪個 |
+|---|---|
+| 中斷期間 = 某個物件開著的期間（對話框、選項框、旁白、小互動、道具取得畫面、就診紀錄的面板；過場用的物件） | **掛 `InterruptWhileActive`**：不用寫程式、不會忘記解除 |
+| 中斷期間和物件開關不一致（傳送協程只有淡入淡出那幾秒、要等這一幀結束才解除、同一個物件一直開著但要中斷好幾次） | **直接呼叫 `SetInterrupted(自己的 key, true／false)`** |
+
+- 只負責中斷，**不會鎖玩家操作、不會解鎖游標**：那兩件事照舊用 `PlayerController.SetControlLock(自己的 key, true)`。
+- 面板一開始就是啟用狀態，在場景載入時就會中斷；只在需要的時候才打開。
+- 同一個系統不要「掛元件」又「自己呼叫」，選一種就好。
 
 **中斷期間會停的東西**（現有程式已經全部看 `IsTimerPaused`，所以 A23 只要補缺的）：
 | 系統 | 中斷時 | 現況 |
@@ -1297,7 +1322,7 @@ public static class Phase3Checkpoint {
 | 空檔 20 秒倒數 | 停 | ✅ 已有 |
 | BOSS（狀態計時、菸圈、回血）、QTE 倒數 | 停 | ✅ 已有 |
 | E 互動、使用道具、數字鍵 | 沒反應 | ✅ 已有（數字鍵 A26 照同一個條件） |
-| 環境對話 | 不觸發、已顯示的淡出 | 🆕3.0 B25 讀 `IsInterrupted` |
+| 環境對話 | 不觸發、已顯示的淡出 | 🆕3.0 B25 讀 `IsInterrupted`、監聽 `OnInterruptChanged` |
 | 動態提示的冷卻 | 停 | 🆕3.0 A29 |
 
 **誰申請、用什麼 key**（每個系統自己的 key，不共用）：
@@ -1310,10 +1335,12 @@ public static class Phase3Checkpoint {
 | 🆕3.0 `"MiniGame"` | C MiniGameHost | 小互動 |
 | 🆕3.0 `"ItemAcquired"` | C ItemAcquiredUI | 道具取得畫面 |
 | 🆕3.0 `"MedicalRecord"` | C MedicalRecordUI | 就診紀錄 |
-| `"Teleport"` | B StoryTeleporter | 淡入淡出傳送 |
+| `"Teleport"` | B StoryTeleporter | 淡入淡出傳送（🆕A23 檢查：StoryTeleporter 目前**還沒**申請，請 B 補上） |
 | `"Cutscene"` | B | 過場（BOSS 登場、結局、故事中的演出） |
 | 🆕3.0 `"Prologue"` | B PrologueSequence | 序章、第一幕（Opening 狀態本來就不計時，這個 key 讓環境對話也停） |
 | `"BossDefeated"` | A GameManager | 打倒 BOSS 後（結局期間） |
+| 🆕A23 `"DevTestA"`、`"DevTestB"` | A DevHotkeys（I、U 鍵） | 開發者測試用 |
+| 🆕A23 `物件名稱#編號` | 掛了 `InterruptWhileActive` 的物件 | 物件啟用期間（上面的固定 key 可以改成掛元件，DevOverlay 會顯示自動 key） |
 
 - 中斷期間 C 的 UI 照常用 `PlayerController.SetControlLock(自己的 key, true)` 鎖操作、解鎖游標（兩件事分開申請，和現在一樣）。
 - Esc 暫停選單是另一件事（`Time.timeScale = 0`、`State == Paused`），不算中斷；需要「暫停或中斷都停」的系統兩個都要看。

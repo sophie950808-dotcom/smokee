@@ -22,6 +22,7 @@
 - **B 要和 A 確認的**：① 故事步驟序列（第 25 節的 `StoryEventData`／`StoryStep`／`StoryStepType`／`StoryChoiceOption`）② 拒絕機制分工（第 26 節：生成在 A，「打不動」回饋、淡出外觀、NPC 台詞與跟隨、場景設定在 B）
 - 規則（DECISIONS 3.0）：拒絕只在故事二、三；故事一選項 B 只改台詞（兩個選項都呼叫 `ReportEventAccepted(0)`）；故事二淡入淡出傳送；空檔 20 秒、空檔 2 隻清完呼叫 `PhaseManager.NotifyEventGapMonstersCleared()` 提前（拒絕補生成的不算）；故事一、二沒有菸怪；故事三 3 隻 `MonsterGroup.StoryEvent`（淨化 0）；取消規則介紹視窗
 - 序章、第一幕期間：`GameManager.SetInterrupted("Prologue", true)`、`PlayerController.SetControlLock("Prologue", true)`；看過序章後「重新開始」、接受路線暈倒都直接跳到選擇
+- 🆕A23 中斷狀態（INTERFACES 第 23 節）：過場物件可以掛 `InterruptWhileActive`（啟用就中斷、停用就解除）；傳送這種「協程裡某幾秒」的請直接呼叫 `SetInterrupted("Teleport", true／false)`（**StoryTeleporter 目前還沒申請，請補上**）。環境對話（B25）監聽 `GameManager.OnInterruptChanged(bool)`、讀 `IsInterrupted`。解除沒申請過的 key、同一個 key 中斷超過 60 秒，Console 會跳黃字
 - 選擇、旁白、小遊戲、就診紀錄、道具取得畫面都用 **C 的 UI**（ChoiceUI、NarrationUI、MiniGameHost、MedicalRecordUI；給道具用 `ItemRewards.Grant(type, onClosed)`）。C 的類別還沒合併前不要直接呼叫，先等 C 交空殼或用 INTERFACES 的名稱寫好、等合併後再編譯
 - `SmokeMonster` 要加 `MonsterGroup Group { get; set; }`；`BossVisualFeedback` 自己跳的階段 Toast 改由 A 的 BossHintDirector 負責（I5 時確認刪除）
 - 標記 `[Obsolete]` 的東西（黃色警告）**不要自己刪**，等各自的刪除任務

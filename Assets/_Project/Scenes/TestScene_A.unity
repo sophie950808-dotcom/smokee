@@ -3313,6 +3313,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _fontSize: 18
   _startVisible: 0
+  _showCollapsedHint: 1
 --- !u!114 &1202674172
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3329,6 +3330,9 @@ MonoBehaviour:
   _playerController: {fileID: 0}
   _playerHealth: {fileID: 0}
   _exposureSystem: {fileID: 0}
+  _stuckInterruptWarningSeconds: 60
+  _stuckWarningIgnoredKeys:
+  - BossDefeated
   _devMode: 1
   _devAutoStart: 2
 --- !u!4 &1202674173
@@ -3386,6 +3390,7 @@ MonoBehaviour:
   _storyEventMonsterUnits: 210000002100000022000000
   _phase1TargetUnits: 200
   _eventGapSeconds: 40
+  _storyCompletedUnits: 100
   _refusalNpcLine: "\u518D\u9019\u6A23\u4E0B\u53BB\uFF0C\u6574\u500B\u57CE\u5E02\u90FD\u8981\u88AB\u4E8C\u624B\u83F8\u6DF9\u6C92\u4E86\u5566\u2026\u2026"
   _refusalWarning: "\u56E0\u70BA\u7121\u60C5\u5730\u62D2\u7D55\u5E6B\u5FD9\uFF0C\u57CE\u5E02\u7159\u9727\u7030\u6F2B\u2026\u2026\u518D\u9019\u6A23\u4E0B\u53BB\u6703\u6709\u751F\u547D\u5371\u96AA\uFF01"
   _refusalWarningSeconds: 4
@@ -5934,6 +5939,51 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 6115456451903345744, guid: 3207bb10217031a498cc9ede9bb64af4, type: 3}
   m_PrefabInstance: {fileID: 2089429795}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &2122279986
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2122279988}
+  - component: {fileID: 2122279987}
+  m_Layer: 0
+  m_Name: InterruptTestObj
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &2122279987
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2122279986}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 664b9c4a186a6964e8356712a912aa7b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _keyLabel: 
+--- !u!4 &2122279988
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2122279986}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 516.8797, y: 267.49854, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2144228891
 GameObject:
   m_ObjectHideFlags: 0
@@ -6076,3 +6126,4 @@ SceneRoots:
   - {fileID: 847707448}
   - {fileID: 1485905897}
   - {fileID: 168739146}
+  - {fileID: 2122279988}

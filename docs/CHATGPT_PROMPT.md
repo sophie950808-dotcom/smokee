@@ -31,6 +31,7 @@
 - 飄字：GameManager.OnPurificationAdded(units, source)；傷害數字：BossHealth.OnBossDamaged、位置 BossHealth.DamageNumberPoint
 - 設定介面：只讀寫 GameSettings.CameraShakeIntensity、MasterVolume（不要自己另存）
 - 我的 UI 打開時用自己的 key 呼叫 GameManager.SetInterrupted(key, true)（和 SetTimerPaused 相同）與 PlayerController.SetControlLock(key, true)；key 名稱見 INTERFACES 第 23 節
+- （A23）面板開著的期間就是中斷期間時，可以改成在面板根物件掛 InterruptWhileActive（啟用就中斷、停用就解除，不用自己呼叫），但還是要自己呼叫 SetControlLock；同一個面板不要「掛元件」又「自己呼叫」。解除沒申請過的 key、同一個 key 中斷超過 60 秒，Console 會跳黃字
 - MiniGameHost 負責宣告中斷；小遊戲只用滑鼠，不要讀 E；找不到 Prefab 時立刻呼叫 onFinished
 - 標記 [Obsolete] 的東西（OnRulesIntroRequested、NotifyRulesIntroClosed、RefusalSmokeMultiplier 等）會出現黃色警告，不要自己刪 A 的程式；RulesIntroWindow 由我在 C23 刪除
 以下是 2.x 時的說明（仍有效，除非和上面衝突）：
