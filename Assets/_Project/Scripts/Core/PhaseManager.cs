@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 
 /// <summary>
-/// 整局流程的導演：新手教學 → 第一階段 → 三個故事事件（40 秒空檔、拒絕幫忙）→ 寶箱 → BOSS → 結局。
+/// 整局流程的導演：新手教學 → 第一階段 → 三個故事事件（20 秒空檔、拒絕幫忙）→ 寶箱 → BOSS → 結局。
 /// 和 GameManager 放在同一個物件上，用 PhaseManager.Instance 取得。規格見 docs/INTERFACES.md 第 4 節。
 /// A 用事件通知 B、C（OnXxx）；B、C 用 ReportXxx／NotifyXxx 方法回報。
 /// 【A11】階段切換、事件順序、40 秒空檔、拒絕狀態、藏寶圖、進入第三階段（含快照）、里程碑、結局 → 勝利已完成。
@@ -10,6 +10,8 @@ using UnityEngine;
 /// 【A15】拒絕幫忙：全圖菸怪無法消除（煙霧半徑不擴大）、NPC 台詞 → 警告、換場景時清除拒絕狀態已完成。
 ///        補生成菸怪在 RefusalMonsterSpawner、全場景統一的暴露值上升在 ExposureSystem。
 /// 【A17】寶箱 → 第三階段；沒有人接登場演出／規則視窗時自動跳過；快照記下背包道具。
+/// 【A24 完成】淨化改故事完成制（每段 +100，只加一次）；菸怪淨化值改由 GameManager 依類別決定；
+///        空檔 20 秒（_storyGapSeconds），空檔菸怪清完提前結束（B 的生成器呼叫 NotifyEventGapMonstersCleared）。
 /// </summary>
 public class PhaseManager : MonoBehaviour
 {
@@ -28,28 +30,25 @@ public class PhaseManager : MonoBehaviour
     /// <summary>第三階段 BOSS 戰的開場進行到哪裡（登場演出 → 規則視窗 → 戰鬥）。</summary>
     private enum BossFlowStage { None, Intro, Rules, Fight }
 
+    // A24：各類菸怪的淨化值搬到 GameManager 的 Inspector（類別制，GameManager.GetMonsterUnits）
+
     [Header("淨化值（整數，1000 = 100%）")]
-    [Tooltip("教學菸怪每隻的淨化值（不計入，0）")]
-    [SerializeField] private int _tutorialMonsterUnits = 0;
-
-    [Tooltip("第一階段 5 隻菸怪，每隻的淨化值（4% = 40）")]
-    [SerializeField] private int _phase1MonsterUnits = 40;
-
-    [Tooltip("40 秒空檔的菸怪，每隻的淨化值（2.5% = 25；兩段各 2 隻）")]
-    [SerializeField] private int _eventGapMonsterUnits = 25;
-
-    [Tooltip("故事地點的 3 隻菸怪，依序的淨化值（一個事件共 100 = 10%）")]
-    [SerializeField] private int[] _storyEventMonsterUnits = { 33, 33, 34 };
-
     [Tooltip("第一階段淨化目標（20% = 200），達到後 NPC 跑來求救")]
     [SerializeField] private int _phase1TargetUnits = 200;
 
     [Header("故事事件")]
-    [Tooltip("一個事件結束後，幾秒後下一位 NPC 跑來求救（暫停計時期間不倒數）")]
-    [SerializeField] private float _eventGapSeconds = 40f;
+    [Tooltip("（3.0）故事一、二完成後的空檔秒數；時間到或空檔菸怪清完（先發生的為準）→ 下一位 NPC 求救。" +
+             "暫停選單、中斷期間不倒數。A24 從舊欄位 _eventGapSeconds（40）改名，場景裡存的舊值會被忽略")]
+    [SerializeField] private float _storyGapSeconds = 20f;
 
-    [Tooltip("（3.0）每段故事完成時增加的淨化值（100 = 10%）。【A24 啟用】目前還沒有加進度")]
+    [Tooltip("（3.0）每段故事完成時增加的淨化值（100 = 10%），每段只加一次")]
     [SerializeField] private int _storyCompletedUnits = 100;
+
+    [Tooltip("（3.0）故事三阿公身旁的菸怪數量（淨化 0，只用在總和檢查）")]
+    [SerializeField] private int _storyMonsterCount = 3;
+
+    [Tooltip("（3.0）每段空檔生成幾隻菸怪（B 生成，只用在總和檢查）")]
+    [SerializeField] private int _gapMonstersPerGap = 2;
 
     [Header("拒絕幫忙（A15）")]
     [Tooltip("拒絕當下（含再拒絕一次），跟著玩家的 NPC 說的話。B 監聽 OnRefusalNpcLine 顯示")]
@@ -88,6 +87,8 @@ public class PhaseManager : MonoBehaviour
     private bool _hasTreasureMap = false;
     private BossFlowStage _bossFlowStage = BossFlowStage.None;
     private readonly bool[] _milestoneReached = new bool[MilestonePercents.Length];
+    // A24：每段故事是否已經加過「故事完成」的淨化值（每段只加一次）
+    private readonly bool[] _storyRewarded = new bool[StoryEventCount];
     private GameManager _subscribedGameManager;
     private RouteManager _subscribedRouteManager;
 
@@ -100,11 +101,17 @@ public class PhaseManager : MonoBehaviour
     /// <summary>目前的故事事件是否已經接下、正在進行（傳送、打菸怪、故事）。</summary>
     public bool IsEventInProgress => _eventStage == EventStage.InProgress;
 
-    /// <summary>是否在兩個事件之間的 40 秒空檔。</summary>
+    /// <summary>是否在兩段故事之間的空檔（3.0：20 秒，空檔菸怪清完提前結束）。</summary>
     public bool IsInEventGap => _isInEventGap;
 
-    /// <summary>40 秒空檔還剩幾秒。</summary>
+    /// <summary>空檔還剩幾秒（暫停選單、中斷期間不倒數）。</summary>
     public float EventGapRemaining => _eventGapRemaining;
+
+    /// <summary>（A24）【開發者工具用】第 index 段故事是否已經加過「故事完成」的淨化值。開發者直接跳到第三階段時不會加。</summary>
+    public bool IsStoryRewarded(int index)
+    {
+        return index >= 0 && index < StoryEventCount && _storyRewarded[index];
+    }
 
     /// <summary>玩家目前是否拒絕幫忙中。</summary>
     public bool IsHelpRefused => _isHelpRefused;
@@ -148,10 +155,10 @@ public class PhaseManager : MonoBehaviour
     /// <summary>要第 n 個故事事件的 NPC 跑來求救時觸發。參數：事件編號 0/1/2。B 的 StoryEventDirector 監聽。</summary>
     public event Action<int> OnStoryEventRequested;
 
-    /// <summary>40 秒空檔開始時觸發。參數：空檔編號 0（事件一後）/1（事件二後）。B 在街上生成 2 隻空檔菸怪。</summary>
+    /// <summary>空檔開始時觸發。參數：空檔編號 0（故事一後）/1（故事二後）。B 在街上生成 2 隻空檔菸怪（Group = EventGap）。</summary>
     public event Action<int> OnEventGapStarted;
 
-    /// <summary>40 秒空檔結束時觸發。參數：空檔編號。緊接著會觸發 OnStoryEventRequested(下一個)。</summary>
+    /// <summary>空檔結束時觸發（20 秒到，或空檔菸怪清完提前）。參數：空檔編號。緊接著會觸發 OnStoryEventRequested(下一個)。</summary>
     public event Action<int> OnEventGapEnded;
 
     /// <summary>拒絕幫忙狀態改變時觸發。true = 開始拒絕（NPC 跟著玩家）；false = 接下任務、恢復。</summary>
@@ -291,28 +298,13 @@ public class PhaseManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 這隻菸怪要給多少淨化值（B 的生成器呼叫）。indexInGroup 只對 StoryEvent 有用（0、1、2 → 33、33、34）。
+    /// 【即將移除】這隻菸怪要給多少淨化值。A24 起數值放在 GameManager（類別制），這裡只是轉呼叫
+    /// GameManager.GetMonsterUnits(group)；indexInGroup 不再使用。
     /// </summary>
+    [Obsolete("A24 改成類別制：菸怪設定 Group，被擊敗時呼叫 GameManager.AddMonsterPurification(Group)；查數值用 GameManager.GetMonsterUnits(group)。I5 確認沒人用後刪除。")]
     public int GetMonsterUnits(MonsterGroup group, int indexInGroup)
     {
-        switch (group)
-        {
-            case MonsterGroup.Tutorial:
-                return _tutorialMonsterUnits;
-            case MonsterGroup.Phase1:
-                return _phase1MonsterUnits;
-            case MonsterGroup.EventGap:
-                return _eventGapMonsterUnits;
-            case MonsterGroup.StoryEvent:
-                if (_storyEventMonsterUnits == null || _storyEventMonsterUnits.Length == 0)
-                {
-                    return 0;
-                }
-                int index = Mathf.Clamp(indexInGroup, 0, _storyEventMonsterUnits.Length - 1);
-                return _storyEventMonsterUnits[index];
-            default:
-                return 0;
-        }
+        return GameManager.Instance != null ? GameManager.Instance.GetMonsterUnits(group) : 0;
     }
 
     /// <summary>淨化進度是否已經達到過某個里程碑（20、60、100）。</summary>
@@ -475,7 +467,7 @@ public class PhaseManager : MonoBehaviour
 
     /// <summary>
     /// 【B 的 StoryEventDirector 呼叫】給完道具、傳送回街道之後。
-    /// 事件一、二 → 開始 40 秒空檔；事件三 → 拿到藏寶圖。
+    /// （A24）淨化 +100（每段只加一次；重複回報會被忽略）→ 故事一、二 → 開始 20 秒空檔；故事三 → 拿到藏寶圖。
     /// </summary>
     public void ReportEventCompleted(int index)
     {
@@ -485,12 +477,23 @@ public class PhaseManager : MonoBehaviour
         }
         if (_eventStage != EventStage.InProgress)
         {
-            Debug.LogWarning("[PhaseManager] 事件 " + index + " 目前是 " + _eventStage + "（還沒接下），不能完成，已忽略。", this);
+            Debug.LogWarning("[PhaseManager] 事件 " + index + " 目前是 " + _eventStage + "（還沒接下或已經完成），不能完成，已忽略。", this);
             return;
         }
 
         _eventStage = EventStage.Completed;
         Debug.Log("[PhaseManager] 完成事件 " + index + "。", this);
+
+        // A24：故事完成制，每段 +100（只加一次）
+        if (!_storyRewarded[index])
+        {
+            _storyRewarded[index] = true;
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.AddPurification(_storyCompletedUnits, PurificationSource.StoryCompleted);
+            }
+        }
+
         OnStoryStateChanged?.Invoke(index, StoryState.Completed);
 
         if (index < StoryEventCount - 1)
@@ -669,7 +672,7 @@ public class PhaseManager : MonoBehaviour
         SetHelpRefused(refused);
     }
 
-    /// <summary>【只給 A 的 DevTools】把 40 秒空檔的剩餘秒數直接設成指定值（不用每次等 40 秒）。</summary>
+    /// <summary>【只給 A 的 DevTools】把空檔的剩餘秒數直接設成指定值（不用每次等 20 秒）。</summary>
     public void DevSetEventGapRemaining(float seconds)
     {
         GameManager gameManager = GameManager.Instance;
@@ -746,8 +749,8 @@ public class PhaseManager : MonoBehaviour
     {
         _isInEventGap = true;
         _eventGapIndex = gapIndex;
-        _eventGapRemaining = _eventGapSeconds;
-        Debug.Log("[PhaseManager] 空檔 " + gapIndex + " 開始（" + _eventGapSeconds + " 秒）。", this);
+        _eventGapRemaining = _storyGapSeconds;
+        Debug.Log("[PhaseManager] 空檔 " + gapIndex + " 開始（" + _storyGapSeconds + " 秒，空檔菸怪清完提前結束）。", this);
         OnEventGapStarted?.Invoke(gapIndex);
     }
 
@@ -762,7 +765,10 @@ public class PhaseManager : MonoBehaviour
         RequestStoryEvent(gapIndex + 1);
     }
 
-    /// <summary>空檔期間生成的菸怪全部清完時呼叫：提早結束空檔，立刻觸發下一個 NPC 事件。</summary>
+    /// <summary>
+    /// 【B 的 SmokeMonsterSpawner 呼叫】這段空檔生成的菸怪全部被打倒時：提早結束空檔，立刻讓下一位 NPC 求救。
+    /// 空檔以外呼叫會被忽略（例如空檔結束後才回頭打掉留在街上的空檔菸怪）。
+    /// </summary>
     public void NotifyEventGapMonstersCleared()
     {
         if (!_isInEventGap)
@@ -1048,30 +1054,38 @@ public class PhaseManager : MonoBehaviour
         OnPhaseChanged?.Invoke(phase);
     }
 
-    /// <summary>檢查淨化值總和：第一階段 5 隻 + 空檔 4 隻 + 事件 3 × 3 隻，必須剛好 600（60%）。</summary>
+    /// <summary>
+    /// （A24）檢查淨化值總和：第一階段 5 隻 + 空檔 2 段 × 2 隻 + 故事完成 3 段 + 故事三菸怪 3 隻，必須剛好 600（60%）。
+    /// 各類菸怪的數值在 GameManager 的 Inspector。
+    /// </summary>
     private void CheckUnitsTotal()
     {
-        int storyTotal = 0;
-        if (_storyEventMonsterUnits != null)
+        GameManager gameManager = GameManager.Instance;
+        if (gameManager == null)
         {
-            foreach (int units in _storyEventMonsterUnits)
-            {
-                storyTotal += units;
-            }
+            return;
         }
 
-        int total = _phase1MonsterUnits * 5 + _eventGapMonsterUnits * 4 + storyTotal * StoryEventCount;
+        const int phase1MonsterCount = 5;
+        int gapCount = StoryEventCount - 1;
+        int total = gameManager.GetMonsterUnits(MonsterGroup.Phase1) * phase1MonsterCount
+                    + gameManager.GetMonsterUnits(MonsterGroup.EventGap) * _gapMonstersPerGap * gapCount
+                    + _storyCompletedUnits * StoryEventCount
+                    + gameManager.GetMonsterUnits(MonsterGroup.StoryEvent) * _storyMonsterCount;
         if (total != GameManager.Phase3PurificationUnits)
         {
             Debug.LogWarning("[PhaseManager] 第一、二階段的淨化值總和是 " + total
-                             + "，不是 600（60%）。寶箱可能永遠打不開，請檢查 Inspector 的淨化值。", this);
+                             + "，不是 600（60%）。寶箱可能永遠打不開，請檢查 GameManager 與 PhaseManager 的 Inspector 淨化值。", this);
         }
     }
 
     private void OnValidate()
     {
         _phase1TargetUnits = Mathf.Max(0, _phase1TargetUnits);
-        _eventGapSeconds = Mathf.Max(0f, _eventGapSeconds);
+        _storyGapSeconds = Mathf.Max(0f, _storyGapSeconds);
+        _storyCompletedUnits = Mathf.Max(0, _storyCompletedUnits);
+        _storyMonsterCount = Mathf.Max(0, _storyMonsterCount);
+        _gapMonstersPerGap = Mathf.Max(0, _gapMonstersPerGap);
         _refusalWarningSeconds = Mathf.Max(0.5f, _refusalWarningSeconds);
         _fallbackNpcLineSeconds = Mathf.Max(0.5f, _fallbackNpcLineSeconds);
         if (string.IsNullOrEmpty(_phase1Hint) || string.IsNullOrEmpty(_phase2Hint)

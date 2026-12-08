@@ -70,10 +70,10 @@ public sealed class C10HUDTest : MonoBehaviour
         Require(_manager && _phase && _hud, "沿用既有核心與 HUD");
         Require(_manager.State == GameState.Opening && _phase.CurrentPhase == GamePhase.Opening,
             "全新 Play Mode，未執行其他測試");
-        _originalGap = new SerializedObject(_phase).FindProperty("_eventGapSeconds").floatValue;
+        _originalGap = new SerializedObject(_phase).FindProperty("_storyGapSeconds").floatValue;
         // 只縮短本輪 Play 的空檔，不儲存場景或修改 A 的腳本。
         var config = new SerializedObject(_phase);
-        config.FindProperty("_eventGapSeconds").floatValue = 0.2f;
+        config.FindProperty("_storyGapSeconds").floatValue = 0.2f;
         config.ApplyModifiedPropertiesWithoutUndo();
         TMP_Text time = Text("_timeText");
         TMP_Text task = Text("_taskText");
@@ -209,7 +209,7 @@ public sealed class C10HUDTest : MonoBehaviour
         if (_phase)
         {
             var config = new SerializedObject(_phase);
-            config.FindProperty("_eventGapSeconds").floatValue = _originalGap;
+            config.FindProperty("_storyGapSeconds").floatValue = _originalGap;
             config.ApplyModifiedPropertiesWithoutUndo();
         }
     }

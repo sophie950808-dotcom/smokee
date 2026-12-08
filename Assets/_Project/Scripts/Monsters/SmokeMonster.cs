@@ -20,6 +20,22 @@ public class SmokeMonster : MonoBehaviour, IHittable
     public MonsterSize size = MonsterSize.Small;
     public int hitsRequired = 3;
 
+    [Tooltip("A24（A 代改，經 A 同意）：菸怪類別，決定淨化值（由 GameManager 依類別給分）。" +
+             "生成器會自動設定；直接放在場景的菸怪（例如教學菸怪）維持 Tutorial = 0 分")]
+    [SerializeField] private MonsterGroup group = MonsterGroup.Tutorial;
+
+    /// <summary>
+    /// A24（A 代改）：菸怪類別（Tutorial／Phase1／EventGap／StoryEvent／Refusal）。被擊敗時 GameManager 依類別加淨化值。
+    /// 生成器在 Instantiate 後設定；預設 Tutorial（0 分）。
+    /// </summary>
+    public MonsterGroup Group
+    {
+        get => group;
+        set => group = value;
+    }
+
+    /// <summary>【即將移除】舊的百分比淨化值。A24 起改用 Group（GameManager 依類別給分）。</summary>
+    [System.Obsolete("A24 改成類別制：請設定 Group，淨化值由 GameManager.GetMonsterUnits(Group) 決定。")]
     public float ProgressValue
     {
         get
@@ -35,10 +51,15 @@ public class SmokeMonster : MonoBehaviour, IHittable
     }
 
     /// <summary>
-    /// I3（A 接線）：淨化值（整數，1000 = 100%）。由 SmokeMonsterSpawner 用 PhaseManager.GetMonsterUnits 設定。
-    /// 預設 0：教學菸怪、拒絕時補生成的菸怪不加分（INTERFACES 第 17 節）。
+    /// 【即將移除】這隻菸怪的淨化值。A24 起不再使用（設定了也不會加分），改由 GameManager 依 Group 決定；
+    /// 讀取時回傳 GameManager.GetMonsterUnits(Group)。
     /// </summary>
-    public int PurificationUnits { get; set; }
+    [System.Obsolete("A24 改成類別制：請設定 Group，淨化值由 GameManager.GetMonsterUnits(Group) 決定。")]
+    public int PurificationUnits
+    {
+        get => GameManager.Instance != null ? GameManager.Instance.GetMonsterUnits(group) : 0;
+        set { }
+    }
 
     [Header("遊走移動設定")]
     public float wanderRadius = 3.0f;
@@ -260,7 +281,8 @@ public class SmokeMonster : MonoBehaviour, IHittable
         if (isDead) return;
         isDead = true;
 
-        Debug.Log($"[菸怪消散] {gameObject.name} 被消滅！淨化進度 +{PurificationUnits}（1000 = 100%）");
+        int units = GameManager.Instance != null ? GameManager.Instance.GetMonsterUnits(group) : 0;
+        Debug.Log($"[菸怪消散] {gameObject.name}（{group}）被消滅！淨化進度 +{units}（1000 = 100%）");
 
         if (smokeParticles != null) smokeParticles.Stop();
         if (smokeSource != null)
@@ -273,9 +295,9 @@ public class SmokeMonster : MonoBehaviour, IHittable
         foreach (Collider col in GetComponentsInChildren<Collider>())
             col.enabled = false;
 
-        // I3（A 接線）：改用整數版 AddPurification，避免 33.3% 這類小數加總少 1
+        // A24（A 代改）：類別制，只告訴 GameManager「我是哪一類」，點數由 GameManager 決定
         if (GameManager.Instance != null)
-            GameManager.Instance.AddPurification(PurificationUnits);
+            GameManager.Instance.AddMonsterPurification(group);
 
         OnAnyDefeated?.Invoke(this);
         Destroy(gameObject, 0.8f);

@@ -44,9 +44,9 @@ public enum BossState { Inactive, Intro, Sky, Ground, Final, Defeated }
 public enum DamageSource { Exposure, SmokeRing, SmokeCannon, BossMelee, PlayerMelee, Spray, Dev }
 
 /// <summary>
-/// 菸怪群組，決定淨化值（PhaseManager.GetMonsterUnits）。
-/// Refusal（3.0 新增）＝拒絕期間生成的無法消除菸怪，淨化值 0。
-/// StoryEvent 在 3.0 只剩故事三阿公身旁 3 隻（淨化值 0，A24 起生效）。
+/// 菸怪群組（A24 類別制）：菸怪只標類別，淨化值由 GameManager 依類別決定（GameManager.GetMonsterUnits，Inspector 可調）。
+/// Tutorial 0（沒設定類別的菸怪也算這類）、Phase1 40、EventGap 25、StoryEvent 0（3.0 只剩故事三阿公身旁 3 隻）、
+/// Refusal 0（3.0 新增：拒絕期間生成的無法消除菸怪）。
 /// </summary>
 public enum MonsterGroup { Tutorial, Phase1, EventGap, StoryEvent, Refusal }
 

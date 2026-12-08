@@ -54,6 +54,29 @@ public class GameManager : MonoBehaviour
     [Tooltip("暴露值系統。結算時讀取待在煙霧裡的秒數")]
     [SerializeField] private ExposureSystem _exposureSystem;
 
+    [Header("中斷狀態防呆（A23）")]
+    [Tooltip("同一個中斷 key 持續超過幾秒，就在 Console 印出警告（可能是忘記解除）。Esc 暫停的時間不算。0 = 不檢查")]
+    [SerializeField] private float _stuckInterruptWarningSeconds = 60f;
+
+    [Tooltip("這些 key 本來就會持續很久，不檢查是否超時（例如打倒 BOSS 後的 BossDefeated）")]
+    [SerializeField] private string[] _stuckWarningIgnoredKeys = { BossDefeatedTimerKey };
+
+    [Header("菸怪淨化值（A24 類別制，整數，1000 = 100%）")]
+    [Tooltip("教學菸怪每隻的淨化值（不計入，0）。沒有設定類別的菸怪也算這一類")]
+    [SerializeField] private int _tutorialMonsterUnits = 0;
+
+    [Tooltip("第一階段 5 隻菸怪，每隻的淨化值（4% = 40，共 200）")]
+    [SerializeField] private int _phase1MonsterUnits = 40;
+
+    [Tooltip("故事之間空檔的菸怪，每隻的淨化值（2.5% = 25；兩段空檔各 2 隻，共 100）")]
+    [SerializeField] private int _eventGapMonsterUnits = 25;
+
+    [Tooltip("故事地點的菸怪（3.0 只有故事三阿公身旁 3 隻），每隻的淨化值（0）")]
+    [SerializeField] private int _storyMonsterUnits = 0;
+
+    [Tooltip("拒絕幫忙期間補生成的菸怪，每隻的淨化值（0；本來也打不掉）")]
+    [SerializeField] private int _refusalMonsterUnits = 0;
+
     [Header("開發者模式（正式版請取消勾選）")]
     [Tooltip("勾選後 DevOverlay（左上角狀態面板）與 DevHotkeys 才會生效")]
     [SerializeField] private bool _devMode = false;
@@ -71,7 +94,10 @@ public class GameManager : MonoBehaviour
     private float _victoryHp;
     private bool _gameEnded;
     private ScoreResult _lastResult;
-    private readonly HashSet<string> _timerPauseKeys = new HashSet<string>();
+    // A23：中斷 key → 開始中斷的時間（Time.time，Esc 暫停時不前進）。中斷與「暫停計時」共用這一份
+    private readonly Dictionary<string, float> _interruptStartTimes = new Dictionary<string, float>();
+    // A23：已經印過「超時」警告的 key（每次中斷只警告一次；解除後清掉）
+    private readonly HashSet<string> _stuckWarnedKeys = new HashSet<string>();
 
     /// <summary>目前遊戲狀態。</summary>
     public GameState State => _state;
@@ -87,10 +113,10 @@ public class GameManager : MonoBehaviour
     public float ElapsedTime => _elapsedTime;
 
     /// <summary>目前有沒有任何系統申請「暫停計時」（對話、過場、傳送、視窗）。</summary>
-    public bool IsTimerPaused => _timerPauseKeys.Count > 0;
+    public bool IsTimerPaused => _interruptStartTimes.Count > 0;
 
     /// <summary>【開發者工具用】目前申請「暫停計時」的所有 key。</summary>
-    public IReadOnlyCollection<string> TimerPauseKeys => _timerPauseKeys;
+    public IReadOnlyCollection<string> TimerPauseKeys => _interruptStartTimes.Keys;
 
     /// <summary>
     /// （3.0 名稱）目前是不是「中斷狀態」（對話、小遊戲、道具取得畫面、過場、傳送…）。
@@ -99,7 +125,7 @@ public class GameManager : MonoBehaviour
     public bool IsInterrupted => IsTimerPaused;
 
     /// <summary>（3.0 名稱）【開發者工具用】目前申請中斷的所有 key。和 TimerPauseKeys 相同。</summary>
-    public IReadOnlyCollection<string> InterruptKeys => _timerPauseKeys;
+    public IReadOnlyCollection<string> InterruptKeys => _interruptStartTimes.Keys;
 
     /// <summary>淨化進度（整數 0–1000）。寶箱等判斷一律用這個。</summary>
     public int PurificationUnits => _purificationUnits;
@@ -252,27 +278,38 @@ public class GameManager : MonoBehaviour
         {
             _elapsedTime += Time.deltaTime;
         }
+
+        CheckStuckInterrupts();
     }
 
     /// <summary>
     /// 申請或取消「暫停計時」。每個系統用自己的 key，例如 ("Dialogue", true)、("Teleport", true)；
-    /// 所有 key 都放開才繼續計時，不會互相覆蓋。暫停計時期間暴露值、HP、40 秒空檔也不會變。
+    /// 所有 key 都放開才繼續計時，不會互相覆蓋。暫停計時期間暴露值、HP、空檔倒數也不會變。
+    /// 同一個 key 重複申請不會重設開始時間；解除一個沒有申請過的 key 會在 Console 印警告（不會報錯）。
     /// </summary>
     public void SetTimerPaused(string key, bool paused)
     {
         if (string.IsNullOrEmpty(key))
         {
+            Debug.LogWarning("[GameManager] SetInterrupted／SetTimerPaused 的 key 是空的，已忽略。", this);
             return;
         }
 
         bool wasPaused = IsTimerPaused;
         if (paused)
         {
-            _timerPauseKeys.Add(key);
+            if (!_interruptStartTimes.ContainsKey(key))
+            {
+                _interruptStartTimes.Add(key, Time.time);
+            }
         }
         else
         {
-            _timerPauseKeys.Remove(key);
+            if (!_interruptStartTimes.Remove(key))
+            {
+                Debug.LogWarning("[GameManager] 要解除的中斷 key「" + key + "」沒有在中斷清單裡（可能重複解除，或 key 打錯）。", this);
+            }
+            _stuckWarnedKeys.Remove(key);
         }
 
         if (wasPaused != IsTimerPaused)
@@ -289,6 +326,63 @@ public class GameManager : MonoBehaviour
     public void SetInterrupted(string key, bool interrupted)
     {
         SetTimerPaused(key, interrupted);
+    }
+
+    /// <summary>
+    /// 【開發者工具用】某個中斷 key 已經持續幾秒（Esc 暫停的時間不算）。這個 key 沒有在中斷時回傳 0。
+    /// </summary>
+    public float GetInterruptDuration(string key)
+    {
+        if (string.IsNullOrEmpty(key) || !_interruptStartTimes.TryGetValue(key, out float startTime))
+        {
+            return 0f;
+        }
+        return Time.time - startTime;
+    }
+
+    /// <summary>
+    /// A23 防呆：同一個 key 中斷超過 _stuckInterruptWarningSeconds 秒就印一次警告（可能忘記解除）。
+    /// 遊戲結束後、或 key 在「不檢查」清單裡時不檢查。
+    /// </summary>
+    private void CheckStuckInterrupts()
+    {
+        if (_stuckInterruptWarningSeconds <= 0f || _state == GameState.Ended || _interruptStartTimes.Count == 0)
+        {
+            return;
+        }
+
+        foreach (KeyValuePair<string, float> pair in _interruptStartTimes)
+        {
+            if (_stuckWarnedKeys.Contains(pair.Key) || IsStuckWarningIgnored(pair.Key))
+            {
+                continue;
+            }
+
+            float duration = Time.time - pair.Value;
+            if (duration > _stuckInterruptWarningSeconds)
+            {
+                _stuckWarnedKeys.Add(pair.Key);
+                Debug.LogWarning("[GameManager] 中斷 key「" + pair.Key + "」已經持續 " + duration.ToString("F0")
+                                 + " 秒還沒解除，用時和暴露值都停住了。請確認申請的系統有沒有忘記呼叫 SetInterrupted(\""
+                                 + pair.Key + "\", false)。", this);
+            }
+        }
+    }
+
+    private bool IsStuckWarningIgnored(string key)
+    {
+        if (_stuckWarningIgnoredKeys == null)
+        {
+            return false;
+        }
+        for (int i = 0; i < _stuckWarningIgnoredKeys.Length; i++)
+        {
+            if (_stuckWarningIgnoredKeys[i] == key)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     /// <summary>
@@ -337,7 +431,7 @@ public class GameManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 增加淨化進度（整數，1000 = 100%）。B 的 SmokeMonster 被擊敗時呼叫，例如第一階段菸怪 40、事件菸怪 33。
+    /// 增加淨化進度（整數，1000 = 100%），來源算菸怪（Monster）。菸怪被擊敗請改用 AddMonsterPurification(類別)（A24）。
     /// 結果限制在 0–1000。只在遊戲進行中（Playing）有效；第三階段（淨化鎖住）時沒有作用。
     /// 到 1000 不會直接勝利（勝利 = 打倒 BOSS → 結局動畫）。
     /// </summary>
@@ -365,6 +459,38 @@ public class GameManager : MonoBehaviour
         int before = _purificationUnits;
         SetPurificationUnits(_purificationUnits + units);
         NotifyPurificationAdded(_purificationUnits - before, source);
+    }
+
+    /// <summary>
+    /// （A24 類別制）某一類菸怪每隻給多少淨化值（整數，1000 = 100%）。數值在 GameManager 的 Inspector 調整。
+    /// 教學 0、第一階段 40、空檔 25、故事 0、拒絕補生成 0。
+    /// </summary>
+    public int GetMonsterUnits(MonsterGroup group)
+    {
+        switch (group)
+        {
+            case MonsterGroup.Tutorial:
+                return _tutorialMonsterUnits;
+            case MonsterGroup.Phase1:
+                return _phase1MonsterUnits;
+            case MonsterGroup.EventGap:
+                return _eventGapMonsterUnits;
+            case MonsterGroup.StoryEvent:
+                return _storyMonsterUnits;
+            case MonsterGroup.Refusal:
+                return _refusalMonsterUnits;
+            default:
+                return 0;
+        }
+    }
+
+    /// <summary>
+    /// （A24 類別制）【B 的 SmokeMonster 被擊敗時呼叫】依菸怪的類別加淨化值（GetMonsterUnits）。
+    /// 菸怪本身不帶點數，只告訴 GameManager「我是哪一類」。規則同 AddPurification（只在 Playing、沒鎖住時有效）。
+    /// </summary>
+    public void AddMonsterPurification(MonsterGroup group)
+    {
+        AddPurification(GetMonsterUnits(group), PurificationSource.Monster);
     }
 
     private void NotifyPurificationAdded(int added, PurificationSource source)
@@ -419,8 +545,8 @@ public class GameManager : MonoBehaviour
         _bossDefeated = true;
         _victoryHp = _playerHealth != null ? _playerHealth.CurrentHp : 100f;
 
-        // 用「暫停計時」停止用時：結局動畫期間用時、HP、暴露值都不會再變
-        SetTimerPaused(BossDefeatedTimerKey, true);
+        // 用中斷狀態停止用時：結局動畫期間用時、HP、暴露值都不會再變（A23 改用 3.0 名稱）
+        SetInterrupted(BossDefeatedTimerKey, true);
 
         _purificationUnits = PurificationMax;
         OnProgressChanged?.Invoke(PurificationProgress);
