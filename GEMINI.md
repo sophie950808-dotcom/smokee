@@ -24,7 +24,8 @@
 - 序章、第一幕期間：`GameManager.SetInterrupted("Prologue", true)`、`PlayerController.SetControlLock("Prologue", true)`；看過序章後「重新開始」、接受路線暈倒都直接跳到選擇
 - 🆕A23 中斷狀態（INTERFACES 第 23 節）：過場物件可以掛 `InterruptWhileActive`（啟用就中斷、停用就解除）；傳送這種「協程裡某幾秒」的請直接呼叫 `SetInterrupted("Teleport", true／false)`（**StoryTeleporter 目前還沒申請，請補上**）。環境對話（B25）監聽 `GameManager.OnInterruptChanged(bool)`、讀 `IsInterrupted`。解除沒申請過的 key、同一個 key 中斷超過 60 秒，Console 會跳黃字
 - 選擇、旁白、小遊戲、就診紀錄、道具取得畫面都用 **C 的 UI**（ChoiceUI、NarrationUI、MiniGameHost、MedicalRecordUI；給道具用 `ItemRewards.Grant(type, onClosed)`）。C 的類別還沒合併前不要直接呼叫，先等 C 交空殼或用 INTERFACES 的名稱寫好、等合併後再編譯
-- `SmokeMonster` 要加 `MonsterGroup Group { get; set; }`；`BossVisualFeedback` 自己跳的階段 Toast 改由 A 的 BossHintDirector 負責（I5 時確認刪除）
+- 🆕A24 **菸怪改類別制（A 已代改 B 的 `SmokeMonster.cs`、`SmokeMonsterSpawner.cs`，經 A 同意，請 B 拉下來確認）**：`SmokeMonster` 有 `MonsterGroup Group`（Inspector 欄位 `group`，預設 `Tutorial` = 0 分），被打倒時呼叫 `GameManager.Instance.AddMonsterPurification(Group)`，**點數由 GameManager 依類別決定**（教學 0、第一階段 40、空檔 25、故事 0、拒絕補生成 0）。生成器只設定 `Group`，不要再寫點數；`PurificationUnits`、`ProgressValue` 已標 Obsolete。空檔：聽 `PhaseManager.OnEventGapStarted(gapIndex)` 生成 2 隻 `EventGap`，這 2 隻都打倒 → `NotifyEventGapMonstersCleared()`（已實作）。故事完成：傳送回街道後呼叫一次 `PhaseManager.ReportEventCompleted(n)`（A 加 100，重複呼叫會被忽略）。B20 請移除故事一、二的菸怪配置（`story1SpawnPoints`、`story2SpawnPoints` 與 Director 的 `SpawnStoryMonsters` 呼叫）；故事三 3 隻用 `StoryEvent`
+- `BossVisualFeedback` 自己跳的階段 Toast 改由 A 的 BossHintDirector 負責（I5 時確認刪除）
 - 標記 `[Obsolete]` 的東西（黃色警告）**不要自己刪**，等各自的刪除任務
 
 ## B 必須照著 docs/INTERFACES.md 實作的介面（2.x 舊說明，v3.1，A11 更新：2026-11-25）
@@ -48,8 +49,8 @@
 - GameScene 還需要：PhaseManager、TutorialManager、`Boss.prefab`、C 的 `InventoryUI.prefab`（放在畫面 Canvas 底下；沒有背包時寶箱給的噴霧會遺失）
 - 沒有人監聽 `OnBossIntroRequested` 時現在會自動跳過登場。**B16 一監聽就一定要呼叫 `NotifyBossIntroFinished()`**
 
-- **菸怪**（B10、B12）：`SmokeMonster` 實作 `IHittable`；新增 `int PurificationUnits`（整數，1000 = 100%）、`MonsterGroup Group`、`OnDefeated`／`OnAnyDefeated` 事件；被擊敗呼叫 `GameManager.Instance.AddPurification(PurificationUnits)`（舊的 `AddPurificationProgress` 會出現黃色警告，B10 改掉）
-  - 生成時用 `PhaseManager.Instance.GetMonsterUnits(group, index)` 設定淨化值（教學 0、第一階段 40、空檔 25、事件 33／33／34）
+- **菸怪**（B10、B12）：`SmokeMonster` 實作 `IHittable`；`MonsterGroup Group`、`OnDefeated`／`OnAnyDefeated` 事件；（🆕A24 改）被擊敗呼叫 `GameManager.Instance.AddMonsterPurification(Group)`
+  - （🆕A24 改）生成時只設定 `Group`，點數由 GameManager 決定（教學 0、第一階段 40、空檔 25、故事 0）。舊的 `PhaseManager.GetMonsterUnits`、`SmokeMonster.PurificationUnits` 已 Obsolete
   - **拒絕幫忙（B12，A15 已完成 A 的部分，見 INTERFACES 第 4、11、17 節）**：A15 改版——**煙霧不擴大**；改成拒絕期間暴露值全場每秒 +2、A 的 `RefusalMonsterSpawner` 每 3 秒在玩家附近補生成菸怪（透明度淡入，接任務後淡出刪除）、NPC 台詞 → 警告文字。全圖無法消除、計時、恢復、換場景清除**都由 A 處理**，B **不用寫計時**（照原本呼叫 `ReportHelpRefused(n)`／`ReportEventAccepted(n)` 就會開始／結束）。B 要做：
     1. `SmokeMonster.TakeHit` 一開始先檢查 `SmokeSource.IsIndestructible`：true → 播「打不動」回饋（例如彈開、灰色閃一下），**不算這一下**、直接 return
     2. 監聽 `SmokeSource.OnRefusalStateChanged(bool)` 換「打不掉」的外觀；出生時在 **Awake／OnEnable**（不要在 Start，會和 A 的淡入互相蓋掉）讀 `SmokeSource.RefusalActive` 決定初始外觀。**這是 static 事件：OnEnable 加、OnDisable 一定要取消**

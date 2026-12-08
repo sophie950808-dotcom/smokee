@@ -20,9 +20,9 @@
 | 檔案 | 成員 | 狀態 |
 |---|---|---|
 | `Core/GameTypes.cs` | `StoryState`、`MiniGameType`、`BossHintId`、`PurificationSource`、`NpcIconState`、`HitInfo`、`MonsterGroup.Refusal` | ✅ 可用 |
-| `Core/GameManager.cs` | `IsInterrupted`、`SetInterrupted`、`OnInterruptChanged`、`InterruptKeys`、`OnPurificationAdded`、`AddPurification(int, PurificationSource)`；🆕A23 `GetInterruptDuration` | ✅ 可用（故事完成的 +100 在 A24；中斷防呆 ✅A23） |
+| `Core/GameManager.cs` | `IsInterrupted`、`SetInterrupted`、`OnInterruptChanged`、`InterruptKeys`、`OnPurificationAdded`、`AddPurification(int, PurificationSource)`；🆕A23 `GetInterruptDuration`；🆕A24 `GetMonsterUnits(MonsterGroup)`、`AddMonsterPurification(MonsterGroup)` | ✅ 可用（中斷防呆 ✅A23；類別制 ✅A24） |
 | 🆕A23 `Core/InterruptWhileActive.cs` | 掛上去：物件啟用就中斷、停用就解除（第 23 節） | ✅ 可用 |
-| `Core/PhaseManager.cs` | `GetStoryState`、`IsStoryCompleted`、`CompletedStoryCount`、`CanRefuse`、`OnStoryStateChanged`、`StoryCompletedUnits` | ✅ 可用（流程改變在 A24、A27） |
+| `Core/PhaseManager.cs` | `GetStoryState`、`IsStoryCompleted`、`CompletedStoryCount`、`CanRefuse`、`OnStoryStateChanged`、`StoryCompletedUnits`；🆕A24 `IsStoryRewarded(int)` | ✅ 可用（故事完成 +100、空檔 20 秒 ✅A24；取消規則視窗在 A27） |
 | `Core/RouteManager.cs` | `HasSeenPrologue`、`MarkPrologueSeen()`、`ClearPrologueSeen()` | ✅ 可用 |
 | `Core/ItemRewards.cs` | `Grant(type, onClosed)`、`OnItemPresentRequested` | ✅ 可用 |
 | 🆕 `Core/GameSettings.cs` | `CameraShakeIntensity`、`MasterVolume`、`OnSettingsChanged` | ✅ 可用 |
@@ -275,7 +275,7 @@ public interface IQteInteractable : IInteractable {
 | `int PurificationUnits { get; }` | 0–1000 整數。**寶箱等判斷一律用這個** |
 | `float PurificationProgress { get; }` | 0–100，給 UI 顯示（= Units ÷ 10） |
 | 🆕A11 `bool IsPurificationLocked { get; }` | 第三階段、結局時 true：`AddPurification` 沒有作用 |
-| `void AddPurification(int units)` | 菸怪被擊敗時呼叫（B 的 SmokeMonster）。只在 Playing、而且沒鎖住時有效；結果限制在 0–1000 |
+| `void AddPurification(int units)` | 加淨化（來源算 `Monster`）。只在 Playing、而且沒鎖住時有效；結果限制在 0–1000。🆕A24 **菸怪被擊敗改用 `AddMonsterPurification(Group)`** |
 | ⚠️Obsolete `void AddPurificationProgress(float amount)` | 改用 `AddPurification(int)`；暫時會把 amount × 10 四捨五入後轉呼叫（B 的 SmokeMonster 還在用，B10 改完後 I3 刪除） |
 | `event Action<float> OnProgressChanged` | 不變，參數 0–100 |
 | 🆕A11 `void LockPurificationForPhase3()` | 【只給 PhaseManager】進入第三階段：淨化設為 600 並鎖住 |
@@ -311,7 +311,9 @@ public interface IQteInteractable : IInteractable {
 | 成員 | 說明 |
 |---|---|
 | 🆕3.0 `event Action<int, PurificationSource> OnPurificationAdded` | **淨化真的增加時**（被鎖住、加 0 不觸發）。參數：這次加了幾點、原因。**C26「淨化 +4%」飄字聽這個**（只顯示 `Monster`；+10% 要不要顯示由 C 決定）|
-| 🆕3.0 `void AddPurification(int units, PurificationSource source)` | 【A 內部】PhaseManager 故事完成時用 `StoryCompleted`。B 的 SmokeMonster 照舊呼叫 `AddPurification(int)`（= `Monster`），**不用改** |
+| 🆕3.0 `void AddPurification(int units, PurificationSource source)` | 【A 內部】PhaseManager 故事完成時用 `StoryCompleted`（✅A24） |
+| 🆕A24 `int GetMonsterUnits(MonsterGroup group)` | **類別制**：某一類菸怪每隻給幾點。數值在 **GameManager 的 Inspector**：Tutorial 0、Phase1 40、EventGap 25、StoryEvent 0、Refusal 0 |
+| 🆕A24 `void AddMonsterPurification(MonsterGroup group)` | **【B 的 SmokeMonster 被擊敗時呼叫】** 依類別加淨化（= `AddPurification(GetMonsterUnits(group), Monster)`）。菸怪本身不帶點數 |
 
 - `ReturnToMainMenu()` 🆕3.0 也會呼叫 `RouteManager.ClearPrologueSeen()`（回主選單後再開始會重播序章，第 24 節）。
 
@@ -350,7 +352,15 @@ public interface IQteInteractable : IInteractable {
 | ⚠️Obsolete `OnRulesIntroRequested` | 不再觸發 |
 | `OnPhaseChanged(Phase3)` | 🆕3.0 **C 的 BOSS 血條改聽這個顯示**（GDD 8.2：登場動畫第 1 步就亮出血條）。不要聽 `OnBossIntroRequested`（一聽就要負責回報） |
 
-> A22 狀態：新增成員已可用；**流程改變（故事完成 +100、空檔 20 秒、取消規則視窗）在 A24、A27 才生效**，目前仍是舊流程。
+> A22 狀態：新增成員已可用。✅A24：故事完成 +100、空檔 20 秒＋清完提前、類別制已生效。取消規則視窗在 A27。
+>
+> 🆕A24 補充：
+> - 空檔秒數的欄位改名為 **`_storyGapSeconds`**（預設 20）。舊欄位 `_eventGapSeconds` 在場景存的 40 會被忽略，不用改場景。
+> - 菸怪淨化值**搬到 GameManager**（`GameManager.GetMonsterUnits`）；⚠️Obsolete `PhaseManager.GetMonsterUnits(group, index)`（轉呼叫 GameManager，I5 刪除）。
+> - 每段故事完成只加一次（`bool[3]` 記錄）；重複回報、還沒接下就回報都會被忽略。開發者跳到第三階段時沒完成的故事不加分（淨化直接鎖 600）。
+> - 🆕A24 `bool IsStoryRewarded(int index)`：【開發者工具用】這段故事是否已加過完成分。
+> - 沒清完的空檔菸怪留在街上，空檔結束後打掉照樣 +25。
+> - 總和檢查：GameManager 的 Phase1 × 5 ＋ EventGap × 2 × 2 ＋ 故事完成 100 × 3 ＋ StoryEvent × 3 = 600（不符合時 Console 黃色警告）。
 
 ### （以下為 2.x 內容）
 
@@ -890,11 +900,11 @@ public static class ScoreCalculator {
 |---|---|
 | 實作 `IHittable` | 不變 |
 | `static IReadOnlyList<SmokeMonster> All`、`bool IsDefeated` | 不變（C 的小地圖） |
-| 🆕 `int PurificationUnits { get; set; }` | 淨化值（整數，1000 = 100%）。**教學菸怪 0**；由生成器用 `PhaseManager.GetMonsterUnits(...)` 設定 |
-| 🆕 `MonsterGroup Group { get; set; }` | |
+| ⚠️Obsolete `int PurificationUnits { get; set; }` | 🆕A24 不再使用：讀取回傳 `GameManager.GetMonsterUnits(Group)`，設定沒有作用 |
+| 🆕A24 `MonsterGroup Group { get; set; }` | **類別**（Inspector 欄位 `group`，預設 `Tutorial` = 0 分）。生成器在 Instantiate 後設定；A 的 RefusalMonsterSpawner 設 `Refusal`（✅A24 已由 A 代改 B 的檔案，經 A 同意） |
 | 🆕 `event Action<SmokeMonster> OnDefeated` / `static event Action<SmokeMonster> OnAnyDefeated` | 被擊敗 |
-| ⚠️ `float ProgressValue` | 改用 `PurificationUnits`（B 的檔案，A 不會動，B10 自己移除） |
-- 被擊敗：`GameManager.Instance.AddPurification(PurificationUnits)`，並停止 SmokeSource。
+| ⚠️Obsolete `float ProgressValue` | 舊的百分比。🆕A24 標 Obsolete，B 確認沒人用後刪除 |
+- 被擊敗：🆕A24 `GameManager.Instance.AddMonsterPurification(Group)`，並停止 SmokeSource。
 - 🆕A15 B12 拒絕幫忙要配合的事（**暴露值、補生成、計時、恢復都在 A，B 不用寫計時**）：
   1. `TakeHit` 一開始若 `SmokeSource.IsIndestructible` 為 true → 播「打不動」回饋（例如彈開、灰色閃一下），**不算次數**、直接 return
   2. 監聽 `SmokeSource.OnRefusalStateChanged` 換「打不掉」外觀；出生時（**Awake／OnEnable**，不要在 Start）讀 `SmokeSource.RefusalActive` 決定初始外觀；OnDisable 取消監聽
@@ -906,7 +916,8 @@ public static class ScoreCalculator {
 
 ### `SmokeMonsterSpawner`（擁有者：B，B10）
 - 監聽 `PhaseManager.OnPhaseChanged`（Phase1 → 生成 5 隻）、`OnEventGapStarted`（每次 2 隻）；故事地點的 3 隻由 Director 生成。
-- 生成時設定 `Group` 與 `PurificationUnits = PhaseManager.Instance.GetMonsterUnits(group, index)`。
+- 🆕A24 生成時**只設定 `Group`**（第一階段 `Phase1`、空檔 `EventGap`、故事 `StoryEvent`），不再設定點數。
+- 🆕3.0 空檔：自己記住這次空檔生成的 2 隻，全部打倒 → `PhaseManager.NotifyEventGapMonstersCleared()`（已實作）。
 
 ### `OpeningSequence`（擁有者：B，B7）
 - 接受路線：隨機一位路人（老奶奶／小朋友／爸爸）→ 咳嗽 → 台詞（`DialogueUI`）→ 動手 → 暈倒 → `NotifyOpeningFinished()`。
@@ -1123,15 +1134,17 @@ public static class ScoreCalculator {
 | 舊介面 | 處理 | 誰、哪個任務 |
 |---|---|---|
 | A15「拒絕時煙霧範圍擴大」 | 早就沒有做（A15 改成全城 +2＋補生成）。`PhaseManager.RefusalSmokeMultiplier`（固定 1）**⚠️Obsolete**；`SmokeSource` 的 key 倍率、`OnRadiusChanged` **保留**（之後可能用） | A22 標記；I7 刪除 |
-| 空檔 40 秒 | 改 20 秒＋清完提前（Inspector 值 A24 改；GameScene 存的值要 B 在 Inspector 改成 20，或 A24 用 Editor 選單一鍵改）| A24 |
+| 空檔 40 秒 | ✅A24 改 20 秒＋清完提前。欄位改名 `_storyGapSeconds`，場景舊值自動忽略，**不用改場景**（C 的 C10HUDTest、C13MiniMapTest 裡的欄位名稱字串已由 A 代改）| A24 |
 | `PhaseManager.OnRulesIntroRequested`、`NotifyRulesIntroClosed()` | **⚠️Obsolete**：A27 起不觸發／沒有作用 | A22 標記；C23 刪除 RulesIntroWindow 與 C13MiniMapTest、BossHealthBar 裡的引用之後，A 在 I5 刪除 |
 | `RulesIntroWindow`（C） | 刪除 | C23（Unity Project 視窗） |
 | `BossState.Intro` 的說明「登場動畫＋規則視窗」 | 改成「登場動畫」，列舉值不變 | A22 |
 | 舊的開場選擇 `C2OpeningDialog`（C） | 改用 ChoiceUI | C18 刪除（B18 接上之後）|
 | `HelpPromptUI`（C） | 故事改用 ChoiceUI 後不用 | B21–B23 改完後 C 刪除（I5 確認）|
 | StoryEvent 舊流程（`StoryEventDirector` 的硬寫流程、`SimpleStoryNPC`、`StoryLocationController`、故事編號 1–3、舊 `Input.GetKeyDown`）| 改成步驟序列（第 25 節） | B20（B 的檔案，A 不標記）|
-| 故事一、二的菸怪；`GetMonsterUnits(StoryEvent)` 33／33／34 | 移除；StoryEvent 淨化改 0 | B20（配置）、A24（數值）|
-| `PhaseManager._storyEventMonsterUnits`（陣列） | 改成單一值 0（Inspector 欄位改名，GameScene 的舊值會被忽略） | A24 |
+| 故事一、二的菸怪；`GetMonsterUnits(StoryEvent)` 33／33／34 | StoryEvent 淨化改 0（✅A24）；配置移除 | B20（配置）|
+| `PhaseManager._storyEventMonsterUnits`（陣列）與其他菸怪淨化欄位 | ✅A24 搬到 GameManager（`_storyMonsterUnits` 等，單一值），PhaseManager 的舊值會被忽略 | — |
+| `PhaseManager.GetMonsterUnits(group, index)` | ⚠️Obsolete（A24），轉呼叫 `GameManager.GetMonsterUnits(group)` | A 在 I5 刪除 |
+| `SmokeMonster.PurificationUnits`、`ProgressValue`（B） | ⚠️Obsolete（A24，經 A 同意代改），改用 `Group` | B 確認後刪除（I7） |
 | 「首次必出不重播」（GDD 11.3） | 取消，全部重播（DECISIONS 3.0-D12） | — |
 | NpcFollowGuide、故事二跟隨步行 | 不做（DECISIONS 3.0-R3） | — |
 | QTE 5 次 | 8 次（程式預設已是 8；4 個 Prefab 的 Inspector 值要確認）| A20 確認 |
@@ -1183,9 +1196,9 @@ public static class ScoreCalculator {
 | 範圍內上升係數／範圍外下降 | 10／3 | ExposureSystem（Player.prefab 已存 10／3） |
 | 警示門檻／100 時移速倍率 | 80／0.7 | ExposureSystem |
 | 煙霧半徑：小菸怪、吸菸 NPC／BOSS／煙霧區 | 4／7／3【暫定】 | SmokeSource（各 Prefab；煙霧區的半徑由 BossAttack 設定） |
-| 菸怪淨化值：教學／第一階段／空檔／事件 | 0／40 ×5／25 ×4／33、33、34 ×3 | PhaseManager（`GetMonsterUnits`；開始時檢查總和 = 600） |
+| 菸怪淨化值：教學／第一階段／空檔／事件 | 🆕A24 0／40 ×5／25 ×4／0（＋故事完成 100 ×3） | 🆕A24 **GameManager**（`GetMonsterUnits`）；PhaseManager 開始時檢查總和 = 600 |
 | 第一階段目標／寶箱門檻 | 200／600 | PhaseManager、TreasureChest |
-| 事件間隔 | 40 秒 | PhaseManager |
+| 事件間隔 | 🆕A24 20 秒（清完提前） | PhaseManager `_storyGapSeconds` |
 | 拒絕：暴露值全場每秒上升 | 2 | ExposureSystem（`_refusalRiseRate`） |
 | 拒絕：補生成間隔／上限／距離／淡入／淡出 | 3 秒／15 隻／2–10 公尺／0.8／0.8 秒 | RefusalMonsterSpawner |
 | 拒絕：NPC 台詞／警告文字／警告秒數／沒人接台詞時台詞顯示秒數 | 見第 4 節／4／3 | PhaseManager |
@@ -1458,9 +1471,9 @@ public enum StoryChoiceOutcome { Continue, Accept, Refuse }
 | NPC 台詞 → 警告字幕 | A 發 `OnRefusalNpcLine(n, 台詞)` → B 讓 NPC 說 → `NotifyRefusalNpcLineFinished()` → A 顯示警告（Toast）|
 | NPC 跟隨、按 E 再問一次 | B（第 25 節 Refuse） |
 | 不顯示任務提示 | A、B 都不設（B 的 Director 拒絕時 `TaskHint.ClearTask("StoryEvent")`）|
-| 補生成的菸怪不計進度 | 淨化 0、不會被打倒；空檔清怪計數**不要算 `Group == Refusal`**（B 的 spawner） |
+| 補生成的菸怪不計進度 | 淨化 0（`Group = Refusal`，✅A24 由 RefusalMonsterSpawner 設定）、不會被打倒；空檔清怪計數**不要算 `Group == Refusal`**（B 的 spawner 只算自己這次生成的 2 隻，本來就不會算到） |
 
-- 🆕3.0 B 的 `SmokeMonster` 要提供 `MonsterGroup Group { get; set; }`（INTERFACES 2.x 就有寫，B 的程式還沒加）。
+- 🆕3.0 B 的 `SmokeMonster` 要提供 `MonsterGroup Group { get; set; }`：✅A24 已加（A 代改，經 A 同意）。
 
 ---
 
@@ -1743,8 +1756,9 @@ public static class GameSettings {
 | 數值 | 預設 | 放在 |
 |---|---|---|
 | 一段故事完成的淨化 | 100 | PhaseManager `_storyCompletedUnits` |
-| 故事三菸怪／拒絕補生成菸怪淨化 | 0／0 | PhaseManager |
-| 空檔秒數 | 20 | PhaseManager `_eventGapSeconds` |
+| 菸怪淨化：教學／第一階段／空檔／故事／拒絕補生成 | 0／40／25／0／0 | 🆕A24 GameManager（類別制） |
+| 空檔秒數 | 20 | PhaseManager 🆕A24 `_storyGapSeconds`（舊名 `_eventGapSeconds`） |
+| 總和檢查用：故事三菸怪數／每段空檔菸怪數 | 3／2 | PhaseManager `_storyMonsterCount`／`_gapMonstersPerGap` |
 | 拒絕：全城每秒上升 | 2 | ExposureSystem（不變） |
 | 拒絕：間隔／上限／距離／淡入淡出 | 3 秒／15／2–10 公尺／0.8 秒 | RefusalMonsterSpawner（不變） |
 | QTE：時間／次數／距離／角度 | 2／**8**／2／90 | SmokerNPC |

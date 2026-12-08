@@ -61,6 +61,22 @@ public class GameManager : MonoBehaviour
     [Tooltip("這些 key 本來就會持續很久，不檢查是否超時（例如打倒 BOSS 後的 BossDefeated）")]
     [SerializeField] private string[] _stuckWarningIgnoredKeys = { BossDefeatedTimerKey };
 
+    [Header("菸怪淨化值（A24 類別制，整數，1000 = 100%）")]
+    [Tooltip("教學菸怪每隻的淨化值（不計入，0）。沒有設定類別的菸怪也算這一類")]
+    [SerializeField] private int _tutorialMonsterUnits = 0;
+
+    [Tooltip("第一階段 5 隻菸怪，每隻的淨化值（4% = 40，共 200）")]
+    [SerializeField] private int _phase1MonsterUnits = 40;
+
+    [Tooltip("故事之間空檔的菸怪，每隻的淨化值（2.5% = 25；兩段空檔各 2 隻，共 100）")]
+    [SerializeField] private int _eventGapMonsterUnits = 25;
+
+    [Tooltip("故事地點的菸怪（3.0 只有故事三阿公身旁 3 隻），每隻的淨化值（0）")]
+    [SerializeField] private int _storyMonsterUnits = 0;
+
+    [Tooltip("拒絕幫忙期間補生成的菸怪，每隻的淨化值（0；本來也打不掉）")]
+    [SerializeField] private int _refusalMonsterUnits = 0;
+
     [Header("開發者模式（正式版請取消勾選）")]
     [Tooltip("勾選後 DevOverlay（左上角狀態面板）與 DevHotkeys 才會生效")]
     [SerializeField] private bool _devMode = false;
@@ -415,7 +431,7 @@ public class GameManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 增加淨化進度（整數，1000 = 100%）。B 的 SmokeMonster 被擊敗時呼叫，例如第一階段菸怪 40、事件菸怪 33。
+    /// 增加淨化進度（整數，1000 = 100%），來源算菸怪（Monster）。菸怪被擊敗請改用 AddMonsterPurification(類別)（A24）。
     /// 結果限制在 0–1000。只在遊戲進行中（Playing）有效；第三階段（淨化鎖住）時沒有作用。
     /// 到 1000 不會直接勝利（勝利 = 打倒 BOSS → 結局動畫）。
     /// </summary>
@@ -443,6 +459,38 @@ public class GameManager : MonoBehaviour
         int before = _purificationUnits;
         SetPurificationUnits(_purificationUnits + units);
         NotifyPurificationAdded(_purificationUnits - before, source);
+    }
+
+    /// <summary>
+    /// （A24 類別制）某一類菸怪每隻給多少淨化值（整數，1000 = 100%）。數值在 GameManager 的 Inspector 調整。
+    /// 教學 0、第一階段 40、空檔 25、故事 0、拒絕補生成 0。
+    /// </summary>
+    public int GetMonsterUnits(MonsterGroup group)
+    {
+        switch (group)
+        {
+            case MonsterGroup.Tutorial:
+                return _tutorialMonsterUnits;
+            case MonsterGroup.Phase1:
+                return _phase1MonsterUnits;
+            case MonsterGroup.EventGap:
+                return _eventGapMonsterUnits;
+            case MonsterGroup.StoryEvent:
+                return _storyMonsterUnits;
+            case MonsterGroup.Refusal:
+                return _refusalMonsterUnits;
+            default:
+                return 0;
+        }
+    }
+
+    /// <summary>
+    /// （A24 類別制）【B 的 SmokeMonster 被擊敗時呼叫】依菸怪的類別加淨化值（GetMonsterUnits）。
+    /// 菸怪本身不帶點數，只告訴 GameManager「我是哪一類」。規則同 AddPurification（只在 Playing、沒鎖住時有效）。
+    /// </summary>
+    public void AddMonsterPurification(MonsterGroup group)
+    {
+        AddPurification(GetMonsterUnits(group), PurificationSource.Monster);
     }
 
     private void NotifyPurificationAdded(int added, PurificationSource source)

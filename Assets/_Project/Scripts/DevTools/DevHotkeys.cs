@@ -16,10 +16,11 @@ public class DevHotkeys : MonoBehaviour
         "F5 接受香菸　F6 拒絕香菸　F7 開場演出結束\n" +
         "── 遊戲中 ──\n" +
         "F1 完成新手教學\n" +
-        "F2 擊敗一隻菸怪（+40，第三階段應被擋）\n" +
+        "F2 擊敗一隻第一階段菸怪（+40，第三階段應被擋）\n" +
         "F3 接受目前事件（含拒絕後重新接受）\n" +
         "F4 拒絕目前事件（事件二、三）\n" +
-        "F8 完成目前事件\n" +
+        "F8 模擬故事完成（+100，同一段只加一次）\n" +
+        "J 擊敗一隻空檔菸怪（+25；沒有 B 的生成器時用假菸怪模擬）\n" +
         "F11 空檔剩餘設為 3 秒\n" +
         "F9 扣 20 HP　F10 回 10 HP\n" +
         "1 淨化設為 60%　2 進入第三階段\n" +
@@ -46,8 +47,11 @@ public class DevHotkeys : MonoBehaviour
     [Tooltip("F10 每次回多少 HP")]
     [SerializeField] private float _devHeal = 10f;
 
-    [Tooltip("F11 把 40 秒空檔的剩餘時間設成幾秒")]
+    [Tooltip("F11 把空檔的剩餘時間設成幾秒")]
     [SerializeField] private float _gapSkipSeconds = 3f;
+
+    [Tooltip("A24：場景裡沒有 B 的 SmokeMonsterSpawner 時，每段空檔用幾隻假菸怪模擬（按 J 擊敗）")]
+    [SerializeField] private int _simulatedGapMonsterCount = 2;
 
     [Tooltip("0 每次讓 BOSS 扣多少血")]
     [SerializeField] private float _devBossDamage = 30f;
@@ -64,6 +68,149 @@ public class DevHotkeys : MonoBehaviour
     private PlayerHealth _playerHealth;
     private PlayerEffects _playerEffects;
     private PlayerController _playerController;
+
+    // A24：空檔菸怪追蹤（只給開發者工具顯示與 J 鍵用）
+    private readonly HashSet<SmokeMonster> _seenGapMonsters = new HashSet<SmokeMonster>();
+    private readonly List<SmokeMonster> _currentGapMonsters = new List<SmokeMonster>();
+    private int _trackedGapIndex = -1;
+    private bool _gapSimulated;
+    private int _simulatedGapRemaining;
+    private int _simulatedLeftover;
+
+    /// <summary>
+    /// A24：空檔菸怪的狀態文字（DevOverlay 顯示）。空檔中：這段空檔還剩幾隻；空檔外：街上還有幾隻沒打倒的空檔菸怪。
+    /// </summary>
+    public string GetGapMonsterText()
+    {
+        int streetAlive = CountAliveGapMonsters(SmokeMonster.All) + _simulatedLeftover;
+        if (_trackedGapIndex < 0)
+        {
+            return "空檔菸怪：（不在空檔）街上還有 " + streetAlive + " 隻沒打倒";
+        }
+
+        if (_gapSimulated)
+        {
+            return "空檔菸怪：本段剩 " + _simulatedGapRemaining + " / " + _simulatedGapMonsterCount
+                   + " 隻（假菸怪模擬，按 J）　之前留下 " + _simulatedLeftover + " 隻";
+        }
+
+        int currentAlive = CountAliveGapMonsters(_currentGapMonsters);
+        return "空檔菸怪：本段剩 " + currentAlive + " / " + _currentGapMonsters.Count
+               + " 隻　街上全部 " + streetAlive + " 隻沒打倒";
+    }
+
+    private static int CountAliveGapMonsters(IReadOnlyList<SmokeMonster> monsters)
+    {
+        int count = 0;
+        for (int i = 0; i < monsters.Count; i++)
+        {
+            SmokeMonster monster = monsters[i];
+            if (monster != null && !monster.IsDefeated && monster.Group == MonsterGroup.EventGap)
+            {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /// <summary>
+    /// A24：每幀記下「空檔開始後才出現的空檔菸怪」= 這段空檔的菸怪（之前空檔留下的不算）。
+    /// 場景沒有 B 的 SmokeMonsterSpawner 時，改用假菸怪計數模擬。
+    /// </summary>
+    private void TrackGapMonsters()
+    {
+        PhaseManager phaseManager = PhaseManager.Instance;
+        bool inGap = phaseManager != null && phaseManager.IsInEventGap;
+        int gapIndex = inGap ? phaseManager.CurrentEventIndex : -1;
+
+        if (gapIndex != _trackedGapIndex)
+        {
+            // 空檔結束：沒打倒的假菸怪「留在街上」，之後還是可以按 J 打掉
+            if (_trackedGapIndex >= 0 && _gapSimulated)
+            {
+                _simulatedLeftover += _simulatedGapRemaining;
+            }
+
+            _trackedGapIndex = gapIndex;
+            _currentGapMonsters.Clear();
+            _seenGapMonsters.RemoveWhere(monster => monster == null);
+            _gapSimulated = false;
+            _simulatedGapRemaining = 0;
+
+            if (inGap && SmokeMonsterSpawner.Instance == null)
+            {
+                _gapSimulated = true;
+                _simulatedGapRemaining = Mathf.Max(0, _simulatedGapMonsterCount);
+                Debug.Log("[DevHotkeys] 場景裡沒有 B 的 SmokeMonsterSpawner：空檔 " + gapIndex + " 用 "
+                          + _simulatedGapRemaining + " 隻假菸怪模擬，按 J 擊敗一隻。", this);
+            }
+        }
+
+        IReadOnlyList<SmokeMonster> all = SmokeMonster.All;
+        for (int i = 0; i < all.Count; i++)
+        {
+            SmokeMonster monster = all[i];
+            if (monster == null || monster.Group != MonsterGroup.EventGap)
+            {
+                continue;
+            }
+            if (_seenGapMonsters.Add(monster) && inGap)
+            {
+                _currentGapMonsters.Add(monster);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A24：J 擊敗一隻空檔菸怪。優先打這段空檔的真菸怪，再來是街上留下的；
+    /// 沒有真菸怪時用假菸怪模擬（+25，這段的假菸怪全部打倒就提前結束空檔）。
+    /// </summary>
+    private void DefeatOneGapMonster(GameManager gameManager, PhaseManager phaseManager)
+    {
+        SmokeMonster target = FindAliveGapMonster(_currentGapMonsters) ?? FindAliveGapMonster(SmokeMonster.All);
+        if (target != null)
+        {
+            Debug.Log("[DevHotkeys] 擊敗空檔菸怪 " + target.name + "（走 B 的正式流程；拒絕中會打不掉）。", this);
+            target.TakeHit(target.HitsRequired);
+            return;
+        }
+
+        if (_gapSimulated && _simulatedGapRemaining > 0)
+        {
+            _simulatedGapRemaining--;
+            gameManager.AddMonsterPurification(MonsterGroup.EventGap);
+            Debug.Log("[DevHotkeys] 模擬擊敗一隻空檔假菸怪，這段還剩 " + _simulatedGapRemaining + " 隻。", this);
+            if (_simulatedGapRemaining == 0)
+            {
+                // 模擬 B 的生成器：這段空檔的菸怪全部打倒 → 提前結束空檔
+                phaseManager.NotifyEventGapMonstersCleared();
+            }
+            return;
+        }
+
+        if (_simulatedLeftover > 0)
+        {
+            _simulatedLeftover--;
+            gameManager.AddMonsterPurification(MonsterGroup.EventGap);
+            Debug.Log("[DevHotkeys] 模擬回頭打掉一隻留在街上的空檔假菸怪，還剩 " + _simulatedLeftover + " 隻。", this);
+            return;
+        }
+
+        Debug.Log("[DevHotkeys] 沒有可以擊敗的空檔菸怪。", this);
+    }
+
+    private static SmokeMonster FindAliveGapMonster(IReadOnlyList<SmokeMonster> monsters)
+    {
+        for (int i = 0; i < monsters.Count; i++)
+        {
+            SmokeMonster monster = monsters[i];
+            if (monster != null && !monster.IsDefeated && monster.Group == MonsterGroup.EventGap)
+            {
+                return monster;
+            }
+        }
+        return null;
+    }
 
     /// <summary>A23：開關一個測試用的中斷 key（已在中斷清單裡就解除，否則申請）。</summary>
     private void ToggleDevInterrupt(GameManager gameManager, string key)
@@ -91,6 +238,9 @@ public class DevHotkeys : MonoBehaviour
         {
             return;
         }
+
+        // A24：追蹤這段空檔的菸怪（DevOverlay 顯示、J 鍵用）
+        TrackGapMonsters();
 
         // A15：= 重新開始（任何狀態都可以），測試重新載入場景後狀態有沒有殘留
         if (keyboard.equalsKey.wasPressedThisFrame)
@@ -255,6 +405,7 @@ public class DevHotkeys : MonoBehaviour
             if (keyboard.f1Key.wasPressedThisFrame || keyboard.f2Key.wasPressedThisFrame
                 || keyboard.f3Key.wasPressedThisFrame || keyboard.f4Key.wasPressedThisFrame
                 || keyboard.f8Key.wasPressedThisFrame || keyboard.f11Key.wasPressedThisFrame
+                || keyboard.jKey.wasPressedThisFrame
                 || keyboard.digit2Key.wasPressedThisFrame || keyboard.digit4Key.wasPressedThisFrame
                 || keyboard.digit9Key.wasPressedThisFrame
                 || keyboard.leftBracketKey.wasPressedThisFrame || keyboard.rightBracketKey.wasPressedThisFrame)
@@ -275,8 +426,12 @@ public class DevHotkeys : MonoBehaviour
         }
         else if (keyboard.f2Key.wasPressedThisFrame)
         {
-            // 模擬 B 的菸怪被擊敗：直接加第一階段菸怪的淨化值（第三階段時 GameManager 會擋下）
-            gameManager.AddPurification(phaseManager.GetMonsterUnits(MonsterGroup.Phase1, 0));
+            // 模擬 B 的第一階段菸怪被擊敗：依類別加淨化值（A24；第三階段時 GameManager 會擋下）
+            gameManager.AddMonsterPurification(MonsterGroup.Phase1);
+        }
+        else if (keyboard.jKey.wasPressedThisFrame)
+        {
+            DefeatOneGapMonster(gameManager, phaseManager);
         }
         else if (keyboard.f3Key.wasPressedThisFrame)
         {

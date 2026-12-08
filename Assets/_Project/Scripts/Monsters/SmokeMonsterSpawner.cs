@@ -104,13 +104,13 @@ public class SmokeMonsterSpawner : MonoBehaviour
         }
     }
 
-    /// <summary>生成第一階段街道 5 隻小菸怪 (共 +20%)</summary>
+    /// <summary>生成第一階段街道 5 隻小菸怪 (共 +20%，Group = Phase1)</summary>
     public void SpawnStage1Monsters()
     {
         SpawnBatch(stage1StreetSpawnPoints, SmokeMonster.MonsterPhaseType.Stage1Street, "Stage1_Monster");
     }
 
-    /// <summary>生成事件地點 3 隻菸怪 (各 +10%)</summary>
+    /// <summary>生成事件地點 3 隻菸怪（A24：Group = StoryEvent，淨化 0；3.0 只剩故事三，故事一、二的配置在 B20 移除）</summary>
     public void SpawnStoryMonsters(int storyIndex)
     {
         Transform[] targetPoints = null;
@@ -121,7 +121,7 @@ public class SmokeMonsterSpawner : MonoBehaviour
         SpawnBatch(targetPoints, SmokeMonster.MonsterPhaseType.StoryLocation, $"Story{storyIndex}_Monster");
     }
 
-    /// <summary>生成事件間 40 秒空檔街道 2 隻菸怪 (各 +2.5%)</summary>
+    /// <summary>生成故事之間空檔（3.0：20 秒，清完提前）街道 2 隻菸怪 (各 +2.5%，Group = EventGap)</summary>
     public void SpawnIntermissionMonsters(int intermissionIndex)
     {
         activeGapMonsters.Clear();
@@ -153,11 +153,8 @@ public class SmokeMonsterSpawner : MonoBehaviour
             if (sm != null)
             {
                 sm.phaseType = pType;
-                // I3（A 接線）：淨化值向 PhaseManager 拿整數（第一階段 40、空檔 25、事件 33/33/34）
-                // 沒有 PhaseManager 的測試場景：用 B 原本的百分比換算（1% = 10）
-                sm.PurificationUnits = PhaseManager.Instance != null
-                    ? PhaseManager.Instance.GetMonsterUnits(ToGroup(pType), i)
-                    : Mathf.RoundToInt(sm.ProgressValue * 10f);
+                // A24（A 代改）：類別制，只標類別；點數由 GameManager 依類別決定（第一階段 40、空檔 25、故事 0）
+                sm.Group = ToGroup(pType);
                 if (trackList != null) trackList.Add(sm);
             }
         }
