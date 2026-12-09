@@ -1,0 +1,481 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fcb3b2141c37b5045ad67de2785ec614, type: 3}
+  m_Name: Story3_GrandmaAndGrandpa
+  m_EditorClassIdentifier: 
+  EventIndex: 2
+  Title: "\u6545\u4E8B\u4E09\uFF1A\u8001\u5976\u5976\u8207\u963F\u516C"
+  Steps:
+  - Type: 9
+    TaskHint: "\u9644\u8FD1\u4F3C\u4E4E\u6709\u4EBA\u9700\u8981\u5E6B\u52A9\u3002"
+    Dialogue: {fileID: 0}
+    InlineDialogue: []
+    Narration: {fileID: 0}
+    InlineNarrationLines: []
+    Prompt: 
+    Options: []
+    MiniGame: 0
+    Record: {fileID: 0}
+    TargetId: Story3_Grandma
+    InteractPrompt: "\u6309 E \u8207\u8001\u5976\u5976\u5C0D\u8A71"
+    ApproachDistance: 4
+    IconState: 1
+    MonsterCount: 3
+    ActionId: 
+    RewardItem: 1
+  - Type: 0
+    TaskHint: 
+    Dialogue: {fileID: 0}
+    InlineDialogue:
+    - Speaker: "\u8001\u5976\u5976"
+      Text: "\u5C11\u5E74\u4ED4\uFF0C\u6B79\u52E2\uFF0C\u53EF\u4EE5\u803D\u8AA4\u4F60\u4E00\u4E0B\u55CE\uFF1F"
+      Portrait: {fileID: 0}
+    - Speaker: "\u8001\u5976\u5976"
+      Text: "\u962E\u8001\u4F34\u62BD\u83F8\u62BD\u4E94\u5341\u5E74\u4E86\uFF0C\u51AC\u5929\u6211\u4E5F\u958B\u8457\u7A97\uFF0C\n\u68C9\u88AB\u66EC\u518D\u4E45\uFF0C\u90FD\u662F\u90A3\u500B\u5473\u9053\u3002"
+      Portrait: {fileID: 0}
+    - Speaker: "\u8001\u5976\u5976"
+      Text: "\u534A\u669D\u54B3\u5230\u7761\u4E0D\u8457\uFF0C\u53C8\u4E0D\u6562\u54B3\u592A\u5927\u8072\uFF0C\u6015\u5435\u9192\u4ED6\u3002"
+      Portrait: {fileID: 0}
+    - Speaker: "\u8001\u5976\u5976"
+      Text: "\u6211\u4E0D\u662F\u8981\u4ED6\u6212\u5566\uFF0C\u4ED6\u6212\u4E0D\u6389\u7684\u3002\n\u53EA\u662F\u2026\u2026\u4ECA\u5E74\u662F\u6211\u5011\u7D50\u5A5A\u4E94\u5341\u5E74\uFF0C\u6211\u60F3\u8DDF\u4ED6\u597D\u597D\u62CD\u4E00\u5F35\u7167\u7247\u3002\u53EF\u662F\u4ED6\u4E00\u76F4\u5728\u62BD\uFF0C\u6211\u4E00\u9760\u8FD1\u5C31\u54B3\u2026\u2026"
+      Portrait: {fileID: 0}
+    - Speaker: "\u8001\u5976\u5976"
+      Text: "\u4F60\u53EF\u4EE5\u966A\u6211\u53BB\u8DDF\u4ED6\u8B1B\u8B1B\u770B\u55CE\uFF1F"
+      Portrait: {fileID: 0}
+    Narration: {fileID: 0}
+    InlineNarrationLines: []
+    Prompt: 
+    Options: []
+    MiniGame: 0
+    Record: {fileID: 0}
+    TargetId: 
+    InteractPrompt: 
+    ApproachDistance: 4
+    IconState: 0
+    MonsterCount: 3
+    ActionId: 
+    RewardItem: 1
+  - Type: 2
+    TaskHint: 
+    Dialogue: {fileID: 0}
+    InlineDialogue: []
+    Narration: {fileID: 0}
+    InlineNarrationLines: []
+    Prompt: "\u8981\u966A\u8001\u5976\u5976\u53BB\u627E\u963F\u516C\u8B1B\u8B1B\u770B\u55CE\uFF1F"
+    Options:
+    - Text: "\u597D\u554A\uFF0C\u5976\u5976\uFF0C\u6211\u966A\u4F60\u53BB\u3002"
+      Response: {fileID: 0}
+      InlineResponse:
+      - Speaker: "\u8001\u5976\u5976"
+        Text: "\u591A\u8B1D\u4F60\u5594\uFF0C\u5C11\u5E74\u4ED4\uFF0C\u771F\u4E56\u3002"
+        Portrait: {fileID: 0}
+      Outcome: 1
+    - Text: "\u9019\u662F\u4F60\u5011\u592B\u59BB\u7684\u4E8B\uFF0C\u6211\u53BB\u8AAA\u597D\u50CF\u4E0D\u592A\u597D\u2026\u2026"
+      Response: {fileID: 0}
+      InlineResponse:
+      - Speaker: "\u8001\u5976\u5976"
+        Text: "\u6211\u77E5\u9053\u5566\u2026\u2026\u53EF\u662F\u6211\u8B1B\u4E86\u4E94\u5341\u5E74\uFF0C\u4ED6\u90FD\u7576\u8033\u908A\u98A8\u3002\u5C11\u5E74\u4EBA\u8B1B\u8AAA\u4E0D\u5B9A\u4ED6\u6703\u807D\u2026\u2026"
+        Portrait: {fileID: 0}
+      - Speaker: "\u8001\u5976\u5976"
+        Text: "\u5C11\u5E74\u4ED4\u4F60\u518D\u8003\u616E\u770B\u770B\u5566\u2026\u2026\u518D\u9019\u6A23\u4E0B\u53BB\uFF0C\u6574\u500B\u57CE\u5E02\u90FD\u8981\u88AB\u4E8C\u624B\u83F8\u6DF9\u6C92\u4E86\u5566\u2026\u2026"
+        Portrait: {fileID: 0}
+      Outcome: 2
+    MiniGame: 0
+    Record: {fileID: 0}
+    TargetId: 
+    InteractPrompt: 
+    ApproachDistance: 4
+    IconState: 0
+    MonsterCount: 3
+    ActionId: 
+    RewardItem: 1
+  - Type: 3
+    TaskHint: 
+    Dialogue: {fileID: 0}
+    InlineDialogue: []
+    Narration: {fileID: 0}
+    InlineNarrationLines: []
+    Prompt: 
+    Options: []
+    MiniGame: 0
+    Record: {fileID: 0}
+    TargetId: Story3_Location
+    InteractPrompt: 
+    ApproachDistance: 4
+    IconState: 0
+    MonsterCount: 3
+    ActionId: 
+    RewardItem: 1
+  - Type: 0
+    TaskHint: 
+    Dialogue: {fileID: 0}
+    InlineDialogue:
+    - Speaker: "\u8001\u5976\u5976"
+      Text: "\u4F60\u770B\uFF0C\u9019\u662F\u6211\u5011\u7684\u76F8\u7C3F\u3002\n\u6211\u672C\u4F86\u60F3\u5728\u91D1\u5A5A\u90A3\u5929\u62FF\u7D66\u4ED6\u770B\uFF0C\u53EF\u662F\u7167\u7247\u90FD\u6563\u6389\u4E86\uFF0C\n\u6211\u773C\u775B\u4E0D\u597D\uFF0C\u6392\u4E0D\u56DE\u53BB\u2026\u2026"
+      Portrait: {fileID: 0}
+    - Speaker: "\u8001\u5976\u5976"
+      Text: "\u5C11\u5E74\u4ED4\uFF0C\u4F60\u53EF\u4EE5\u5E6B\u6211\u628A\u7167\u7247\u653E\u56DE\u53BB\u55CE\uFF1F"
+      Portrait: {fileID: 0}
+    Narration: {fileID: 0}
+    InlineNarrationLines: []
+    Prompt: 
+    Options: []
+    MiniGame: 0
+    Record: {fileID: 0}
+    TargetId: 
+    InteractPrompt: 
+    ApproachDistance: 4
+    IconState: 0
+    MonsterCount: 3
+    ActionId: 
+    RewardItem: 1
+  - Type: 2
+    TaskHint: 
+    Dialogue: {fileID: 0}
+    InlineDialogue: []
+    Narration: {fileID: 0}
+    InlineNarrationLines: []
+    Prompt: "\u8981\u5E6B\u8001\u5976\u5976\u628A\u91D1\u5A5A\u76F8\u7C3F\u7684\u7167\u7247\u653E\u56DE\u53BB\u55CE\uFF1F"
+    Options:
+    - Text: "\u597D\uFF0C\u6211\u5011\u4E00\u8D77\u6574\u7406\uFF01"
+      Response: {fileID: 0}
+      InlineResponse:
+      - Speaker: "\u8001\u5976\u5976"
+        Text: "\u8B1D\u8B1D\u4F60\u5C11\u5E74\u4ED4\uFF0C\u4E0A\u9762\u6709\u5BEB\u5E74\u4EFD\uFF0C\n\u7167\u8457\u653E\u5C31\u597D\u3002\u653E\u932F\u4E86\u5C31\u518D\u63DB\u5C31\u597D\u3002"
+        Portrait: {fileID: 0}
+      Outcome: 0
+    - Text: "\u6211\u4E0D\u592A\u64C5\u9577\u6574\u7406\u76F8\u7C3F\u8036\u2026\u2026"
+      Response: {fileID: 0}
+      InlineResponse:
+      - Speaker: "\u8001\u5976\u5976"
+        Text: "\u6C92\u95DC\u4FC2\u5566\uFF0C\u4E0A\u9762\u90FD\u6709\u5BEB\u5E74\u4EFD\uFF0C\u6162\u6162\u653E\u5C31\u597D\uFF0C\u62DC\u8A17\u4F60\u5E6B\u5976\u5976\u770B\u4E00\u4E0B\uFF01"
+        Portrait: {fileID: 0}
+      - Speaker: "\u4F60"
+        Text: "\u597D\u5427\uFF0C\u6211\u966A\u5976\u5976\u4E00\u8D77\u6574\u7406\uFF01"
+        Portrait: {fileID: 0}
+      Outcome: 0
+    MiniGame: 0
+    Record: {fileID: 0}
+    TargetId: 
+    InteractPrompt: 
+    ApproachDistance: 4
+    IconState: 0
+    MonsterCount: 3
+    ActionId: 
+    RewardItem: 1
+  - Type: 4
+    TaskHint: 
+    Dialogue: {fileID: 0}
+    InlineDialogue: []
+    Narration: {fileID: 0}
+    InlineNarrationLines: []
+    Prompt: 
+    Options: []
+    MiniGame: 2
+    Record: {fileID: 0}
+    TargetId: 
+    InteractPrompt: 
+    ApproachDistance: 4
+    IconState: 0
+    MonsterCount: 3
+    ActionId: 
+    RewardItem: 1
+  - Type: 0
+    TaskHint: 
+    Dialogue: {fileID: 0}
+    InlineDialogue:
+    - Speaker: "\u8001\u5976\u5976"
+      Text: "\u9019\u4E00\u683C\uFF0C\u662F\u4ECA\u5E74\u7684\u3002\u6211\u60F3\u7B49\u4ED6\u56DE\u5BB6\uFF0C\u4E00\u8D77\u62CD\u3002"
+      Portrait: {fileID: 0}
+    - Speaker: "\u8001\u5976\u5976"
+      Text: "\u8D70\u5427\uFF0C\u5C11\u5E74\u4ED4\uFF0C\u6211\u5011\u53BB\u627E\u4ED6\u3002"
+      Portrait: {fileID: 0}
+    Narration: {fileID: 0}
+    InlineNarrationLines: []
+    Prompt: 
+    Options: []
+    MiniGame: 0
+    Record: {fileID: 0}
+    TargetId: 
+    InteractPrompt: 
+    ApproachDistance: 4
+    IconState: 0
+    MonsterCount: 3
+    ActionId: 
+    RewardItem: 1
+  - Type: 12
+    TaskHint: "\u5E36\u8457\u6574\u7406\u597D\u7684\u76F8\u7C3F\u4E00\u8D77\u53BB\u52F8\u52F8\u963F\u516C\u5427"
+    Dialogue: {fileID: 0}
+    InlineDialogue: []
+    Narration: {fileID: 0}
+    InlineNarrationLines: []
+    Prompt: 
+    Options: []
+    MiniGame: 0
+    Record: {fileID: 0}
+    TargetId: Story3_Grandpa
+    InteractPrompt: 
+    ApproachDistance: 3.5
+    IconState: 0
+    MonsterCount: 3
+    ActionId: 
+    RewardItem: 1
+  - Type: 1
+    TaskHint: 
+    Dialogue: {fileID: 0}
+    InlineDialogue: []
+    Narration: {fileID: 0}
+    InlineNarrationLines:
+    - "\u963F\u516C\u6B63\u5750\u5728\u9A0E\u6A13\u4E00\u908A\u62BD\u83F8\uFF0C\u4E00\u908A\u770B
+      AI \u77ED\u5287\u3002"
+    Prompt: 
+    Options: []
+    MiniGame: 0
+    Record: {fileID: 0}
+    TargetId: 
+    InteractPrompt: 
+    ApproachDistance: 4
+    IconState: 0
+    MonsterCount: 3
+    ActionId: 
+    RewardItem: 1
+  - Type: 0
+    TaskHint: 
+    Dialogue: {fileID: 0}
+    InlineDialogue:
+    - Speaker: "\u4F60"
+      Text: "\u963F\u516C\u2014\u2014"
+      Portrait: {fileID: 0}
+    - Speaker: "\u963F\u516C"
+      Text: "\u6211\u5728\u770B\u9019\u500B\uFF0C\u8CE3\u56C3\u6211\u5566\u3002"
+      Portrait: {fileID: 0}
+    - Speaker: "\u4F60"
+      Text: "\u5976\u5976\u8AAA\u5979\u665A\u4E0A\u90FD\u54B3\u5230\u7761\u4E0D\u8457\u3002"
+      Portrait: {fileID: 0}
+    - Speaker: "\u963F\u516C"
+      Text: "\u5979\u5594\uFF0C\u5F9E\u5C11\u5E74\u5C31\u611B\u64CD\u7169\u3002"
+      Portrait: {fileID: 0}
+    - Speaker: "\u963F\u516C"
+      Text: "\u6211\u7576\u5175\u5C31\u5728\u62BD\u4E86\u3002\u9000\u4F11\u4EE5\u5F8C\uFF0C\u670B\u53CB\u4E00\u500B\u4E00\u500B\u8D70\u4E86\u2026\u2026\n\u73FE\u5728\u5269\u9019\u652F\u83F8\u8DDF\u9019\u652F\u624B\u6A5F\uFF0C\u9084\u6703\u966A\u6211\u5750\u4E00\u4E0B\u3002"
+      Portrait: {fileID: 0}
+    Narration: {fileID: 0}
+    InlineNarrationLines: []
+    Prompt: 
+    Options: []
+    MiniGame: 0
+    Record: {fileID: 0}
+    TargetId: 
+    InteractPrompt: 
+    ApproachDistance: 4
+    IconState: 0
+    MonsterCount: 3
+    ActionId: 
+    RewardItem: 1
+  - Type: 6
+    TaskHint: "\u9760\u8FD1\u963F\u516C\uFF0C\u628A\u963F\u516C\u624B\u6A5F\u7684\u97F3\u91CF\u8F49\u5C0F\u3002"
+    Dialogue: {fileID: 0}
+    InlineDialogue: []
+    Narration: {fileID: 0}
+    InlineNarrationLines: []
+    Prompt: 
+    Options: []
+    MiniGame: 0
+    Record: {fileID: 0}
+    TargetId: Story3_Grandpa
+    InteractPrompt: "\u6309 E \u628A\u963F\u516C\u624B\u6A5F\u7684\u97F3\u91CF\u8F49\u5C0F"
+    ApproachDistance: 4
+    IconState: 0
+    MonsterCount: 3
+    ActionId: 
+    RewardItem: 1
+  - Type: 14
+    TaskHint: 
+    Dialogue: {fileID: 0}
+    InlineDialogue: []
+    Narration: {fileID: 0}
+    InlineNarrationLines: []
+    Prompt: 
+    Options: []
+    MiniGame: 0
+    Record: {fileID: 0}
+    TargetId: 
+    InteractPrompt: 
+    ApproachDistance: 4
+    IconState: 0
+    MonsterCount: 3
+    ActionId: 
+    RewardItem: 1
+  - Type: 0
+    TaskHint: 
+    Dialogue: {fileID: 0}
+    InlineDialogue:
+    - Speaker: "\u8001\u5976\u5976"
+      Text: "\u266A\uFF5E\uFF08\u54B3\u54B3\u2026\u2026\uFF09\uFF5E\u266A"
+      Portrait: {fileID: 0}
+    - Speaker: "\u963F\u516C"
+      Text: "\u2026\u2026\u9019\u9996\u6B4C\uFF0C\u662F\u6211\u5011\u7D50\u5A5A\u90A3\u5929\u653E\u7684\u3002"
+      Portrait: {fileID: 0}
+    - Speaker: "\u963F\u516C"
+      Text: "\u5979\u665A\u4E0A\u2026\u2026\u90FD\u9019\u6A23\u54B3\u5594\uFF1F"
+      Portrait: {fileID: 0}
+    - Speaker: "\u4F60"
+      Text: "\u5979\u8AAA\u6015\u5435\u9192\u4F60\uFF0C\u90FD\u4E0D\u6562\u54B3\u5927\u8072\u3002"
+      Portrait: {fileID: 0}
+    - Speaker: "\u4F60"
+      Text: "\u963F\u516C\uFF0C\u4F60\u8AAA\u53EA\u5269\u83F8\u966A\u4F60\n\u53EF\u662F\uFF0C\u5976\u5976\u4E00\u76F4\u90FD\u5728\u966A\u4F60\u554A\u3002"
+      Portrait: {fileID: 0}
+    Narration: {fileID: 0}
+    InlineNarrationLines: []
+    Prompt: 
+    Options: []
+    MiniGame: 0
+    Record: {fileID: 0}
+    TargetId: 
+    InteractPrompt: 
+    ApproachDistance: 4
+    IconState: 0
+    MonsterCount: 3
+    ActionId: 
+    RewardItem: 1
+  - Type: 4
+    TaskHint: 
+    Dialogue: {fileID: 0}
+    InlineDialogue: []
+    Narration: {fileID: 0}
+    InlineNarrationLines: []
+    Prompt: 
+    Options: []
+    MiniGame: 3
+    Record: {fileID: 0}
+    TargetId: 
+    InteractPrompt: 
+    ApproachDistance: 4
+    IconState: 0
+    MonsterCount: 3
+    ActionId: 
+    RewardItem: 1
+  - Type: 0
+    TaskHint: 
+    Dialogue: {fileID: 0}
+    InlineDialogue:
+    - Speaker: "\u8001\u5976\u5976"
+      Text: "\u8001\u4F34\uFF0C\u4F60\u770B\uFF0C\u6211\u8DDF\u5C11\u5E74\u4ED4\u628A\u76F8\u7C3F\u6574\u7406\u597D\u4E86\u3002"
+      Portrait: {fileID: 0}
+    - Speaker: "\u963F\u516C"
+      Text: "\u2026\u2026\u6211\u8AAA\u904E\u8981\u6D3B\u5230\u770B\u5B6B\u5B50\u7D50\u5A5A\uFF0C\u5C0D\u4E0D\u5C0D\u3002"
+      Portrait: {fileID: 0}
+    - Speaker: "\u963F\u516C"
+      Text: "\u9019\u4E00\u683C\u2026\u2026\u662F\u7A7A\u7684\u3002"
+      Portrait: {fileID: 0}
+    - Speaker: "\u8001\u5976\u5976"
+      Text: "\u55EF\uFF0C\u7B49\u4F60\u4E00\u8D77\u62CD\u3002"
+      Portrait: {fileID: 0}
+    - Speaker: "\u963F\u516C"
+      Text: "\u61A8\u4EBA\u2026\u2026\u54B3\u6210\u9019\u6A23\uFF0C\u4E5F\u4E0D\u8DDF\u6211\u8B1B\u3002"
+      Portrait: {fileID: 0}
+    - Speaker: "\u963F\u516C"
+      Text: "\u539A\u5566\u539A\u5566\uFF0C\u4EE5\u5F8C\u6211\u53BB\u5DF7\u53E3\u90A3\u908A\u62BD\uFF0C\u4E0D\u8981\u5728\u5BB6\u88E1\u5566\u3002\n\u4E0B\u79AE\u62DC\uFF0C\u6211\u5011\u53BB\u7167\u76F8\u9928\u62CD\u91D1\u5A5A\u7167\u3002"
+      Portrait: {fileID: 0}
+    - Speaker: "\u8001\u5976\u5976"
+      Text: "\u8001\u4F34\uFF01\u51FA\u53BB\u611B\u7A7F\u5916\u5957\u5566\uFF0C\u5916\u9762\u98A8\u5361\u5927\uFF01"
+      Portrait: {fileID: 0}
+    - Speaker: "\u963F\u516C"
+      Text: "\u77E5\u5566\u77E5\u5566\u2026\u2026"
+      Portrait: {fileID: 0}
+    Narration: {fileID: 0}
+    InlineNarrationLines: []
+    Prompt: 
+    Options: []
+    MiniGame: 0
+    Record: {fileID: 0}
+    TargetId: 
+    InteractPrompt: 
+    ApproachDistance: 4
+    IconState: 0
+    MonsterCount: 3
+    ActionId: 
+    RewardItem: 1
+  - Type: 8
+    TaskHint: 
+    Dialogue: {fileID: 0}
+    InlineDialogue: []
+    Narration: {fileID: 0}
+    InlineNarrationLines: []
+    Prompt: 
+    Options: []
+    MiniGame: 0
+    Record: {fileID: 0}
+    TargetId: Story3_Grandpa
+    InteractPrompt: 
+    ApproachDistance: 4
+    IconState: 0
+    MonsterCount: 3
+    ActionId: GrandpaWalkToAlley
+    RewardItem: 1
+  - Type: 9
+    TaskHint: "\u8001\u5976\u5976\u4F3C\u4E4E\u6709\u6771\u897F\u60F3\u4EA4\u7D66\u4F60\u3002"
+    Dialogue: {fileID: 0}
+    InlineDialogue:
+    - Speaker: "\u8001\u5976\u5976"
+      Text: "\u5C11\u5E74\u4ED4\uFF0C\u591A\u8B1D\u4F60\u3002\u9019\u5F35\u662F\u4ED6\u5E74\u8F15\u6642\u756B\u7D66\u6211\u7684\u85CF\u5BF6\u5716\uFF0C\u593E\u5728\u76F8\u7C3F\u88E1\u4E94\u5341\u5E74\u4E86\uFF0C\u4ED6\u81EA\u5DF1\u65E9\u5C31\u5FD8\u8A18\u4E86\u3002"
+      Portrait: {fileID: 0}
+    - Speaker: "\u8001\u5976\u5976"
+      Text: "\u6211\u5DF2\u7D93\u627E\u5230\u6211\u7684\u5BF6\u8C9D\u4E86\u3002\u9019\u5F35\uFF0C\u7D66\u4F60\u6BD4\u8F03\u6709\u7528\u3002"
+      Portrait: {fileID: 0}
+    Narration: {fileID: 0}
+    InlineNarrationLines: []
+    Prompt: 
+    Options: []
+    MiniGame: 0
+    Record: {fileID: 0}
+    TargetId: Story3_Grandma
+    InteractPrompt: "\u6309 E \u8207\u8001\u5976\u5976\u5C0D\u8A71"
+    ApproachDistance: 4
+    IconState: 2
+    MonsterCount: 3
+    ActionId: 
+    RewardItem: 1
+  - Type: 13
+    TaskHint: 
+    Dialogue: {fileID: 0}
+    InlineDialogue: []
+    Narration: {fileID: 0}
+    InlineNarrationLines: []
+    Prompt: "\u2726 \u7372\u5F97\u3010\u5BB6\u50B3\u85CF\u5BF6\u5716\u3011\u2726"
+    Options: []
+    MiniGame: 0
+    Record: {fileID: 0}
+    TargetId: 
+    InteractPrompt: "\u5C0F\u5730\u5716\u5DF2\u6A19\u793A\u5BF6\u7BB1\u4F4D\u7F6E\uFF01\n\u8ACB\u8FD4\u56DE\u8857\u9053\u5F8C\u524D\u5F80\u5438\u83F8\u5BA4\u65C1\u958B\u555F\u5BF6\u7BB1\uFF08\u9700\u6DE8\u5316\u9032\u5EA6\u9054
+      60%\uFF09"
+    ApproachDistance: 4
+    IconState: 0
+    MonsterCount: 3
+    ActionId: 
+    RewardItem: 1
+  - Type: 11
+    TaskHint: 
+    Dialogue: {fileID: 0}
+    InlineDialogue: []
+    Narration: {fileID: 0}
+    InlineNarrationLines: []
+    Prompt: 
+    Options: []
+    MiniGame: 0
+    Record: {fileID: 0}
+    TargetId: 
+    InteractPrompt: 
+    ApproachDistance: 4
+    IconState: 0
+    MonsterCount: 3
+    ActionId: 
+    RewardItem: 1

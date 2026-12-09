@@ -4,21 +4,25 @@ using UnityEngine;
 
 /// <summary>
 /// 故事事件步驟類型（B20，對齊 INTERFACES.md 第 25 節）。
+/// 編號寫死，日後新增步驟一律往後加，避免舊的 .asset 檔案編號跑掉。
 /// </summary>
 public enum StoryStepType
 {
-    Dialogue,      // 對話：DialogueUI.Show
-    Narration,     // 旁白／字幕：NarrationUI.Show（C18 未合併時自動退回 DialogueUI）
-    Choice,        // 選項：ChoiceUI.Show（C18 未合併時自動退回簡易選擇面板）
-    Teleport,      // 淡入淡出傳送到 TargetId 指的地點（StoryTeleporter）
-    MiniGame,      // 小互動：MiniGameHost.Play（C20 未合併時安全略過不卡關）
-    ClearMonsters, // 在 TargetId 生成 MonsterCount 隻菸怪（MonsterGroup.StoryEvent，淨化 0），全部打倒才完成
-    Interact,      // 等玩家對 TargetId 的物件按 E（統一透過 IInteractable／PlayerInteractor）
-    MedicalRecord, // 就診紀錄：MedicalRecordUI.Show（C19 未合併時安全略過不卡關）
-    SceneAction,   // 場景演出（結局：爸爸走向吸菸室、阿公走向巷口等）
-    RewardTalk,    // 求救或交付：設定 NPC 頭上圖示與提示 → 等玩家對 NPC 按 E
-    GiveItem,      // ItemRewards.Grant(RewardItem, onClosed)
-    ReturnToStreet // 傳送回街道 → PhaseManager.ReportEventCompleted(EventIndex)
+    Dialogue = 0,       // 對話：DialogueUI.Show
+    Narration = 1,      // 旁白／字幕：NarrationUI.Show（C18 未合併時自動退回 DialogueUI）
+    Choice = 2,         // 選項：ChoiceUI.Show（C18 未合併時自動退回簡易選擇面板）
+    Teleport = 3,       // 淡入淡出傳送到 TargetId 指的地點（StoryTeleporter）
+    MiniGame = 4,       // 小互動：MiniGameHost.Play（C20 未合併時顯示暫代視窗）
+    ClearMonsters = 5,  // 在 TargetId 生成 MonsterCount 隻菸怪（MonsterGroup.StoryEvent，淨化 0），全部打倒才完成
+    Interact = 6,       // 等玩家對 TargetId 的物件按 E（統一透過 IInteractable／PlayerInteractor）
+    MedicalRecord = 7,  // 就診紀錄：MedicalRecordUI.Show（C19 未合併時顯示暫代視窗）
+    SceneAction = 8,    // 場景演出（結局：爸爸走向吸菸室、阿公走向巷口等）
+    RewardTalk = 9,     // 求救或交付：設定 NPC 頭上圖示與提示 → 等玩家對 NPC 按 E
+    GiveItem = 10,      // ItemRewards.Grant(RewardItem, onClosed)
+    ReturnToStreet = 11,// 傳送回街道 → PhaseManager.ReportEventCompleted(EventIndex)
+    ApproachTarget = 12,// 等待玩家走近 TargetId 指定物件（未走近前不可離開空間）
+    Notice = 13,        // 顯示確認提示視窗（例：故事三獲得家傳藏寶圖）
+    VolumeMiniGame = 14 // 故事三：抓時機按空白鍵調小阿公手機音量小遊戲
 }
 
 /// <summary>
@@ -79,6 +83,9 @@ public class StoryStep
 
     [Tooltip("Interact／RewardTalk 顯示在畫面上的按 E 提示文字（例：「按 E 捏熄菸蒂」）")]
     public string InteractPrompt;
+
+    [Tooltip("ApproachTarget 觸發距離（公尺，預設 4 公尺）")]
+    public float ApproachDistance = 4f;
 
     [Tooltip("RewardTalk 步驟顯示的 NPC 頭上圖示（NeedsHelp 或 HasReward）")]
     public NpcIconState IconState = NpcIconState.None;

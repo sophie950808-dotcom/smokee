@@ -18,37 +18,257 @@ public class StoryLocationController : MonoBehaviour, IInteractable
         StartCoroutine(CinematicRoutine());
     }
 
-    /// <summary>B20 步驟序列 SceneAction 用：播放吸菸者熄菸並走向吸菸室／巷口淡出。</summary>
-    public IEnumerator PlaySceneAction(string actionId)
+    /// <summary>B20／B21／B22／B23：計算玩家傳送到本故事地點時的安全落點（在吸菸者前方、保證在區域內且不卡牆）。</summary>
+    public void GetSafeLandingPose(out Vector3 pos, out Quaternion rot)
     {
-        if (smokerSmoke != null) smokerSmoke.Stop();
+        if (playerLandingPoint != null)
+        {
+            pos = playerLandingPoint.position;
+            rot = playerLandingPoint.rotation;
+            return;
+        }
+
         if (smokerNPC != null)
         {
-            if (player != null)
+            Vector3 anchor = smokerNPC.position;
+            Vector3 areaCenter = eventArea != null ? eventArea.position : transform.position;
+            Vector3 toCenter = areaCenter - anchor;
+            toCenter.y = 0f;
+            Vector3 preferred = toCenter.sqrMagnitude > 0.25f ? toCenter.normalized : smokerNPC.forward;
+            preferred.y = 0f;
+            if (preferred.sqrMagnitude < 0.001f) preferred = Vector3.forward;
+            preferred.Normalize();
+
+            float[] angles = { 0f, 30f, -30f, 60f, -60f, 90f, -90f, 135f, -135f, 180f };
+            Vector3 bestPos = anchor + preferred * 3.0f;
+            bestPos.y = transform.position.y;
+
+            for (int i = 0; i < angles.Length; i++)
             {
-                Vector3 away = smokerNPC.position - player.position;
-                away.y = 0f;
-                if (away.sqrMagnitude > 0.01f)
+                Vector3 dir = Quaternion.Euler(0f, angles[i], 0f) * preferred;
+                Vector3 candidate = anchor + dir * 3.2f;
+                candidate.y = transform.position.y;
+                Vector3 clamped = ClampPositionInsideArea(candidate);
+                clamped.y = transform.position.y;
+
+                // 確認離吸菸者夠近但沒重疊，且沒有卡進牆壁
+                Vector3 toNpc = anchor - clamped;
+                toNpc.y = 0f;
+                if (toNpc.magnitude < 1.6f) continue;
+
+                if (!Physics.CheckSphere(clamped + Vector3.up * 1.0f, 0.45f, ~0, QueryTriggerInteraction.Ignore))
                 {
-                    Quaternion s0 = smokerNPC.rotation;
-                    Quaternion e0 = Quaternion.LookRotation(away);
-                    for (float r = 0; r < 0.6f; r += Time.deltaTime)
-                    {
-                        smokerNPC.rotation = Quaternion.Slerp(s0, e0, r / 0.6f);
-                        yield return null;
-                    }
-                    smokerNPC.rotation = e0;
+                    bestPos = clamped;
+                    break;
                 }
             }
-            yield return StartCoroutine(WalkAwayAndFadeRoutine(smokerNPC));
+
+            pos = bestPos;
+            Vector3 look = anchor - pos;
+            look.y = 0f;
+            rot = look.sqrMagnitude > 0.001f ? Quaternion.LookRotation(look) : transform.rotation;
+            return;
+        }
+
+        pos = ClampPositionInsideArea(transform.position);
+        rot = transform.rotation;
+    }
+
+    /// <summary>B20／B21 步驟序列用：傳送到本故事地點時顯示吸菸者、開啟範圍限制並自動補齊 StoryActorMarker Id。</summary>
+    public void PrepareLocationForSequence(int oneBasedStoryIndex, Transform helper)
+    {
+        if (helper != null) helperNPC = helper;
+        centerPoint = transform.position;
+        isConfining = true;
+        SetSmokerVisible(true);
+
+        if (smokerNPC != null)
+        {
+            StoryActorMarker marker = smokerNPC.GetComponent<StoryActorMarker>();
+            if (marker == null) marker = smokerNPC.gameObject.AddComponent<StoryActorMarker>();
+            if (string.IsNullOrEmpty(marker.Id))
+            {
+                marker.Id = oneBasedStoryIndex == 1 ? "Story1_Dad"
+                    : (oneBasedStoryIndex == 2 ? "Story2_Friends" : "Story3_Grandpa");
+            }
+        }
+
+        // 故事二：朋友 B 也標記同一個 Story2_Friends，接近任一位朋友都可對話並顯示箭頭
+        if (oneBasedStoryIndex == 2 && secondaryNPC != null)
+        {
+            StoryActorMarker markerB = secondaryNPC.GetComponent<StoryActorMarker>();
+            if (markerB == null) markerB = secondaryNPC.gameObject.AddComponent<StoryActorMarker>();
+            if (string.IsNullOrEmpty(markerB.Id))
+            {
+                markerB.Id = "Story2_Friends";
+            }
         }
     }
+
+    /// <summary>B20／B21 步驟序列用：返回街道時關閉範圍限制並隱藏吸菸者。</summary>
+    public void EndLocationForSequence()
+    {
+        isConfining = false;
+        canInteract = false;
+        SetSmokerVisible(false);
+    }
+
+    /// <summary>B20／B21／B22 步驟序列 SceneAction 用：鎖住玩家移動，讓吸菸者正常走路離開視野（不模糊淡出、不穿牆），離開後才恢復玩家自由移動。</summary>
+    public IEnumerator PlaySceneAction(string actionId)
+    {
+        isCinematicPlaying = true;
+        SetPlayerControl(false);
+
+        if (smokerSmoke != null) smokerSmoke.Stop();
+        if (secondarySmoke != null) secondarySmoke.Stop();
+
+        if (smokerNPC != null)
+        {
+            yield return StartCoroutine(WalkAwayNormallyRoutine(smokerNPC));
+        }
+
+        SetPlayerControl(true);
+        isCinematicPlaying = false;
+    }
+
+    /// <summary>
+    /// 吸菸者正常走路離開玩家視野（不穿牆、不掉地底、不模糊淡出）：
+    /// 維持原本站立高度水平移動，若前方有牆會自動轉向避開，走到離開視野後才隱藏。
+    /// </summary>
+    private IEnumerator WalkAwayNormallyRoutine(Transform npc)
+    {
+        if (npc == null) yield break;
+
+        Vector3 startPos = npc.position;
+        float fixedY = startPos.y;
+        CharacterController existingCc = npc.GetComponent<CharacterController>();
+        bool ccWasEnabled = existingCc != null && existingCc.enabled;
+        if (existingCc != null) existingCc.enabled = false;
+
+        // 決定一個沒有牆壁阻擋的離開方向
+        Vector3 walkDir = PickClearExitDirection(npc);
+        float total = Mathf.Max(1.5f, walkAwaySeconds);
+        float speed = Mathf.Max(1.2f, walkAwaySpeed);
+
+        // 先平順轉身面向離開方向
+        if (walkDir.sqrMagnitude > 0.001f)
+        {
+            Quaternion startRot = npc.rotation;
+            Quaternion targetRot = Quaternion.LookRotation(walkDir);
+            for (float r = 0f; r < 0.45f; r += Time.deltaTime)
+            {
+                npc.rotation = Quaternion.Slerp(startRot, targetRot, r / 0.45f);
+                yield return null;
+            }
+            npc.rotation = targetRot;
+        }
+
+        float elapsed = 0f;
+        while (elapsed < total && npc != null)
+        {
+            if (exitWaypoint != null)
+            {
+                Vector3 toExit = exitWaypoint.position - npc.position;
+                toExit.y = 0f;
+                if (toExit.magnitude <= 0.6f) break;
+                walkDir = toExit.normalized;
+            }
+
+            // 前方遇牆時自動微調轉向尋找開闊路線，絕不穿牆
+            if (IsWallAhead(npc, walkDir, 0.9f))
+            {
+                Vector3 altDir = FindUnblockedDirection(npc, walkDir);
+                if (altDir != Vector3.zero)
+                {
+                    walkDir = altDir;
+                }
+                else
+                {
+                    break;
+                }
+            }
+
+            Vector3 nextPos = npc.position + walkDir * (speed * Time.deltaTime);
+            nextPos.y = fixedY;
+            npc.position = nextPos;
+
+            if (walkDir.sqrMagnitude > 0.001f)
+            {
+                npc.rotation = Quaternion.Slerp(npc.rotation, Quaternion.LookRotation(walkDir), Time.deltaTime * 8f);
+            }
+
+            elapsed += Time.deltaTime;
+            yield return null;
+        }
+
+        // 離開視野後隱藏，並把原始座標歸位以防之後重開
+        if (npc != null && npc != transform && !transform.IsChildOf(npc))
+        {
+            npc.gameObject.SetActive(false);
+            npc.position = startPos;
+        }
+        if (existingCc != null) existingCc.enabled = ccWasEnabled;
+    }
+
+    private Vector3 PickClearExitDirection(Transform npc)
+    {
+        if (exitWaypoint != null)
+        {
+            Vector3 toExit = exitWaypoint.position - npc.position;
+            toExit.y = 0f;
+            if (toExit.sqrMagnitude > 0.01f) return toExit.normalized;
+        }
+
+        Vector3 away = player != null ? (npc.position - player.position) : npc.forward;
+        away.y = 0f;
+        if (away.sqrMagnitude < 0.01f) away = Vector3.forward;
+        away.Normalize();
+
+        Vector3 clear = FindUnblockedDirection(npc, away);
+        return clear != Vector3.zero ? clear : away;
+    }
+
+    private Vector3 FindUnblockedDirection(Transform npc, Vector3 preferredDir)
+    {
+        float[] testAngles = { 0f, 35f, -35f, 70f, -70f, 110f, -110f, 150f, -150f, 180f };
+        for (int i = 0; i < testAngles.Length; i++)
+        {
+            Vector3 dir = Quaternion.Euler(0f, testAngles[i], 0f) * preferredDir;
+            dir.y = 0f;
+            dir.Normalize();
+            if (!IsWallAhead(npc, dir, 2.0f)) return dir;
+        }
+        return Vector3.zero;
+    }
+
+    private bool IsWallAhead(Transform npc, Vector3 dir, float checkDist)
+    {
+        Vector3 origin = npc.position + Vector3.up * 0.9f;
+        RaycastHit[] hits = Physics.SphereCastAll(origin, 0.35f, dir, checkDist, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < hits.Length; i++)
+        {
+            Transform h = hits[i].transform;
+            if (h.IsChildOf(npc)) continue;
+            if (player != null && h.IsChildOf(player)) continue;
+            if (helperNPC != null && h.IsChildOf(helperNPC)) continue;
+            if (secondaryNPC != null && h.IsChildOf(secondaryNPC)) continue;
+            if (hits[i].normal.y > 0.7f) continue; // 地面不算牆
+            return true;
+        }
+        return false;
+    }
     [Header("事件設定")]
-    [Tooltip("1=爸爸  2=朋友  3=阿公")]
+    [Tooltip("1=爸爸  2=朋友A  3=阿公")]
     public int storyIndex = 1;
     public Transform smokerNPC;
     public Transform helperNPC;        // 由 Director 傳送時自動指定
     public ParticleSystem smokerSmoke;
+
+    [Header("故事二專用：朋友 B（結局熄菸並留在原地）")]
+    [Tooltip("（選填）故事二的朋友 B 模型：事件開始時出現、結局熄菸並留在原地不淡出")]
+    public Transform secondaryNPC;
+    [Tooltip("（選填）朋友 B 身上的香菸粒子")]
+    public ParticleSystem secondarySmoke;
 
     [Header("大頭貼（I3）")]
     [Tooltip("吸菸者（爸爸／朋友／阿公）的大頭貼。留空 = 灰色方塊")]
@@ -66,15 +286,19 @@ public class StoryLocationController : MonoBehaviour, IInteractable
     [Tooltip("「✦ 獲得【道具】x1 ✦」的位置")]
     [Range(0f, 1f)] public float itemBannerY = 0.35f;
 
-    [Header("離場（12/03）")]
-    [Tooltip("勸阻成功後吸菸者往前走幾秒")]
-    public float walkAwaySeconds = 3.0f;
+    [Header("離場（B21／B22：正常走路離開，不模糊淡出、不穿牆）")]
+    [Tooltip("（選填）吸菸者離開時要走去的方向／出口目標點；留空則自動找沒有牆壁擋住的開闊方向走離視野")]
+    public Transform exitWaypoint;
+    [Tooltip("勸阻成功後吸菸者正常走路離開的秒數")]
+    public float walkAwaySeconds = 4.0f;
     [Tooltip("走路速度（公尺／秒）")]
-    public float walkAwaySpeed = 1.4f;
-    [Tooltip("最後幾秒開始淡出")]
-    public float fadeOutSeconds = 1.5f;
+    public float walkAwaySpeed = 2.4f;
+    [Tooltip("（已停用淡出，保留欄位供相容）")]
+    [HideInInspector] public float fadeOutSeconds = 0f;
 
     [Header("互動與範圍")]
+    [Tooltip("（選填）玩家傳送到本故事時的固定落點；留空則自動放在吸菸者前方 3.2 公尺的安全空位並面向他")]
+    public Transform playerLandingPoint;
     public float interactDistance = 3.0f;
     public float maxAllowedRadius = 15.0f;
     [Tooltip("I3：事件範圍（長方形）。用移動／縮放／旋轉工具調整這個物件；留空 = 用上面的圓形半徑")]
@@ -192,22 +416,46 @@ public class StoryLocationController : MonoBehaviour, IInteractable
 
     private void Update()
     {
-        if (player == null) return;
+        // 範圍硬鎖移至 LateUpdate，確保在 PlayerController 移動完之後立刻限制，衝刺也絕對跑不出去
+    }
 
-        // 範圍限制：不能離開本事件區域（I3：整個事件期間都限制，範圍可以是長方形）
-        if (isConfining && !isCinematicPlaying)
+    private void LateUpdate()
+    {
+        if (player == null || !isConfining || isCinematicPlaying) return;
+
+        Vector3 clampedPos = ClampPositionInsideArea(player.position);
+        Vector3 diff = clampedPos - player.position;
+        diff.y = 0f;
+        if (diff.sqrMagnitude > 0.0001f)
         {
-            Vector3 pushDir = GetPushBackDirection(player.position);
-            if (pushDir != Vector3.zero)
-            {
-                Vector3 back = pushDir * 4f * Time.deltaTime;
-                CharacterController pcc = player.GetComponent<CharacterController>();
-                if (pcc != null && pcc.enabled) pcc.Move(back);
-                else player.position += back;
-            }
+            CharacterController pcc = player.GetComponent<CharacterController>();
+            bool wasEnabled = pcc != null && pcc.enabled;
+            if (pcc != null) pcc.enabled = false;
+            player.position = new Vector3(clampedPos.x, player.position.y, clampedPos.z);
+            if (pcc != null) pcc.enabled = wasEnabled;
+        }
+    }
+
+    private Vector3 ClampPositionInsideArea(Vector3 position)
+    {
+        if (eventArea != null)
+        {
+            Vector3 local = eventArea.InverseTransformPoint(position);
+            Vector3 clamped = new Vector3(
+                Mathf.Clamp(local.x, -0.5f, 0.5f),
+                local.y,
+                Mathf.Clamp(local.z, -0.5f, 0.5f));
+            return eventArea.TransformPoint(clamped);
         }
 
-        // B20：E 鍵互動已改由 IInteractable／PlayerInteractor 統一處理，不再使用 Input.GetKeyDown(KeyCode.E)
+        Vector3 offset = position - centerPoint;
+        offset.y = 0f;
+        if (offset.magnitude > maxAllowedRadius)
+        {
+            Vector3 clampedFlat = centerPoint + offset.normalized * maxAllowedRadius;
+            return new Vector3(clampedFlat.x, position.y, clampedFlat.z);
+        }
+        return position;
     }
 
     private IEnumerator CinematicRoutine()
@@ -568,6 +816,14 @@ public class StoryLocationController : MonoBehaviour, IInteractable
         if (smokerSmoke != null && (smokerNPC == null || !smokerSmoke.transform.IsChildOf(smokerNPC))
             && !transform.IsChildOf(smokerSmoke.transform))
             smokerSmoke.gameObject.SetActive(visible);
+
+        // B22：朋友 B 跟著事件開始出現、回街道時隱藏
+        if (secondaryNPC != null && secondaryNPC != transform && !transform.IsChildOf(secondaryNPC))
+            secondaryNPC.gameObject.SetActive(visible);
+
+        if (secondarySmoke != null && (secondaryNPC == null || !secondarySmoke.transform.IsChildOf(secondaryNPC))
+            && !transform.IsChildOf(secondarySmoke.transform))
+            secondarySmoke.gameObject.SetActive(visible);
     }
 
     // I3：長方形範圍一直畫在 Scene 視窗（綠色框），方便調整

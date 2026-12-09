@@ -21,6 +21,8 @@ public class StoryTeleporter : MonoBehaviour
     private bool isFading = false;
     private bool isInterrupting = false;
 
+    public bool IsFading => isFading;
+
     private void Awake()
     {
         if (Instance == null) Instance = this;
@@ -38,8 +40,20 @@ public class StoryTeleporter : MonoBehaviour
     /// </summary>
     public void Teleport(Transform player, Transform destination, Transform npc = null, Action onArrived = null)
     {
-        if (isFading) return;
-        StartCoroutine(TeleportRoutine(player, destination, npc, onArrived));
+        if (destination == null)
+        {
+            onArrived?.Invoke();
+            return;
+        }
+        Teleport(player, destination.position, destination.rotation, npc, onArrived);
+    }
+
+    /// <summary>
+    /// 傳送玩家與可選 NPC 到指定位置與旋轉（用於精準安全落點或返回原本街道位置）
+    /// </summary>
+    public void Teleport(Transform player, Vector3 targetPos, Quaternion targetRot, Transform npc = null, Action onArrived = null)
+    {
+        StartCoroutine(TeleportRoutine(player, targetPos, targetRot, npc, onArrived));
     }
 
     private void SetTeleportInterrupt(bool interrupted)
@@ -52,8 +66,11 @@ public class StoryTeleporter : MonoBehaviour
         }
     }
 
-    private IEnumerator TeleportRoutine(Transform player, Transform destination, Transform npc, Action onArrived)
+    private IEnumerator TeleportRoutine(Transform player, Vector3 targetPos, Quaternion targetRot, Transform npc, Action onArrived)
     {
+        // 若前一次淡入淡出還沒完全結束，等它結束再開始，確保不會被略過
+        while (isFading) yield return null;
+
         isFading = true;
         SetTeleportInterrupt(true);
 
@@ -68,30 +85,31 @@ public class StoryTeleporter : MonoBehaviour
         fadeAlpha = 1f;
 
         // 2. 傳送玩家（優先使用 PlayerController.TeleportTo 以正確重置視角與重力）
-        if (player != null && destination != null)
+        if (player != null)
         {
             PlayerController pc = player.GetComponent<PlayerController>();
             if (pc != null)
             {
-                pc.TeleportTo(destination.position, destination.rotation);
+                pc.TeleportTo(targetPos, targetRot);
             }
             else
             {
                 CharacterController cc = player.GetComponent<CharacterController>();
                 if (cc != null) cc.enabled = false;
-                player.SetPositionAndRotation(destination.position, destination.rotation);
+                player.SetPositionAndRotation(targetPos, targetRot);
                 if (cc != null) cc.enabled = true;
             }
         }
 
-        // 傳送跟隨的 NPC
-        if (npc != null && destination != null)
+        // 傳送跟隨的 NPC（站在玩家身旁 1.5 公尺處）
+        if (npc != null)
         {
             CharacterController npcCc = npc.GetComponent<CharacterController>();
             bool npcCcWasEnabled = npcCc != null && npcCc.enabled;
             if (npcCc != null) npcCc.enabled = false;
-            npc.position = destination.position + destination.right * 1.5f;
-            npc.rotation = destination.rotation;
+            Vector3 right = targetRot * Vector3.right;
+            npc.position = targetPos + right * 1.5f;
+            npc.rotation = targetRot;
             if (npcCc != null) npcCc.enabled = npcCcWasEnabled;
         }
 

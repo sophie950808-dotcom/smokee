@@ -40,10 +40,14 @@ public class StoryEventDirector : MonoBehaviour
     public float stopDistance = 2.2f;
     public float edgeMarginDegrees = 8f;
 
-    [Header("拒絕處罰設定（舊版相容）")]
+    [Header("拒絕處罰設定")]
+    [Tooltip("拒絕幫忙當下立刻在玩家周圍補生成的菸怪數量")]
+    public int immediateRefusalMonsters = 3;
     public int punishExtraMonsters = 2;
     public float smokeMaxAlpha = 0.75f;
     public float smokeGrowPerSecond = 0.08f;
+    [Tooltip("回頭答應幫忙後，灰色霧氣漸漸散去的秒數")]
+    public float smokeFadeOutSeconds = 1.5f;
 
     private bool isEventActive = false;
     private int currentStoryIndex = 1; // 1–3（對 PhaseManager 傳 currentStoryIndex - 1）
@@ -52,12 +56,35 @@ public class StoryEventDirector : MonoBehaviour
     private bool keepNpcInFront = false;
     private bool isRefused = false;
     private float smokeAlpha = 0f;
+    private Coroutine _smokeFadeCoroutine;
+    private readonly List<SmokeMonster> _immediateRefusalMonsters = new List<SmokeMonster>();
+
+    // 記住進故事前玩家在街道上的原始位置，故事結束後保證傳送回原地
+    private bool _hasSavedStreetPose = false;
+    private Vector3 _savedStreetPos;
+    private Quaternion _savedStreetRot;
 
     // 步驟序列備援 OnGUI 選項視窗（C18 ChoiceUI 合併前使用）
     private bool _fallbackChoiceActive = false;
     private string _fallbackChoicePrompt = "";
     private List<string> _fallbackChoiceOptions;
     private Action<int> _fallbackChoiceCallback;
+
+    // 步驟序列備援 OnGUI 暫代視窗（C19 道具取得／C20 小互動合併前使用）
+    private bool _fallbackNoticeActive = false;
+    private string _fallbackNoticeTitle = "";
+    private string _fallbackNoticeBody = "";
+    private string _fallbackNoticeButton = "確認";
+    private Action _fallbackNoticeCallback;
+
+    // B23 故事三：抓時機按空白鍵調小阿公手機音量小遊戲狀態
+    private bool _volumeGameActive = false;
+    private float _volumeCursor = 0f;       // 0 ~ 1 左右來回滑動
+    private float _volumeZoneMin = 0.36f;   // 綠色安靜區左緣
+    private float _volumeZoneMax = 0.64f;   // 綠色安靜區右緣
+    private int _volumeHits = 0;
+    private int _volumeHitsRequired = 2;
+    private string _volumeFeedback = "等指標滑進綠色「安靜區」時，按下 [ Space 空白鍵 ]！";
 
     private PhaseManager subscribedPhaseManager;
 
@@ -102,6 +129,13 @@ public class StoryEventDirector : MonoBehaviour
                 footOffsets[i] = Mathf.Max(0.1f, t.lossyScale.y);
             npc.SetActive(false);
         }
+    }
+
+    private static string GetNpcDisplayName(int oneBased)
+    {
+        if (oneBased == 1) return "小男孩";
+        if (oneBased == 2) return "女孩";
+        return "老奶奶";
     }
 
     private GameObject GetNpc(int index)
@@ -171,7 +205,23 @@ public class StoryEventDirector : MonoBehaviour
             StoryStep step = data.Steps[i];
             if (step == null) continue;
 
-            if (!string.IsNullOrWhiteSpace(step.TaskHint))
+            // 對話、旁白、選項、小互動、就診紀錄、過場演出、給道具期間一律隱藏底部任務提示，不殘留舊提示
+            bool hideHintDuringStep =
+                step.Type == StoryStepType.Dialogue ||
+                step.Type == StoryStepType.Narration ||
+                step.Type == StoryStepType.Choice ||
+                step.Type == StoryStepType.MiniGame ||
+                step.Type == StoryStepType.MedicalRecord ||
+                step.Type == StoryStepType.SceneAction ||
+                step.Type == StoryStepType.GiveItem ||
+                step.Type == StoryStepType.Notice ||
+                step.Type == StoryStepType.VolumeMiniGame;
+
+            if (hideHintDuringStep)
+            {
+                TaskHint.SetTask("StoryEvent", " ");
+            }
+            else if (!string.IsNullOrWhiteSpace(step.TaskHint))
             {
                 TaskHint.SetTask("StoryEvent", step.TaskHint);
             }
@@ -205,12 +255,16 @@ public class StoryEventDirector : MonoBehaviour
                     yield return RunMiniGameStep(step.MiniGame);
                     break;
 
+                case StoryStepType.ApproachTarget:
+                    yield return RunApproachTargetStep(oneBased, step.TargetId, step.ApproachDistance);
+                    break;
+
                 case StoryStepType.ClearMonsters:
                     yield return RunClearMonstersStep(step.TargetId, step.MonsterCount);
                     break;
 
                 case StoryStepType.Interact:
-                    yield return RunInteractStep(step.TargetId, step.InteractPrompt);
+                    yield return RunInteractStep(oneBased, step.TargetId, step.InteractPrompt, step.TaskHint);
                     break;
 
                 case StoryStepType.MedicalRecord:
@@ -229,10 +283,27 @@ public class StoryEventDirector : MonoBehaviour
                     yield return RunGiveItemStep(step.RewardItem);
                     break;
 
+                case StoryStepType.Notice:
+                    yield return ShowFallbackNoticeRoutine(
+                        string.IsNullOrEmpty(step.Prompt) ? "提示" : step.Prompt,
+                        step.InteractPrompt ?? "",
+                        "確認");
+                    break;
+
+                case StoryStepType.VolumeMiniGame:
+                    yield return RunVolumeMiniGameStep();
+                    break;
+
                 case StoryStepType.ReturnToStreet:
                     yield return RunReturnToStreetStep(eventIndex, oneBased);
                     completedReported = true;
                     break;
+            }
+
+            // 每個步驟完成後立刻清掉這一步的任務提示（ReturnToStreet 已完整清掉 StoryEvent）
+            if (!completedReported && !isRefused)
+            {
+                TaskHint.SetTask("StoryEvent", " ");
             }
         }
 
@@ -328,9 +399,15 @@ public class StoryEventDirector : MonoBehaviour
         if (chosen.Outcome == StoryChoiceOutcome.Accept)
         {
             keepNpcInFront = false;
+            bool wasRefused = isRefused;
             isRefused = false;
-            smokeAlpha = 0f;
             PhaseManager.Instance?.ReportEventAccepted(eventIndex);
+            if (wasRefused)
+            {
+                // 回頭答應時，灰色霧氣漸漸散去（不瞬間消失），並清除立刻補生成的 3 隻菸怪
+                StartSmokeFadeOut();
+                StartCoroutine(FadeOutImmediateRefusalMonstersRoutine());
+            }
             yield return RunDialogueStep(chosen.Response, chosen.InlineResponse);
         }
         else if (chosen.Outcome == StoryChoiceOutcome.Refuse && (PhaseManager.Instance == null || PhaseManager.Instance.CanRefuse(eventIndex)))
@@ -339,10 +416,14 @@ public class StoryEventDirector : MonoBehaviour
 
             keepNpcInFront = false;
             isRefused = true;
+            if (_smokeFadeCoroutine != null) { StopCoroutine(_smokeFadeCoroutine); _smokeFadeCoroutine = null; }
             TaskHint.ClearTask("StoryEvent");
             SetArriveLock(false);
             SetPlayerControl(true);
             PhaseManager.Instance?.ReportHelpRefused(eventIndex);
+
+            // 拒絕當下立刻在玩家附近補生成 3 隻無法消除的菸怪
+            SpawnImmediateRefusalMonsters(immediateRefusalMonsters);
 
             // NPC 跟隨玩家，等玩家回頭對 NPC 按 E 再重問同一個選項
             StartCoroutine(RefusedFollowRoutine());
@@ -353,6 +434,7 @@ public class StoryEventDirector : MonoBehaviour
             {
                 SimpleStoryNPC npcScript = npcObj.GetComponent<SimpleStoryNPC>();
                 if (npcScript == null) npcScript = npcObj.AddComponent<SimpleStoryNPC>();
+                npcScript.npcName = GetNpcDisplayName(oneBased);
                 npcScript.ArmCustomInteract($"按 E 與 {npcScript.npcName} 對話", () => reTalked = true);
             }
             else
@@ -365,9 +447,32 @@ public class StoryEventDirector : MonoBehaviour
         }
         else
         {
-            // Continue（故事一選項 3、故事三選項 2 等，不回報接受／拒絕）
+            // Continue：若剛才處於拒絕中（例：故事三選項 1 先拒絕再答應），順便結束拒絕狀態並漸漸淡出霧氣
+            if (isRefused)
+            {
+                keepNpcInFront = false;
+                isRefused = false;
+                PhaseManager.Instance?.ReportEventAccepted(eventIndex);
+                StartSmokeFadeOut();
+                StartCoroutine(FadeOutImmediateRefusalMonstersRoutine());
+            }
             yield return RunDialogueStep(chosen.Response, chosen.InlineResponse);
         }
+    }
+
+    private static string GetDefaultHelperMarkerId(int oneBased)
+    {
+        if (oneBased == 1) return "Story1_Boy";
+        if (oneBased == 2) return "Story2_Girl";
+        return "Story3_Grandma";
+    }
+
+    private void EnsureHelperMarker(GameObject npcObj, int oneBased)
+    {
+        if (npcObj == null) return;
+        StoryActorMarker m = npcObj.GetComponent<StoryActorMarker>();
+        if (m == null) m = npcObj.AddComponent<StoryActorMarker>();
+        if (string.IsNullOrEmpty(m.Id)) m.Id = GetDefaultHelperMarkerId(oneBased);
     }
 
     private IEnumerator RunTeleportStep(int oneBased, string targetId)
@@ -375,6 +480,7 @@ public class StoryEventDirector : MonoBehaviour
         StoryActorMarker marker = StoryActorMarker.Find(targetId);
         Transform dest = marker != null ? marker.transform : GetDefaultStoryPoint(oneBased);
         GameObject npcObj = GetNpc(oneBased);
+        EnsureHelperMarker(npcObj, oneBased);
         Transform npcToBring = npcObj != null && npcObj.activeSelf ? npcObj.transform : null;
 
         if (StoryTeleporter.Instance == null || dest == null)
@@ -383,11 +489,29 @@ public class StoryEventDirector : MonoBehaviour
             yield break;
         }
 
+        // 進故事前記住玩家在街上的原始位置，結束時傳送回這裡
+        if (!_hasSavedStreetPose && player != null)
+        {
+            _savedStreetPos = player.position;
+            _savedStreetRot = player.rotation;
+            _hasSavedStreetPose = true;
+        }
+
         SetFullLock(true);
         SetArriveLock(false);
 
+        StoryLocationController slc = dest.GetComponent<StoryLocationController>();
+        // 直接傳送到原本的固定空物件座標（storyPoint1／2／3；若有額外指定 playerLandingPoint 才改用它）
+        Transform targetTransform = (slc != null && slc.playerLandingPoint != null) ? slc.playerLandingPoint : dest;
+        Vector3 landPos = targetTransform.position;
+        Quaternion landRot = targetTransform.rotation;
+
         bool arrived = false;
-        StoryTeleporter.Instance.Teleport(player, dest, npcToBring, () => arrived = true);
+        StoryTeleporter.Instance.Teleport(player, landPos, landRot, npcToBring, () =>
+        {
+            if (slc != null) slc.PrepareLocationForSequence(oneBased, npcToBring);
+            arrived = true;
+        });
         while (!arrived) yield return null;
 
         SetPlayerControl(true);
@@ -403,7 +527,134 @@ public class StoryEventDirector : MonoBehaviour
             yield break;
         }
 
-        Debug.LogWarning($"[StoryEventDirector] 場景中尚未加入 MiniGameHost（C20），暫時略過小互動 {miniGame}。", this);
+        // 方案 A：C20 尚未合併前顯示簡單暫代視窗，讓測試者清楚知道流程已走到小互動
+        string name = miniGame == MiniGameType.Coloring ? "全家福塗色"
+            : (miniGame == MiniGameType.WordRebuild ? "打破話語的束縛（文字重組）"
+            : (miniGame == MiniGameType.PhotoAlbum ? "整理金婚相簿" : "金婚相簿翻頁"));
+        yield return ShowFallbackNoticeRoutine(
+            $"【小互動：{name}】",
+            "（此小互動畫面由組員 C 的 C20～C22 負責，合併後會自動替換成正式畫面）",
+            "✔ 完成小互動（繼續流程）");
+    }
+
+    private IEnumerator RunApproachTargetStep(int oneBased, string targetId, float approachDistance)
+    {
+        StoryActorMarker marker = StoryActorMarker.Find(targetId);
+        if (marker == null || player == null)
+        {
+            Debug.LogWarning($"[StoryEventDirector] 找不到 ApproachTarget 目標 (Id=\"{targetId}\")，自動略過。", this);
+            yield break;
+        }
+
+        // 移動去找目標期間，讓求助 NPC（例如老奶奶）跟著玩家一起走
+        bool reached = false;
+        GameObject helperObj = GetNpc(oneBased);
+        Coroutine followCo = (helperObj != null && helperObj.activeSelf)
+            ? StartCoroutine(HelperFollowPlayerRoutine(helperObj, () => reached))
+            : null;
+
+        float distThreshold = Mathf.Max(1.0f, approachDistance);
+        while (marker != null && player != null)
+        {
+            Vector3 diff = player.position - marker.transform.position;
+            diff.y = 0f;
+            if (diff.magnitude <= distThreshold) break;
+            yield return null;
+        }
+
+        reached = true;
+        if (followCo != null) StopCoroutine(followCo);
+    }
+
+    /// <summary>
+    /// B23 故事三：抓時機按空白鍵調小阿公手機音量小遊戲（不設失敗懲罰，按中綠色安靜區 2 次即完成）。
+    /// </summary>
+    private IEnumerator RunVolumeMiniGameStep()
+    {
+        PlayerController pc = player != null ? player.GetComponent<PlayerController>() : FindFirstObjectByType<PlayerController>();
+        if (pc != null) pc.SetControlLock("VolumeMiniGame", true);
+        if (GameManager.Instance != null) GameManager.Instance.SetInterrupted("VolumeMiniGame", true);
+
+        _volumeHits = 0;
+        _volumeHitsRequired = 2;
+        _volumeCursor = 0f;
+        _volumeZoneMin = 0.36f;
+        _volumeZoneMax = 0.64f;
+        _volumeFeedback = "等指標滑進綠色「安靜區」時，按下 [ Space 空白鍵 ]！";
+        _volumeGameActive = true;
+
+        float dir = 1f;
+        float speed = 0.85f;
+        // 避免按下 E 進入的那一幀誤觸空白鍵，先等 1 frame
+        yield return null;
+
+        while (_volumeHits < _volumeHitsRequired)
+        {
+            // 第二次速度稍微加快一點更有手感，但維持輕鬆好按
+            float curSpeed = _volumeHits == 0 ? speed : speed * 1.15f;
+            _volumeCursor += dir * curSpeed * Time.deltaTime;
+            if (_volumeCursor >= 1f) { _volumeCursor = 1f; dir = -1f; }
+            else if (_volumeCursor <= 0f) { _volumeCursor = 0f; dir = 1f; }
+
+            Keyboard kb = Keyboard.current;
+            if (kb != null && kb.spaceKey.wasPressedThisFrame)
+            {
+                if (_volumeCursor >= _volumeZoneMin && _volumeCursor <= _volumeZoneMax)
+                {
+                    _volumeHits++;
+                    _volumeFeedback = _volumeHits >= _volumeHitsRequired
+                        ? "✔ 音量已調到靜音！現在阿公聽得見奶奶了！"
+                        : $"✔ 成功降低音量！（{_volumeHits} / {_volumeHitsRequired}）再按一次調到靜音！";
+                    yield return new WaitForSeconds(0.55f);
+                }
+                else
+                {
+                    _volumeFeedback = "差一點點！等白色指標進到綠色「安靜區」再按 [ Space ] 喔！";
+                }
+            }
+
+            yield return null;
+        }
+
+        yield return new WaitForSeconds(0.5f);
+        _volumeGameActive = false;
+
+        if (GameManager.Instance != null) GameManager.Instance.SetInterrupted("VolumeMiniGame", false);
+        if (pc != null) pc.SetControlLock("VolumeMiniGame", false);
+    }
+
+    private IEnumerator ShowFallbackNoticeRoutine(string title, string body, string buttonText)
+    {
+        PlayerController pc = player != null ? player.GetComponent<PlayerController>() : FindFirstObjectByType<PlayerController>();
+        if (pc != null) pc.SetControlLock("StoryFallbackUI", true);
+        if (GameManager.Instance != null) GameManager.Instance.SetInterrupted("StoryFallbackUI", true);
+
+        bool done = false;
+        _fallbackNoticeTitle = title;
+        _fallbackNoticeBody = body;
+        _fallbackNoticeButton = buttonText;
+        _fallbackNoticeCallback = () =>
+        {
+            _fallbackNoticeActive = false;
+            done = true;
+        };
+        _fallbackNoticeActive = true;
+
+        while (!done) yield return null;
+
+        if (GameManager.Instance != null) GameManager.Instance.SetInterrupted("StoryFallbackUI", false);
+        if (pc != null) pc.SetControlLock("StoryFallbackUI", false);
+    }
+
+    private static string GetItemDisplayName(ItemType type)
+    {
+        switch (type)
+        {
+            case ItemType.NicotinePatch: return "尼古丁貼片";
+            case ItemType.NicotineGum: return "尼古丁口嚼錠";
+            case ItemType.NicotineSpray: return "尼古丁戒菸噴霧";
+            default: return type.ToString();
+        }
     }
 
     private IEnumerator RunClearMonstersStep(string targetId, int count)
@@ -428,20 +679,186 @@ public class StoryEventDirector : MonoBehaviour
         }
     }
 
-    private IEnumerator RunInteractStep(string targetId, string prompt)
+    private IEnumerator WaitUntilInteractedWithoutOverlap(Func<bool> isDone, string farHint)
     {
-        StoryActorMarker marker = StoryActorMarker.Find(targetId);
-        if (marker == null)
+        PlayerInteractor interactor = player != null
+            ? player.GetComponent<PlayerInteractor>()
+            : FindFirstObjectByType<PlayerInteractor>();
+
+        bool lastFocused = false;
+        if (!string.IsNullOrWhiteSpace(farHint))
+            TaskHint.SetTask("StoryEvent", farHint);
+
+        while (!isDone())
+        {
+            bool focused = interactor != null && interactor.CurrentTarget != null;
+            if (focused != lastFocused)
+            {
+                lastFocused = focused;
+                if (focused)
+                {
+                    // 靠近目標已顯示「按 E ...」時，用空白覆蓋任務提示（同時蓋住底層 Phase 提示），徹底避免重疊與重複
+                    TaskHint.SetTask("StoryEvent", " ");
+                }
+                else if (!string.IsNullOrWhiteSpace(farHint))
+                {
+                    TaskHint.SetTask("StoryEvent", farHint);
+                }
+            }
+            yield return null;
+        }
+
+        // 互動完成後若剛才是空白覆蓋，清掉空白
+        if (lastFocused)
+        {
+            TaskHint.ClearTask("StoryEvent");
+        }
+    }
+
+    private void SpawnImmediateRefusalMonsters(int count)
+    {
+        if (count <= 0 || player == null || SmokeMonsterSpawner.Instance == null || SmokeMonsterSpawner.Instance.smokeMonsterPrefab == null)
+            return;
+
+        GameObject prefab = SmokeMonsterSpawner.Instance.smokeMonsterPrefab;
+        float baseAngle = UnityEngine.Random.Range(0f, 360f);
+        for (int i = 0; i < count; i++)
+        {
+            float angle = (baseAngle + (360f / count) * i + UnityEngine.Random.Range(-20f, 20f)) * Mathf.Deg2Rad;
+            float dist = UnityEngine.Random.Range(2.8f, 5.2f);
+            Vector3 pos = player.position + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * dist;
+
+            GameObject go = Instantiate(prefab, pos, Quaternion.identity);
+            go.name = $"RefusalImmediate_Monster_{_immediateRefusalMonsters.Count + 1}";
+            SmokeMonster sm = go.GetComponent<SmokeMonster>();
+            if (sm != null)
+            {
+                sm.Group = MonsterGroup.Refusal;
+                sm.TeleportTo(pos);
+                _immediateRefusalMonsters.Add(sm);
+            }
+        }
+    }
+
+    private void StartSmokeFadeOut()
+    {
+        if (_smokeFadeCoroutine != null) StopCoroutine(_smokeFadeCoroutine);
+        _smokeFadeCoroutine = StartCoroutine(FadeOutRefusalSmokeRoutine());
+    }
+
+    private IEnumerator FadeOutRefusalSmokeRoutine()
+    {
+        float startAlpha = smokeAlpha;
+        float duration = Mathf.Max(0.2f, smokeFadeOutSeconds);
+        float elapsed = 0f;
+        while (elapsed < duration && !isRefused)
+        {
+            elapsed += Time.deltaTime;
+            smokeAlpha = Mathf.Lerp(startAlpha, 0f, Mathf.Clamp01(elapsed / duration));
+            yield return null;
+        }
+        if (!isRefused) smokeAlpha = 0f;
+        _smokeFadeCoroutine = null;
+    }
+
+    private IEnumerator FadeOutImmediateRefusalMonstersRoutine()
+    {
+        if (_immediateRefusalMonsters.Count == 0) yield break;
+
+        List<SmokeMonster> toRemove = new List<SmokeMonster>(_immediateRefusalMonsters);
+        _immediateRefusalMonsters.Clear();
+
+        foreach (SmokeMonster sm in toRemove)
+        {
+            if (sm == null) continue;
+            SmokeSource src = sm.GetComponent<SmokeSource>();
+            if (src != null) src.IsEmitting = false;
+            if (sm.smokeParticles != null) sm.smokeParticles.Stop();
+            sm.enabled = false;
+        }
+
+        float duration = 0.8f;
+        Vector3[] startScales = new Vector3[toRemove.Count];
+        for (int i = 0; i < toRemove.Count; i++)
+            startScales[i] = toRemove[i] != null ? toRemove[i].transform.localScale : Vector3.one;
+
+        for (float t = 0f; t < duration; t += Time.deltaTime)
+        {
+            float k = 1f - Mathf.Clamp01(t / duration);
+            for (int i = 0; i < toRemove.Count; i++)
+            {
+                if (toRemove[i] != null)
+                    toRemove[i].transform.localScale = startScales[i] * Mathf.Max(0.01f, k);
+            }
+            yield return null;
+        }
+
+        foreach (SmokeMonster sm in toRemove)
+        {
+            if (sm != null) Destroy(sm.gameObject);
+        }
+    }
+
+    private IEnumerator RunInteractStep(int oneBased, string targetId, string prompt, string stepTaskHint)
+    {
+        List<StoryActorMarker> markers = StoryActorMarker.FindAll(targetId);
+        if (markers.Count == 0)
         {
             Debug.LogWarning($"[StoryEventDirector] 找不到 Interact 目標 StoryActorMarker (Id=\"{targetId}\")，自動略過避免卡關。", this);
             yield break;
         }
 
-        if (!marker.gameObject.activeSelf) marker.gameObject.SetActive(true);
+        // 若目標不是求助 NPC 本人，等待玩家走過去互動期間讓求助 NPC（例：小男孩）跟著玩家一起走
+        GameObject helperObj = GetNpc(oneBased);
+        bool helperShouldFollow = helperObj != null && helperObj.activeSelf;
+        if (helperShouldFollow)
+        {
+            for (int i = 0; i < markers.Count; i++)
+            {
+                if (markers[i].gameObject == helperObj)
+                {
+                    helperShouldFollow = false;
+                    break;
+                }
+            }
+        }
 
         bool done = false;
-        marker.ArmInteract(prompt, () => done = true);
-        while (!done) yield return null;
+        Coroutine followCo = helperShouldFollow ? StartCoroutine(HelperFollowPlayerRoutine(helperObj, () => done)) : null;
+
+        bool multiTarget = markers.Count > 1;
+        for (int i = 0; i < markers.Count; i++)
+        {
+            if (!markers[i].gameObject.activeSelf) markers[i].gameObject.SetActive(true);
+            // 多個目標（例：朋友 A 與朋友 B）時，所有目標都可按 E 互動且頭上都顯示綠色箭頭
+            markers[i].ArmInteract(prompt, () => done = true, showArrowAlways: multiTarget);
+        }
+
+        yield return WaitUntilInteractedWithoutOverlap(() => done, stepTaskHint);
+
+        if (followCo != null) StopCoroutine(followCo);
+
+        // 其中一個互動完成後，立刻解除全部目標的互動與箭頭
+        for (int i = 0; i < markers.Count; i++)
+        {
+            if (markers[i] != null) markers[i].DisarmInteract();
+        }
+    }
+
+    /// <summary>在故事場景中等待玩家去找吸菸者時，讓求助 NPC（例：小男孩）跟著玩家一起走。</summary>
+    private IEnumerator HelperFollowPlayerRoutine(GameObject helperNpc, Func<bool> stopCondition)
+    {
+        CharacterController cc = helperNpc != null ? helperNpc.GetComponent<CharacterController>() : null;
+        while (!stopCondition() && helperNpc != null && player != null)
+        {
+            Vector3 to = player.position - helperNpc.transform.position;
+            to.y = 0f;
+            if (to.magnitude > 1.8f && cc != null && cc.enabled)
+            {
+                MoveNpc(cc, helperNpc.transform, to, 4.2f);
+            }
+            yield return null;
+        }
     }
 
     private IEnumerator RunMedicalRecordStep(ScriptableObject recordData)
@@ -453,7 +870,11 @@ public class StoryEventDirector : MonoBehaviour
             yield break;
         }
 
-        Debug.LogWarning("[StoryEventDirector] 場景中尚未加入 MedicalRecordUI（C19），暫時略過就診紀錄畫面。", this);
+        // 方案 A：C19 就診紀錄畫面尚未合併前顯示暫代就診紀錄視窗
+        yield return ShowFallbackNoticeRoutine(
+            "【女孩的手機就診紀錄】",
+            "日期：2026/10/12、2026/10/28、2026/11/15\n症狀：反覆咳嗽、胸悶、呼吸道過敏不適\n醫囑：建議避免接觸二手菸環境（正式手機畫面待 C19 整合）",
+            "關閉紀錄（繼續對話）");
     }
 
     private IEnumerator RunSceneActionStep(int oneBased, string targetId, string actionId)
@@ -504,7 +925,7 @@ public class StoryEventDirector : MonoBehaviour
 
         bool interacted = false;
         marker.ArmInteract(step.InteractPrompt, () => interacted = true);
-        while (!interacted) yield return null;
+        yield return WaitUntilInteractedWithoutOverlap(() => interacted, step.TaskHint);
 
         marker.SetNpcIconState(NpcIconState.None);
         keepNpcInFront = false;
@@ -521,18 +942,47 @@ public class StoryEventDirector : MonoBehaviour
     {
         bool closed = false;
         ItemRewards.Grant(itemType, () => closed = true);
-        while (!closed) yield return null;
+        if (closed)
+        {
+            // 同步立刻回呼代表 C19 道具取得畫面還沒合併 → 顯示暫代道具取得視窗
+            string itemName = GetItemDisplayName(itemType);
+            string phaseNote = itemType != ItemType.NicotineSpray ? "\n此道具將於第三階段使用。" : "";
+            yield return ShowFallbackNoticeRoutine(
+                $"✦ 獲得新道具！{itemName} × 1 ✦",
+                $"（正式道具取得畫面由組員 C 的 C19 負責，合併後會自動替換）\n使用時應依照醫療專業人員或產品使用說明正確使用。{phaseNote}",
+                "確認（收進背包）");
+        }
+        else
+        {
+            while (!closed) yield return null;
+        }
     }
 
     private IEnumerator RunReturnToStreetStep(int eventIndex, int oneBased)
     {
+        Transform storyLoc = GetDefaultStoryPoint(oneBased);
+        if (storyLoc != null)
+        {
+            StoryLocationController slc = storyLoc.GetComponent<StoryLocationController>();
+            if (slc != null) slc.EndLocationForSequence();
+        }
+
         SetFullLock(true);
         bool arrived = false;
-        if (StoryTeleporter.Instance != null && streetReturnPoint != null)
+        if (StoryTeleporter.Instance != null)
         {
-            StoryTeleporter.Instance.Teleport(player, streetReturnPoint, null, () => arrived = true);
-            while (!arrived) yield return null;
+            if (_hasSavedStreetPose)
+            {
+                StoryTeleporter.Instance.Teleport(player, _savedStreetPos, _savedStreetRot, null, () => arrived = true);
+                while (!arrived) yield return null;
+            }
+            else if (streetReturnPoint != null)
+            {
+                StoryTeleporter.Instance.Teleport(player, streetReturnPoint, null, () => arrived = true);
+                while (!arrived) yield return null;
+            }
         }
+        _hasSavedStreetPose = false;
 
         SetPlayerControl(true);
         SetFullLock(false);
@@ -678,6 +1128,8 @@ public class StoryEventDirector : MonoBehaviour
     private IEnumerator RunNpcArriveOnlyRoutine(int index)
     {
         GameObject npc = EnsureNpc(index);
+        SimpleStoryNPC existingSimple = npc.GetComponent<SimpleStoryNPC>();
+        if (existingSimple != null) existingSimple.npcName = GetNpcDisplayName(index);
 
         CharacterController cc = npc.GetComponent<CharacterController>();
         if (cc == null)
@@ -702,7 +1154,10 @@ public class StoryEventDirector : MonoBehaviour
         npc.SetActive(true);
         cc.enabled = true;
 
-        Vector3 firstTarget = player.position + GetFlatCameraForward() * stopDistance;
+        // 確保 NPC 停在 PlayerInteractor 的 2.5m 互動範圍內（上限 1.7m）
+        float effectiveStop = Mathf.Min(stopDistance, 1.7f);
+
+        Vector3 firstTarget = player.position + GetFlatCameraForward() * effectiveStop;
         Vector3 first = firstTarget - npc.transform.position;
         first.y = 0f;
         float baseSpeed = Mathf.Max(0.1f, first.magnitude) / Mathf.Max(0.5f, arriveSeconds * 0.85f);
@@ -712,7 +1167,7 @@ public class StoryEventDirector : MonoBehaviour
         Vector3 stuckCheckPos = npc.transform.position;
         while (timeout > 0f)
         {
-            Vector3 target = player.position + GetFlatCameraForward() * stopDistance;
+            Vector3 target = player.position + GetFlatCameraForward() * effectiveStop;
             Vector3 to = target - npc.transform.position;
             to.y = 0f;
             float dist = to.magnitude;
@@ -743,8 +1198,8 @@ public class StoryEventDirector : MonoBehaviour
         face.y = 0f;
         if (face.sqrMagnitude > 0.001f) npc.transform.rotation = Quaternion.LookRotation(face);
 
-        // NPC 跑到位後解鎖 Interact（E 鍵），讓 PlayerInteractor 可以互動，其餘移動仍暫時鎖住
-        SetArriveLock(true, lockInteract: false);
+        // NPC 跑到位後解除移動與互動鎖，讓玩家一定可以靠近並按 E 互動
+        SetArriveLock(false);
 
         keepNpcInFront = true;
         StartCoroutine(KeepNpcInFrontRoutine(cc, npc.transform, footOffsets[index]));
@@ -768,9 +1223,10 @@ public class StoryEventDirector : MonoBehaviour
     {
         float stuckTimer = 0f;
         Vector3 stuckCheckPos = npc.position;
+        float effectiveStop = Mathf.Min(stopDistance, 1.7f);
         while (keepNpcInFront && npc != null && cc != null && cc.enabled)
         {
-            Vector3 target = player.position + GetFlatCameraForward() * stopDistance;
+            Vector3 target = player.position + GetFlatCameraForward() * effectiveStop;
             Vector3 to = target - npc.position;
             to.y = 0f;
             if (to.magnitude > 0.5f)
@@ -862,7 +1318,7 @@ public class StoryEventDirector : MonoBehaviour
 
             Vector3 to = player.position - npc.transform.position;
             to.y = 0f;
-            if (to.magnitude > 2.6f && cc != null && cc.enabled)
+            if (to.magnitude > 2.0f && cc != null && cc.enabled)
                 MoveNpc(cc, npc.transform, to, 4.5f);
             yield return null;
         }
@@ -965,6 +1421,98 @@ public class StoryEventDirector : MonoBehaviour
                     break;
                 }
             }
+        }
+
+        if (_fallbackNoticeActive)
+        {
+            float bw = Mathf.Min(680, Screen.width - 40);
+            float bh = 230;
+            float bx = (Screen.width - bw) / 2f;
+            float by = (Screen.height - bh) / 2f;
+
+            GUI.Box(new Rect(bx, by, bw, bh), "");
+
+            GUIStyle titleStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 22,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter,
+                wordWrap = true
+            };
+            titleStyle.normal.textColor = Color.yellow;
+            GUI.Label(new Rect(bx + 20, by + 18, bw - 40, 40), _fallbackNoticeTitle, titleStyle);
+
+            GUIStyle bodyStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 17,
+                alignment = TextAnchor.MiddleCenter,
+                wordWrap = true
+            };
+            bodyStyle.normal.textColor = Color.white;
+            GUI.Label(new Rect(bx + 30, by + 64, bw - 60, 86), _fallbackNoticeBody, bodyStyle);
+
+            if (GUI.Button(new Rect(bx + (bw - 260) / 2f, by + bh - 62, 260, 44), _fallbackNoticeButton))
+            {
+                Action cb = _fallbackNoticeCallback;
+                _fallbackNoticeCallback = null;
+                cb?.Invoke();
+            }
+        }
+
+        if (_volumeGameActive)
+        {
+            float bw = Mathf.Min(640, Screen.width - 40);
+            float bh = 230;
+            float bx = (Screen.width - bw) / 2f;
+            float by = (Screen.height - bh) / 2f;
+
+            GUI.Box(new Rect(bx, by, bw, bh), "");
+
+            int volPercent = _volumeHits == 0 ? 100 : (_volumeHits == 1 ? 50 : 0);
+            string volLabel = volPercent == 0 ? "🔇 靜音 (0%)" : $"🔊 AI 短劇音量：{volPercent}%";
+
+            GUIStyle headerStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 22,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter
+            };
+            headerStyle.normal.textColor = Color.yellow;
+            GUI.Label(new Rect(bx + 20, by + 16, bw - 40, 36), $"調小阿公的手機音量（{_volumeHits} / {_volumeHitsRequired}）  {volLabel}", headerStyle);
+
+            // 進度條底槽
+            float barX = bx + 48;
+            float barY = by + 84;
+            float barW = bw - 96;
+            float barH = 38;
+            Color oldColor = GUI.color;
+
+            GUI.color = new Color(0.18f, 0.18f, 0.22f, 0.95f);
+            GUI.DrawTexture(new Rect(barX, barY, barW, barH), Texture2D.whiteTexture);
+
+            // 綠色安靜區
+            GUI.color = new Color(0.2f, 0.85f, 0.4f, 0.95f);
+            float zoneX = barX + barW * _volumeZoneMin;
+            float zoneW = barW * (_volumeZoneMax - _volumeZoneMin);
+            GUI.DrawTexture(new Rect(zoneX, barY, zoneW, barH), Texture2D.whiteTexture);
+
+            // 左右滑動的白色指標
+            GUI.color = Color.white;
+            float cursorW = 10f;
+            float cursorX = barX + barW * _volumeCursor - cursorW * 0.5f;
+            GUI.DrawTexture(new Rect(cursorX, barY - 6, cursorW, barH + 12), Texture2D.whiteTexture);
+
+            GUI.color = oldColor;
+
+            GUIStyle hintStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 18,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter,
+                wordWrap = true
+            };
+            hintStyle.normal.textColor = Color.white;
+            GUI.Label(new Rect(bx + 24, by + 144, bw - 48, 64), _volumeFeedback, hintStyle);
         }
     }
 
