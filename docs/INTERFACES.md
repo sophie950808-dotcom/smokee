@@ -387,6 +387,7 @@ public interface IQteInteractable : IInteractable {
 | `bool IsHelpRefused { get; }` | 玩家目前是否拒絕幫忙中 |
 | `float RefusalSmokeMultiplier { get; }` | **A15 決定煙霧不擴大，固定 1**（保留名稱） |
 | 🆕A15 `bool IsWaitingRefusalLine { get; }` | 【開發者工具用】正在等 NPC 講完拒絕台詞 |
+| 🆕A25 `float RefusalElapsedSeconds { get; }` | 【開發者工具用】這次拒絕已持續幾秒（中斷、暫停時不算；再拒絕不重算；沒拒絕時 0） |
 | `bool HasTreasureMap { get; }` | 拿到藏寶圖了沒 |
 | `int GetMonsterUnits(MonsterGroup group, int indexInGroup)` | **B 的生成器呼叫**：這隻菸怪要給多少淨化值（見第 21 節） |
 
@@ -427,13 +428,13 @@ public interface IQteInteractable : IInteractable {
 - 40 秒空檔（Inspector 可調）在暫停選單、「暫停計時」期間都會停。
 - 拒絕：`IsHelpRefused`、`OnHelpRefusedChanged`。🆕A15 **沒有任務提示**（原本的「煙霧好像越來越濃了……」刪除，source `Refusal` 不再使用）。
 - 🆕A15 拒絕幫忙（**全部由 A 處理，B12 不用寫計時**）：
-  - `ReportHelpRefused(n)` → `SmokeSource.SetRefusalState(true, 1)`：整張地圖的菸怪立刻無法消除。**煙霧半徑不擴大**（倍率固定 1）
-  - **暴露值**（ExposureSystem）：拒絕期間不管在不在煙霧裡，**整個場景統一每秒 +2**（Inspector `_refusalRiseRate`）。約 40 秒到 80（警示）、50 秒到 100（開始扣血）
+  - `ReportHelpRefused(n)` → `SmokeSource.SetRefusalState(true)`（A25）：整張地圖的菸怪立刻無法消除。**煙霧半徑不擴大**
+  - **暴露值**（ExposureSystem）：拒絕期間不管在不在煙霧裡，**全城每秒至少 +2、不會下降**（Inspector `_refusalRiseRate`）；在煙霧裡取煙霧速度與 +2 較大者（A25）。約 40 秒到 80（警示）、50 秒到 100（開始扣血）
   - **補生成菸怪**（🆕 `RefusalMonsterSpawner`，掛在 GameManager 物件上）：每 3 秒在玩家周圍 2–10 公尺生成 1 隻，最多 15 隻；用**透明度淡入**（0.8 秒）。數值都是 Inspector 參數
   - **台詞**：拒絕當下 ⇒ `OnRefusalNpcLine`（NPC 說「再這樣下去，整個城市都要被二手菸淹沒了啦……」）→ B 呼叫 `NotifyRefusalNpcLineFinished()` → `TaskHint.ShowToast("因為無情地拒絕幫忙，城市煙霧瀰漫……再這樣下去會有生命危險！", 4)`。文字是 PhaseManager 的 Inspector 欄位
   - 暫停選單、任何「暫停計時」（對話、「要幫忙嗎？」視窗、傳送…）期間：暴露值、補生成、台詞的備用計時都停
   - **再拒絕一次（對跟隨的 NPC 按 E 又按拒絕）**：暴露值、補生成繼續（不重新開始），**台詞與警告再出現一次**
-  - `ReportEventAccepted(n)`、進入第三階段 → `SetRefusalState(false, 1)`：所有菸怪可以消除；補生成的菸怪**停止冒煙、不能被打，淡出後刪除**；暴露值恢復一般規則
+  - `ReportEventAccepted(n)`、進入第三階段 → `SetRefusalState(false)`：所有菸怪可以消除；補生成的菸怪**停止冒煙、不能被打，淡出後刪除**；暴露值恢復一般規則
   - PhaseManager 的 `Awake`、`OnDestroy` 呼叫 `SmokeSource.ResetRefusalState()`：重新開始、重新挑戰、回主選單後不會殘留
 - 事件三完成 → `HasTreasureMap = true`、`OnTreasureMapObtained`、任務提示「到吸菸室旁的寶箱看看」。
 - 進入第三階段（`EnterPhase3`）：教學與三個事件視為完成 → `GameManager.LockPurificationForPhase3()`（60%）→ **第一次進入時存下快照**（第 22 節）→ 清掉 `Phase` 任務提示 → `OnPhaseChanged(Phase3)` → `BossController.BeginIntro()` → `OnBossIntroRequested`。
@@ -563,10 +564,15 @@ public static class TaskHint {
 | `Exposure` / `VisualExposure` / `IsWarning` / `IsMaxed` / `SmokeSeconds` / 三個事件 | 不變（`VisualExposure` 現在永遠等於 `Exposure`） |
 | 🆕 `void ResetExposure()` | 【只給 GameManager】教學結束、重新挑戰 |
 | ~~`RiseMultiplier`、`IsVisualSuppressed`~~ | ✅A13 已刪除 |
-| 🆕A15 `float RefusalRiseRate { get; }` / `bool IsRefusalRising { get; }` | 拒絕幫忙期間全場統一的每秒上升量（預設 2）／現在是否正在用它（開發者工具用） |
+| 🆕A15 `float RefusalRiseRate { get; }` / `bool IsRefusalRising { get; }` | 拒絕幫忙期間全城的每秒上升量（Inspector `_refusalRiseRate`，預設 2）／現在是否拒絕中（開發者工具用） |
+| 🆕A25 `float CurrentRate { get; }` / `bool IsInSmoke { get; }` | 【開發者工具用】上一次計算時的每秒變化量（停止計算時 0）／玩家是否在正在冒煙的煙霧範圍內 |
 
-- 「暫停計時」期間暴露值不變。
-- 🆕A15 拒絕幫忙期間（`PhaseManager.IsHelpRefused`）：不管在不在煙霧裡，**統一每秒 +2**（取代範圍內上升與範圍外下降）。`SmokeSeconds` 仍然只算真的在煙霧範圍內的秒數。
+- 「暫停計時」（中斷狀態）與 Esc 暫停期間暴露值不變。
+- 🆕A15／A25 拒絕幫忙期間（**只看 `PhaseManager.IsHelpRefused`，ExposureSystem 自己不判斷**）：
+  - 不在煙霧裡：**全城每秒 +2**，不會自然下降（約 40 秒到 80 警示、50 秒到 100 開始扣血）
+  - 在煙霧裡：取「煙霧上升速度」和「+2」**比較大的那個**（不加總，和多個來源取最大一致；A25，2026-12-10 A 決定）
+  - 再拒絕一次：繼續累積；接受幫忙：從目前數值照一般規則變化（不歸零）
+- `SmokeSeconds` 仍然只算真的在煙霧範圍內的秒數。
 
 ---
 
@@ -577,21 +583,23 @@ public static class TaskHint {
 | 成員 | 說明 |
 |---|---|
 | `static IReadOnlyList<SmokeSource> All` | 不變 |
-| `float Radius { get; set; }` | **讀取 = 實際半徑** = `BaseRadius` × `RadiusMultiplier` × 所有 key 倍率相乘 ×（`AffectedByRefusal` 而且拒絕中時）`RefusalMultiplier`。**ExposureSystem、Gizmos 都用這個**；設定 = 設基本半徑（相容舊程式） |
+| `float Radius { get; set; }` | **讀取 = 實際半徑** = `BaseRadius` × `RadiusMultiplier` × 所有 key 倍率相乘（拒絕倍率 A25 起永遠 1，拒絕時**不會變大**）。**ExposureSystem、Gizmos 都用這個**；設定 = 設基本半徑（相容舊程式） |
 | `float BaseRadius { get; set; }` | Inspector 的基本半徑。小菸怪、吸菸 NPC 4；BOSS 7 |
 | `float RadiusMultiplier { get; set; }` | Inspector 上這個來源自己的倍率，預設 1。**程式要改倍率請用下面的 key 版**，避免互相覆蓋 |
 | 🆕A15 `void SetRadiusModifier(string key, float multiplier)` / `void RemoveRadiusModifier(string key)` | 用自己的 key 加倍率（和 `PlayerController.SetSpeedModifier` 一樣），多個 key **相乘**、不會互相覆蓋。會影響暴露值，**加新的 key 前先問 A** |
 | 🆕A15 `event Action<float> OnRadiusChanged` | 這個來源的**實際半徑**改變時（參數：新的實際半徑）。**B 用「實際半徑 ÷ `BaseRadius`」縮放煙霧粒子**。剛出生時不觸發（請在 Start 讀一次 `Radius`）；停用期間變了的話，重新啟用時補發 |
 | `bool AffectedByRefusal { get; set; }` | **菸怪是 true**。🆕A15 同一個物件上有 `SmokeMonster` 時，SmokeSource 的 Awake **自動設成 true**（B 自己設也可以）；開場朋友、吸菸 NPC、BOSS、煙霧區是 false（預設） |
 | `bool IsIndestructible { get; }` | 拒絕幫忙中而且 `AffectedByRefusal` → true。**B 的 SmokeMonster.TakeHit 看到 true 就不算這一下** |
-| `static float RefusalMultiplier { get; }` / `static bool RefusalActive { get; }` | 拒絕倍率（沒有拒絕時 1）／是否拒絕中 |
+| `static bool RefusalActive { get; }` | 是否拒絕中（PhaseManager 同步過來的副本，菸怪判斷「無法消除」用） |
+| ~~`static float RefusalMultiplier { get; }`~~ | ⚠️A25 Obsolete：永遠 1。I7 刪除 |
 | `static event Action<bool> OnRefusalStateChanged` | 開始（true）／結束（false）拒絕時。B 換「打不掉」的外觀用。**static 事件：OnDisable 一定要取消監聽** |
-| `static void SetRefusalState(bool active, float multiplier)` | 【只給 PhaseManager】受影響的來源各自觸發 `OnRadiusChanged`，再觸發 `OnRefusalStateChanged`（狀態有變時） |
+| 🆕A25 `static void SetRefusalState(bool active)` | 【只給 PhaseManager】開始／結束「全圖菸怪無法消除」，狀態有變時觸發 `OnRefusalStateChanged`。煙霧半徑不變 |
+| ~~`static void SetRefusalState(bool active, float multiplier)`~~ | ⚠️A25 Obsolete：`multiplier` 被忽略，效果同上。I7 刪除 |
 | 🆕A15 `static void ResetRefusalState()` | 【只給 PhaseManager】換場景時清回初始值，**不觸發事件** |
 | `bool IsEmitting { get; set; }` | 不變 |
 
 - 掛在：開場朋友、每一隻菸怪、吸菸 NPC、BOSS、天上菸圈落地的煙霧區。
-- 🆕A15 **「無法消除」只影響菸怪**（`AffectedByRefusal`）。拒絕中才生成的菸怪，一出生就無法消除（每次讀取時才算，不用另外處理）。拒絕時煙霧半徑不擴大（`RefusalMultiplier` 固定 1）；key 倍率與 `OnRadiusChanged` 保留給之後的機制。
+- 🆕A15 **「無法消除」只影響菸怪**（`AffectedByRefusal`）。拒絕中才生成的菸怪，一出生就無法消除（每次讀取時才算，不用另外處理）。拒絕時煙霧半徑不擴大（A25：倍率在程式裡固定 1，舊介面 Obsolete）；key 倍率與 `OnRadiusChanged` 保留給之後的機制。
 
 ### 🆕A15 `RefusalMonsterSpawner` `Scripts/Core/RefusalMonsterSpawner.cs`（擁有者：A）
 | 成員 | 說明 |
@@ -1069,13 +1077,13 @@ public static class ScoreCalculator {
     ⇒ OnEventGapEnded(0) ⇒ OnStoryEventRequested(1)
 [B] Director：女孩跑來 → 求救對話 → HelpPromptUI.Show
     └ 拒絕 → PhaseManager.ReportHelpRefused(1)
-        [A] SmokeSource.SetRefusalState(true, 1) ⇒ SmokeSource.OnRefusalStateChanged(true)（B：打不掉的外觀）
+        [A] SmokeSource.SetRefusalState(true) ⇒ SmokeSource.OnRefusalStateChanged(true)（B：打不掉的外觀）
             ⇒ OnHelpRefusedChanged(true)（B：女孩跟著玩家）
             ⇒ OnRefusalNpcLine(1, 台詞)（B：女孩說話 → NotifyRefusalNpcLineFinished()）→ Toast 警告
             暴露值全場每秒 +2；RefusalMonsterSpawner 每 3 秒在玩家附近淡入 1 隻菸怪（最多 15）
         [B] 玩家對女孩按 E → 再跳 HelpPromptUI（再拒絕 → ReportHelpRefused(1) → 台詞與警告再一次）
     └ 幫忙 → PhaseManager.ReportEventAccepted(1)
-        [A] SmokeSource.SetRefusalState(false, 1) ⇒ OnHelpRefusedChanged(false)；補生成的菸怪淡出刪除；暴露值恢復一般規則
+        [A] SmokeSource.SetRefusalState(false) ⇒ OnHelpRefusedChanged(false)；補生成的菸怪淡出刪除；暴露值恢復一般規則
         [B] 傳送 → …（同事件一）→ Grant(NicotineGum) → ReportEventCompleted(1)
 [A] ⇒ OnEventGapStarted(1) … 40 秒 ⇒ OnStoryEventRequested(2)
 [B] 老奶奶事件（流程同事件二）→ ReportEventCompleted(2)
@@ -1161,7 +1169,7 @@ public static class ScoreCalculator {
 
 | 舊介面 | 處理 | 誰、哪個任務 |
 |---|---|---|
-| A15「拒絕時煙霧範圍擴大」 | 早就沒有做（A15 改成全城 +2＋補生成）。`PhaseManager.RefusalSmokeMultiplier`（固定 1）**⚠️Obsolete**；`SmokeSource` 的 key 倍率、`OnRadiusChanged` **保留**（之後可能用） | A22 標記；I7 刪除 |
+| A15「拒絕時煙霧範圍擴大」 | 早就沒有做（A15 改成全城 +2＋補生成）。`PhaseManager.RefusalSmokeMultiplier`（固定 1）、🆕A25 `SmokeSource.RefusalMultiplier`、`SmokeSource.SetRefusalState(bool, float)` **⚠️Obsolete**（改用 `SetRefusalState(bool)`）；`SmokeSource` 的 key 倍率、`OnRadiusChanged` **保留**（之後可能用） | A22、A25 標記；I7 刪除 |
 | 空檔 40 秒 | ✅A24 改 20 秒＋清完提前。欄位改名 `_storyGapSeconds`，場景舊值自動忽略，**不用改場景**（C 的 C10HUDTest、C13MiniMapTest 裡的欄位名稱字串已由 A 代改）| A24 |
 | `PhaseManager.OnRulesIntroRequested`、`NotifyRulesIntroClosed()` | **⚠️Obsolete**：A27 起不觸發／沒有作用 | A22 標記；C23 刪除 RulesIntroWindow 與 C13MiniMapTest、BossHealthBar 裡的引用之後，A 在 I5 刪除 |
 | `RulesIntroWindow`（C） | 刪除 | C23（Unity Project 視窗） |
@@ -1493,7 +1501,7 @@ public enum StoryChoiceOutcome { Continue, Accept, Refuse }
 |---|---|
 | 「現在是不是拒絕中」 | **`PhaseManager.IsHelpRefused`**＋`OnHelpRefusedChanged(bool)`（A）。`SmokeSource.RefusalActive` 只是 PhaseManager 同步過去的副本，給菸怪判斷「無法消除」用，**只有 PhaseManager 能設定** |
 | 開始／結束 | B 呼叫 `ReportHelpRefused(n)`／`ReportEventAccepted(n)`；進入第三階段時 A 自動結束 |
-| 全城暴露值每秒 +2 | A `ExposureSystem`（看 `IsHelpRefused`，中斷時停）— 已完成，A25 檢查 |
+| 全城暴露值每秒 +2 | A `ExposureSystem`（只看 `IsHelpRefused`，中斷、暫停時停；在煙霧裡取煙霧速度與 +2 較大者）— ✅A25 |
 | 每 3 秒補生成菸怪、最多 15、淡入；接受後淡出刪除 | A `RefusalMonsterSpawner`（已完成；🆕3.0 生成時設 `Group = Refusal`、淨化 0）|
 | 菸怪「無法消除」與「打不動」回饋 | B `SmokeMonster.TakeHit`：`SmokeSource.IsIndestructible` 為 true → 播回饋、不算次數、return（B24）。A 的 `HitInfo.Blocked` 也會是 true，B27 可以用 |
 | 打不掉的外觀、淡出 | B（監聽 `SmokeSource.OnRefusalStateChanged`；淡出由 A 的 spawner 調透明度，B 可加粒子） |

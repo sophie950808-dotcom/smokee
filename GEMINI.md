@@ -57,7 +57,8 @@
     3. `AffectedByRefusal`：A 的 SmokeSource 看到同物件有 `SmokeMonster` 會自動設成 true，B 可以不設（Awake 設 true 也可以，不衝突）
     4. GameScene：在 GameManager 物件上加 `RefusalMonsterSpawner`，把 `SmokeMonster_Small.prefab` 拖進「菸怪 Prefab」
     5. 跟隨 NPC：監聽 `PhaseManager.OnRefusalNpcLine(事件編號, 台詞)`，讓 NPC 說這句（對話框或頭上文字），**講完一定要呼叫 `PhaseManager.Instance.NotifyRefusalNpcLineFinished()`**，A 才會顯示警告文字
-    6. 不要改 `SmokeSource` 的半徑或倍率來做外觀；煙霧不擴大，**不用**做粒子縮放
+    6. 不要改 `SmokeSource` 的半徑或倍率來做外觀；煙霧不擴大，**不用**做粒子縮放（🆕A25：`SmokeSource.RefusalMultiplier`、`SetRefusalState(bool, float)` 已標 Obsolete，B 本來就沒有用到，不用改）
+    7. 🆕A25：拒絕期間的暴露值規則（全城每秒 +2、不下降；在煙霧裡取煙霧速度與 +2 較大者；中斷時停）**全部在 A 的 ExposureSystem**，B 不用做任何事。「是否拒絕中」請讀 `PhaseManager.IsHelpRefused`／`OnHelpRefusedChanged`
   - 生成時機：監聽 `PhaseManager.OnPhaseChanged(Phase1)`（5 隻）、`OnEventGapStarted`（每次 2 隻）；故事地點 3 隻由故事事件生成
 - **開場**（B7）：`OpeningSequence` 監聽 `RouteManager.Instance.OnRouteChosen`
   - 接受路線：隨機一位路人演出，結束呼叫 `RouteManager.Instance.NotifyOpeningFinished()`（重新載入由 RouteManager 處理，**不要自己 `LoadScene`**）

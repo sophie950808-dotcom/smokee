@@ -8,6 +8,7 @@ using UnityEngine;
 /// 規格見 docs/INTERFACES.md 第 11 節。
 /// 實際半徑 = 基本半徑 × Inspector 倍率 × 所有 key 倍率相乘 ×（受拒絕影響時的拒絕倍率）。
 /// 【A15 完成】key 倍率、OnRadiusChanged、拒絕幫忙懲罰（倍率與無法消除）、菸怪自動分類、換場景重設。
+/// 【A25 完成】拒絕時煙霧範圍不擴大（拒絕倍率固定 1、舊介面標 Obsolete）；只保留「菸怪無法消除」。
 /// </summary>
 public class SmokeSource : MonoBehaviour
 {
@@ -26,7 +27,7 @@ public class SmokeSource : MonoBehaviour
     [Tooltip("是否正在冒煙。false 時不影響暴露值（菸怪被擊敗時設為 false）")]
     [SerializeField] private bool _isEmitting = true;
 
-    [Tooltip("勾選 = 玩家拒絕幫忙時會變大、而且無法消除（只有菸怪要勾）。同一個物件上有 SmokeMonster 時會自動勾選")]
+    [Tooltip("勾選 = 玩家拒絕幫忙時無法消除（只有菸怪要勾；煙霧範圍不會變大）。同一個物件上有 SmokeMonster 時會自動勾選")]
     [SerializeField] private bool _affectedByRefusal = false;
 
     private readonly Dictionary<string, float> _radiusModifiers = new Dictionary<string, float>();
@@ -38,7 +39,8 @@ public class SmokeSource : MonoBehaviour
     /// <summary>目前是否在「拒絕幫忙」懲罰中。</summary>
     public static bool RefusalActive => _refusalActive;
 
-    /// <summary>拒絕幫忙時菸怪的半徑倍率（1 → 最多 2）。沒有拒絕時是 1。</summary>
+    /// <summary>【舊版】拒絕幫忙時菸怪的半徑倍率。A25 起煙霧範圍不擴大，永遠是 1。</summary>
+    [Obsolete("A25：拒絕時煙霧範圍不擴大，永遠是 1。I7 刪除。")]
     public static float RefusalMultiplier => _refusalMultiplier;
 
     /// <summary>拒絕幫忙懲罰開始／結束時觸發。參數：是否開始。B 用來換「打不掉」的外觀。（static 事件，記得在 OnDisable 取消監聽）</summary>
@@ -148,14 +150,23 @@ public class SmokeSource : MonoBehaviour
     }
 
     /// <summary>
-    /// 【只給 PhaseManager 使用】設定拒絕幫忙懲罰。active：是否懲罰中；multiplier：菸怪半徑倍率（最小 1）。
-    /// 受影響的煙霧來源會各自觸發 OnRadiusChanged；開始／結束時觸發 OnRefusalStateChanged。
+    /// 【舊版，A25 起不再使用】倍率參數會被忽略（煙霧範圍不擴大），效果等於 SetRefusalState(active)。
     /// </summary>
+    [Obsolete("A25：拒絕時煙霧範圍不擴大，multiplier 會被忽略。請改用 SetRefusalState(bool)。I7 刪除。")]
     public static void SetRefusalState(bool active, float multiplier)
+    {
+        SetRefusalState(active);
+    }
+
+    /// <summary>
+    /// 【只給 PhaseManager 使用】A25：設定拒絕幫忙狀態（true = 全圖菸怪無法消除）。煙霧半徑不擴大（倍率固定 1）。
+    /// 受影響的煙霧來源會各自檢查半徑（不會變，所以實際上不觸發 OnRadiusChanged）；開始／結束時觸發 OnRefusalStateChanged。
+    /// </summary>
+    public static void SetRefusalState(bool active)
     {
         bool changed = active != _refusalActive;
         _refusalActive = active;
-        _refusalMultiplier = active ? Mathf.Max(1f, multiplier) : 1f;
+        _refusalMultiplier = 1f; // A25：煙霧範圍擴大取消，永遠 1
 
         // 先通知半徑，再通知狀態（B 換外觀時讀到的半徑已經是新的）。
         // 複製一份清單，避免監聽的人在事件中停用物件、改到 _all。

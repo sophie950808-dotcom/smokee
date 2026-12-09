@@ -585,7 +585,7 @@ public class DevHotkeys : MonoBehaviour
         return true;
     }
 
-    /// <summary>A15：在玩家前方生成一隻菸怪（測試「拒絕期間新出現的菸怪也套用目前倍率」）。</summary>
+    /// <summary>A15：在玩家前方生成一隻菸怪（測試「拒絕期間新出現的菸怪一出生就無法消除、半徑不變大」）。</summary>
     private void SpawnDevMonster()
     {
         if (_devMonsterPrefab == null)

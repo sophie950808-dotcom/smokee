@@ -10,7 +10,7 @@ using UnityEngine.InputSystem;
 /// 顯示：狀態、路線、階段、故事事件、空檔倒數、淨化（整數與百分比）、用時、計時是否暫停（與申請的 key）、
 /// 目前任務提示、淨化里程碑、第三階段快照、HP（含無敵）、暴露值、互動目標與 QTE、三種道具狀態與噴霧冷卻、
 /// BOSS 狀態／血量／場上菸圈數量／下一個菸圈倒數；
-/// （A15）拒絕效果是否進行中、菸怪煙霧倍率、下次擴大倒數、菸怪數量與其中無法消除的數量；
+/// （A15／A25）是否拒絕中、拒絕已持續秒數、暴露值與上升來源（全城或煙霧）、補生成菸怪、菸怪數量與其中無法消除的數量；
 /// （A17）寶箱狀態、背包三種道具數量、最近一次短暫提示（C 的 HUD 接上前，Toast 只能在這裡看到）；
 /// 遊戲結束時另外顯示完整的 ScoreResult。
 /// （A24）三段故事是否已加過故事完成分、這段空檔還剩幾隻菸怪（含假菸怪模擬）。
@@ -347,9 +347,8 @@ public class DevOverlay : MonoBehaviour
         PhaseManager phaseManager = PhaseManager.Instance;
         bool refused = phaseManager != null && phaseManager.IsHelpRefused;
 
-        string riseText = _exposureSystem != null
-            ? (_exposureSystem.IsRefusalRising ? "每秒 +" + _exposureSystem.RefusalRiseRate.ToString("0.##") + "（全場統一）" : "一般")
-            : "N/A";
+        string riseText = _exposureSystem != null ? GetExposureSourceText() : "N/A";
+        string elapsedText = refused ? "　已持續 " + phaseManager.RefusalElapsedSeconds.ToString("F1") + " 秒" : "";
 
         RefusalMonsterSpawner spawner = RefusalMonsterSpawner.Instance;
         string spawnerText;
@@ -367,12 +366,38 @@ public class DevOverlay : MonoBehaviour
             }
         }
 
-        return "拒絕效果：" + (SmokeSource.RefusalActive ? "進行中" : "沒有")
+        string exposureValue = _exposureSystem != null ? _exposureSystem.Exposure.ToString("F1") : "N/A";
+
+        return "拒絕中：" + (refused ? "是" : "否") + elapsedText
                + (phaseManager != null && phaseManager.IsWaitingRefusalLine ? "（等 NPC 台詞講完）" : "")
-               + "　暴露值：" + riseText
+               + "　暴露值 " + exposureValue + "：" + riseText
                + "　補生成：" + spawnerText + "\n"
                + "　菸怪 " + monsterCount + " 隻（無法消除 " + indestructibleCount + " 隻）"
                + "　煙霧來源共 " + sources.Count + " 個\n";
+    }
+
+    /// <summary>
+    /// A25：暴露值目前的變化來源與每秒變化量。
+    /// 拒絕中：全城（+2）／煙霧（煙霧比全城快，取較大）；沒拒絕：煙霧上升／下降；中斷、暫停或不在遊戲中：停止。
+    /// </summary>
+    private string GetExposureSourceText()
+    {
+        float rate = _exposureSystem.CurrentRate;
+        string rateText = (rate >= 0f ? "每秒 +" : "每秒 ") + rate.ToString("0.##");
+
+        // 停止計算時（中斷、暫停、不在遊戲中）CurrentRate 會是 0
+        if (Mathf.Approximately(rate, 0f))
+        {
+            return "停止（中斷、暫停或不在遊戲中）";
+        }
+
+        if (_exposureSystem.IsRefusalRising)
+        {
+            bool smokeWins = _exposureSystem.IsInSmoke && rate > _exposureSystem.RefusalRiseRate + 0.001f;
+            return (smokeWins ? "來源 = 煙霧（比全城快，取較大）" : "來源 = 全城") + "，" + rateText;
+        }
+
+        return (_exposureSystem.IsInSmoke ? "來源 = 煙霧" : "來源 = 無（下降中）") + "，" + rateText;
     }
 
     /// <summary>互動目標與 QTE 狀態。</summary>

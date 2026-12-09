@@ -96,6 +96,7 @@ public class PhaseManager : MonoBehaviour
     private float _eventGapRemaining = 0f;
     private bool _isHelpRefused = false;
     private bool _isWaitingRefusalLine = false;
+    private float _refusalElapsed = 0f;
     private float _fallbackLineRemaining = -1f;
     private bool _hasTreasureMap = false;
     private BossFlowStage _bossFlowStage = BossFlowStage.None;
@@ -161,6 +162,9 @@ public class PhaseManager : MonoBehaviour
 
     /// <summary>【開發者工具用】是否正在等 NPC 講完拒絕台詞（講完才顯示警告）。</summary>
     public bool IsWaitingRefusalLine => _isWaitingRefusalLine;
+
+    /// <summary>【開發者工具用】A25：這次拒絕已經持續幾秒（中斷、暫停時不算；再拒絕一次不重算；沒有拒絕時 0）。</summary>
+    public float RefusalElapsedSeconds => _refusalElapsed;
 
     /// <summary>是否已經拿到藏寶圖（事件三完成）。</summary>
     public bool HasTreasureMap => _hasTreasureMap;
@@ -310,6 +314,7 @@ public class PhaseManager : MonoBehaviour
         if (Instance == this)
         {
             UpdateBossIntroSkip();
+            UpdateRefusalElapsed();
         }
 
         if (Instance != this || (!_isInEventGap && _fallbackLineRemaining <= 0f))
@@ -692,7 +697,7 @@ public class PhaseManager : MonoBehaviour
 
     /// <summary>
     /// 【只給 A 的 DevTools】直接開始／結束拒絕幫忙狀態（不檢查事件順序）。
-    /// 和真的拒絕一樣：IsHelpRefused、任務提示、OnHelpRefusedChanged、煙霧擴大與無法消除。
+    /// 和真的拒絕一樣：IsHelpRefused、OnHelpRefusedChanged、NPC 台詞與警告、全城暴露值上升、補生成菸怪、菸怪無法消除（A25：煙霧範圍不擴大）。
     /// 只在遊戲進行中、第三階段以前有效。
     /// </summary>
     public void DevSetRefusal(bool refused)
@@ -825,6 +830,23 @@ public class PhaseManager : MonoBehaviour
         EndEventGap();
     }
 
+    /// <summary>A25：拒絕中、遊戲進行中、沒有中斷時，累加拒絕持續秒數（和暴露值的停止條件一致）。</summary>
+    private void UpdateRefusalElapsed()
+    {
+        if (!_isHelpRefused)
+        {
+            return;
+        }
+
+        GameManager gameManager = GameManager.Instance;
+        if (gameManager == null || gameManager.State != GameState.Playing || gameManager.IsTimerPaused)
+        {
+            return;
+        }
+
+        _refusalElapsed += Time.deltaTime;
+    }
+
     private void SetHelpRefused(bool refused)
     {
         if (_isHelpRefused == refused)
@@ -834,8 +856,12 @@ public class PhaseManager : MonoBehaviour
 
         _isHelpRefused = refused;
 
-        // 【A15】拒絕開始：整張地圖的菸怪無法消除（煙霧半徑不擴大，倍率固定 1）；結束：全部恢復可以消除
-        SmokeSource.SetRefusalState(refused, 1f);
+        // 【A15／A25】拒絕開始：整張地圖的菸怪無法消除（煙霧半徑不擴大）；結束：全部恢復可以消除。
+        // 全城暴露值上升由 ExposureSystem 讀 IsHelpRefused 處理。
+        SmokeSource.SetRefusalState(refused);
+
+        // A25：拒絕持續秒數（開發者工具用）。開始時從 0 算，結束時歸零；再拒絕一次不會走到這裡，所以不重算
+        _refusalElapsed = 0f;
 
         if (!refused)
         {
