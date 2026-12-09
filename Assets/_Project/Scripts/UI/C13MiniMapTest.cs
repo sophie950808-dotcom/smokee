@@ -67,7 +67,7 @@ public sealed class C13MiniMapTest : MonoBehaviour
         }
         _manager = GameManager.Instance;
         _phase = PhaseManager.Instance;
-        _originalGap = new SerializedObject(_phase).FindProperty("_eventGapSeconds").floatValue;
+        _originalGap = new SerializedObject(_phase).FindProperty("_storyGapSeconds").floatValue;
         _originalDev = _manager.DevMode;
         _phase.OnRulesIntroRequested += HoldRules;
         _player.SetControlLock(ControlKey, true);
@@ -138,7 +138,7 @@ public sealed class C13MiniMapTest : MonoBehaviour
     private IEnumerator PrepareChest()
     {
         var data = new SerializedObject(_phase);
-        data.FindProperty("_eventGapSeconds").floatValue = 0.1f;
+        data.FindProperty("_storyGapSeconds").floatValue = 0.1f;
         data.ApplyModifiedPropertiesWithoutUndo();
         if (_phase.CurrentPhase == GamePhase.Opening) _phase.BeginTutorialPhase();
         if (_phase.CurrentPhase == GamePhase.Tutorial) _phase.NotifyTutorialFinished();
@@ -296,7 +296,7 @@ public sealed class C13MiniMapTest : MonoBehaviour
     private void RestoreGap()
     {
         if (!_phase) return;
-        var data = new SerializedObject(_phase); data.FindProperty("_eventGapSeconds").floatValue = _originalGap; data.ApplyModifiedPropertiesWithoutUndo();
+        var data = new SerializedObject(_phase); data.FindProperty("_storyGapSeconds").floatValue = _originalGap; data.ApplyModifiedPropertiesWithoutUndo();
     }
     private void PrepareInput()
     {

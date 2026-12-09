@@ -9,9 +9,9 @@
 
 ## 專案
 - 《菸菸一熄》二手菸危害宣導遊戲，Unity 3D，Windows PC，鍵盤＋滑鼠
-- 新版流程（2026-11-22 起）：沒有倒數計時；新手教學 → 第一階段打菸怪 → 第二階段三個 NPC 故事事件 → 第三階段 BOSS 戰；HP 歸零才失敗
+- 流程（3.0，2026-12-07 起）：沒有倒數計時；序章 → 開場選擇 → 新手教學 → 第一階段打菸怪 → 第二階段三段 NPC 故事（小遊戲、故事完成制）→ 第三階段 BOSS 戰；HP 歸零才失敗
 - Unity 版本 **6000.0.43f1**（三人相同，不得升級或降級）
-- 企劃書：`docs/GDD_v3.1.md`（v3.1，由 docx 轉成 Markdown；舊版規則全部作廢）
+- 企劃書：**`docs/GDD_3.0.pdf`**（企畫書 3.0；舊的 `GDD_v3.1.md` 已作廢，移到 `docs/archive/`）
 - 規格以 `docs/DECISIONS.md` 為準（優先於企劃書）
 - 跨模組的類別、方法、事件名稱以 `docs/INTERFACES.md` 為準
 
@@ -62,8 +62,8 @@ AI 沒辦法在 Unity 裡按 Play。完成後只能說「程式寫好了，請�
 | 組員 | 負責 |
 |---|---|
 | A | `Scripts/Core/`、`Scripts/Player/`、`Scripts/Combat/`、`Scripts/Interaction/`、`Scripts/Boss/`（BOSS 戰鬥邏輯、吸菸 NPC）、`Scripts/DevTools/`、`Scripts/Monsters/SmokeSource.cs`、`TestScene_A` |
-| B | `Scripts/Monsters/`（SmokeSource 除外）、`Scripts/Opening/`、`Scripts/NPC/`（故事事件）、`Scripts/VFX/`（含 BOSS 外觀特效）、**`GameScene.unity`**、`TestScene_B` |
-| C | `Scripts/UI/`、`Scripts/Items/`、`Scripts/Quiz/`（舊問答模組，由 C 在 Unity 中刪除）、**`MainMenu.unity`**、`TestScene_C` |
+| B | `Scripts/Monsters/`（SmokeSource 除外）、`Scripts/Opening/`、`Scripts/NPC/`（故事事件）、`Scripts/VFX/`（含 BOSS 外觀特效）、🆕`Scripts/Ambient/`（環境對話）、**`GameScene.unity`**、`TestScene_B` |
+| C | `Scripts/UI/`、`Scripts/Items/`、🆕`Scripts/MiniGames/`（小遊戲）、`Scripts/Quiz/`（舊問答模組，由 C 在 Unity 中刪除）、**`MainMenu.unity`**、`TestScene_C` |
 | **只有 A 能改** | `AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`docs/` 全部、`ProjectSettings/`、`Packages/manifest.json` |
 
 - **只改使用者負責的檔案。** 任務需要改到別人的檔案時，停下來告訴使用者「這需要找 ○○ 討論」。
@@ -102,7 +102,7 @@ Assets/_Project/
   Scripts/
     Core/  Player/  Combat/  Interaction/  Boss/   ← A
     DevTools/                                      ← A（測試用假物件，只在測試場景用）
-    Monsters/  Opening/  NPC/  VFX/                ← B（SmokeSource.cs 是 A 的）
-    Items/  UI/                                    ← C（Quiz/ 為舊模組，待刪除）
+    Monsters/  Opening/  NPC/  VFX/  Ambient/      ← B（SmokeSource.cs 是 A 的）
+    Items/  UI/  MiniGames/                        ← C（Quiz/ 為舊模組，待刪除）
   Editor/  Prefabs/  Materials/  Models/  Audio/  VFX/  UI/  ScriptableObjects/
 ```

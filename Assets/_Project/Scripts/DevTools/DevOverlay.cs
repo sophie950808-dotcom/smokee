@@ -13,6 +13,7 @@ using UnityEngine.InputSystem;
 /// （A15）拒絕效果是否進行中、菸怪煙霧倍率、下次擴大倒數、菸怪數量與其中無法消除的數量；
 /// （A17）寶箱狀態、背包三種道具數量、最近一次短暫提示（C 的 HUD 接上前，Toast 只能在這裡看到）；
 /// 遊戲結束時另外顯示完整的 ScoreResult。
+/// （A24）三段故事是否已加過故事完成分、這段空檔還剩幾隻菸怪（含假菸怪模擬）。
 /// （I4）`_showCollapsedHint` 取消勾選時，隱藏狀態連小框都不顯示。
 /// 找不到 PlayerHealth／ExposureSystem／PhaseManager／PlayerInteractor／PlayerEffects 時該欄顯示 N/A。
 /// </summary>
@@ -39,6 +40,7 @@ public class DevOverlay : MonoBehaviour
     private string _activeToast = "";
     private float _activeToastUntil;
     private PlayerController _playerController;
+    private DevHotkeys _devHotkeys;
 
     private void OnEnable()
     {
@@ -136,20 +138,24 @@ public class DevOverlay : MonoBehaviour
             ? RouteManager.Instance.ChosenRoute.ToString()
             : "N/A（沒有 RouteManager）";
 
-        string timerPauseText = gameManager.IsTimerPaused
-            ? "暫停中（" + string.Join("、", new List<string>(gameManager.TimerPauseKeys)) + "）"
-            : "計時中";
+        string timerPauseText = gameManager.State == GameState.Paused
+            ? "Esc 暫停中"
+            : (gameManager.IsInterrupted ? "停止（中斷中）" : "計時中");
+        string interruptText = GetInterruptText(gameManager);
 
         string currentTask = TaskHint.CurrentTask;
 
         string text =
             "[DEV]（按 ` 隱藏） 狀態：" + gameManager.State + "　路線：" + routeText + "\n" +
             GetPhaseText() +
+            GetStoryRewardText() +
+            GetGapMonsterText() +
             GetTutorialText() +
             "淨化：" + gameManager.PurificationUnits + " / " + GameManager.PurificationMax
                 + "（" + gameManager.PurificationProgress.ToString("F1") + "%）"
                 + (gameManager.IsPurificationLocked ? "【第三階段鎖定】" : "") + "\n" +
             "用時：" + FormatTime(gameManager.ElapsedTime) + "　" + timerPauseText + "\n" +
+            interruptText +
             "任務提示：" + (string.IsNullOrEmpty(currentTask) ? "（無）" : currentTask) + "\n" +
             "第三階段快照：" + (Phase3Checkpoint.HasSnapshot ? Phase3Checkpoint.Snapshot.ToString() : "（無）") + "\n" +
             "HP：" + hpText + "\n" +
@@ -167,6 +173,22 @@ public class DevOverlay : MonoBehaviour
         GUIContent content = new GUIContent(text);
         Vector2 size = _style.CalcSize(content);
         GUI.Box(new Rect(Mathf.Max(10f, Screen.width - size.x - 10f), 10f, size.x, size.y), content, _style); // I3：放右上角
+    }
+
+    /// <summary>A23：是否中斷中、每個中斷 key 已持續幾秒（Esc 暫停的時間不算）。</summary>
+    private static string GetInterruptText(GameManager gameManager)
+    {
+        if (!gameManager.IsInterrupted)
+        {
+            return "中斷：否\n";
+        }
+
+        List<string> parts = new List<string>();
+        foreach (string key in gameManager.InterruptKeys)
+        {
+            parts.Add(key + " " + gameManager.GetInterruptDuration(key).ToString("F1") + " 秒");
+        }
+        return "中斷中：" + string.Join("、", parts) + "\n";
     }
 
     private static string GetPhaseText()
@@ -202,6 +224,36 @@ public class DevOverlay : MonoBehaviour
 
         return "階段：" + phaseManager.CurrentPhase + "　" + eventText + "　空檔倒數：" + gapText + "\n" +
                "藏寶圖：" + (phaseManager.HasTreasureMap ? "有" : "無") + "　里程碑：" + milestones + "\n";
+    }
+
+    /// <summary>A24：三段故事是否已經加過「故事完成 +100」。</summary>
+    private static string GetStoryRewardText()
+    {
+        PhaseManager phaseManager = PhaseManager.Instance;
+        if (phaseManager == null)
+        {
+            return "";
+        }
+
+        string[] names = { "一", "二", "三" };
+        List<string> parts = new List<string>();
+        for (int i = 0; i < PhaseManager.StoryEventCount && i < names.Length; i++)
+        {
+            parts.Add("故事" + names[i] + (phaseManager.IsStoryRewarded(i) ? "已加分" : "未加分"));
+        }
+        return "故事完成加分（每段 +" + phaseManager.StoryCompletedUnits + "）：" + string.Join("　", parts) + "\n";
+    }
+
+    /// <summary>A24：這段空檔還剩幾隻菸怪（資料來自 DevHotkeys 的追蹤）。</summary>
+    private string GetGapMonsterText()
+    {
+        if (_devHotkeys == null)
+        {
+            _devHotkeys = FindFirstObjectByType<DevHotkeys>();
+        }
+        return _devHotkeys != null
+            ? _devHotkeys.GetGapMonsterText() + "\n"
+            : "空檔菸怪：N/A（場景沒有 DevHotkeys）\n";
     }
 
     /// <summary>A12：新手教學步驟，以及現在可用的操作。</summary>

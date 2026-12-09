@@ -233,6 +233,13 @@ public class RefusalMonsterSpawner : MonoBehaviour
         GameObject monster = Instantiate(_monsterPrefab, point, rotation);
         _spawnCount++;
         monster.name = _monsterPrefab.name + "_Refusal" + _spawnCount;
+
+        // A24：標記為拒絕補生成的菸怪（GameManager 依類別給 0 分；不算空檔菸怪）
+        SmokeMonster smokeMonster = monster.GetComponent<SmokeMonster>();
+        if (smokeMonster != null)
+        {
+            smokeMonster.Group = MonsterGroup.Refusal;
+        }
         _spawned.Add(monster);
         StartFade(monster, 0f, 1f, _fadeInSeconds, false);
     }

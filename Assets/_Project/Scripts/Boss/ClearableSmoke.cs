@@ -71,6 +71,33 @@ public static class ClearableSmoke
         return count;
     }
 
+    /// <summary>
+    /// （3.0）計算 center 周圍 radius 公尺內（3D 距離）有幾個煙霧區，不會清除。
+    /// A 的 BossHintDirector 用來判斷「煙霧區密集」（15 公尺內 3 個以上）。
+    /// </summary>
+    public static int CountInRadius(Vector3 center, float radius)
+    {
+        int count = 0;
+        float sqrRadius = radius * radius;
+        for (int i = _all.Count - 1; i >= 0; i--)
+        {
+            IClearableSmoke smoke = _all[i];
+
+            // 物件已經被刪掉但沒有取消登記 → 直接移除
+            if (smoke == null || (smoke is UnityEngine.Object obj && obj == null))
+            {
+                _all.RemoveAt(i);
+                continue;
+            }
+
+            if ((smoke.SmokePosition - center).sqrMagnitude <= sqrRadius)
+            {
+                count++;
+            }
+        }
+        return count;
+    }
+
     /// <summary>每次進入 Play 時清空（就算關閉 Domain Reload 也不會留下舊的）。</summary>
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()

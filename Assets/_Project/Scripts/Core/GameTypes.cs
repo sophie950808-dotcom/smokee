@@ -33,7 +33,7 @@ public enum TutorialStep { None, SwitchView, Move, ApproachMonster, Attack, Done
 
 /// <summary>
 /// BOSS 狀態（BossController.State）。
-/// Inactive 還沒登場／Intro 登場動畫與規則視窗／Sky 天上／Ground 地面／
+/// Inactive 還沒登場／Intro 登場動畫（3.0 取消規則視窗）／Sky 天上／Ground 地面／
 /// Final 菸全部捏熄後永久在地面／Defeated 被打倒。
 /// </summary>
 public enum BossState { Inactive, Intro, Sky, Ground, Final, Defeated }
@@ -44,9 +44,11 @@ public enum BossState { Inactive, Intro, Sky, Ground, Final, Defeated }
 public enum DamageSource { Exposure, SmokeRing, SmokeCannon, BossMelee, PlayerMelee, Spray, Dev }
 
 /// <summary>
-/// 菸怪群組，決定淨化值（PhaseManager.GetMonsterUnits）。
+/// 菸怪群組（A24 類別制）：菸怪只標類別，淨化值由 GameManager 依類別決定（GameManager.GetMonsterUnits，Inspector 可調）。
+/// Tutorial 0（沒設定類別的菸怪也算這類）、Phase1 40、EventGap 25、StoryEvent 0（3.0 只剩故事三阿公身旁 3 隻）、
+/// Refusal 0（3.0 新增：拒絕期間生成的無法消除菸怪）。
 /// </summary>
-public enum MonsterGroup { Tutorial, Phase1, EventGap, StoryEvent }
+public enum MonsterGroup { Tutorial, Phase1, EventGap, StoryEvent, Refusal }
 
 /// <summary>
 /// 可以被個別鎖住的玩家操作（PlayerController.SetActionLocked）。
@@ -127,4 +129,70 @@ public struct ScoreResult
     public bool CanRetryFromPhase3;
     /// <summary>結束時所在的階段。</summary>
     public GamePhase EndPhase;
+}
+
+// ───────────── 3.0（第三次檢核）新增 ─────────────
+
+/// <summary>
+/// 故事事件的狀態（PhaseManager.GetStoryState、OnStoryStateChanged）。
+/// NotStarted 還沒輪到／Requested 已請求（等玩家接受或拒絕）／Refused 拒絕中／InProgress 進行中／Completed 完成。
+/// </summary>
+public enum StoryState { NotStarted, Requested, Refused, InProgress, Completed }
+
+/// <summary>
+/// 小遊戲種類（C 的 MiniGameHost 使用）。
+/// Coloring 塗色（故事一）／WordRebuild 文字重組（故事二）／PhotoAlbum 相簿整理（故事三）／AlbumFlip 翻頁動畫（故事三結尾，不用玩家操作）。
+/// </summary>
+public enum MiniGameType { Coloring = 0, WordRebuild = 1, PhotoAlbum = 2, AlbumFlip = 3 }
+
+/// <summary>
+/// 第三階段動態提示的編號（BossHintDirector.OnHintRequested）。每種提示同一局只出現一次（重新挑戰會全部重播）。
+/// </summary>
+public enum BossHintId
+{
+    /// <summary>開戰：快捷欄滑入時的操作提示。</summary>
+    BattleStart = 0,
+    /// <summary>附近有 NPC 在抽菸時攻擊 BOSS（提示先去捏熄菸蒂）。</summary>
+    AttackWhileSmoking = 1,
+    /// <summary>BOSS 第一次降到地面。</summary>
+    BossLanded = 2,
+    /// <summary>玩家第一次被菸圈打中。</summary>
+    HitBySmokeRing = 3,
+    /// <summary>煙霧區密集（玩家 15 公尺內有 3 個以上）：提示口嚼錠。</summary>
+    SmokeZonesDense = 4,
+    /// <summary>玩家 HP 偏低：提示尼古丁貼片。</summary>
+    LowHp = 5,
+    /// <summary>所有菸蒂都捏熄了。</summary>
+    AllSnuffed = 6
+}
+
+/// <summary>
+/// 淨化進度增加的來源（GameManager.OnPurificationAdded）。C 的飄字用來決定要不要顯示。
+/// </summary>
+public enum PurificationSource { Monster, StoryCompleted, Dev }
+
+/// <summary>
+/// NPC 頭上圖示的狀態（B、C 使用）。None 不顯示／NeedsHelp 需要幫忙（驚嘆號）／HasReward 有東西要給你。
+/// </summary>
+public enum NpcIconState { None, NeedsHelp, HasReward }
+
+/// <summary>
+/// 一次近戰命中的資料（PlayerAttack.OnHitResolved，A28 起觸發）。打擊回饋、傷害數字使用。
+/// </summary>
+public struct HitInfo
+{
+    /// <summary>被打中的目標。</summary>
+    public IHittable Target;
+    /// <summary>被打中的元件（方便取得 GameObject、Transform）。</summary>
+    public Component TargetComponent;
+    /// <summary>命中點（世界座標）。</summary>
+    public Vector3 Point;
+    /// <summary>攻擊方向（從玩家指向目標，已正規化）。</summary>
+    public Vector3 Direction;
+    /// <summary>這一下造成的傷害（菸怪是 1 下，BOSS 是 BossHealth.MeleeDamage）。</summary>
+    public float Damage;
+    /// <summary>目標是不是 BOSS。</summary>
+    public bool IsBoss;
+    /// <summary>是否被擋下（例如 BOSS 在天上、無法消除的菸怪）。</summary>
+    public bool Blocked;
 }
