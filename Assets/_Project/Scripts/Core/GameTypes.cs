@@ -78,7 +78,7 @@ public enum ItemUseResult
     Consumed,
     /// <summary>有效果但不消耗（噴霧）。</summary>
     UsedNotConsumed,
-    /// <summary>第三階段前不能用；已自動顯示「第三階段才能使用」，不消耗。</summary>
+    /// <summary>第三階段前不能用；已自動顯示「此道具將於第三階段使用」（A26），不消耗。</summary>
     NotYet,
     /// <summary>噴霧冷卻中，不消耗。</summary>
     OnCooldown,

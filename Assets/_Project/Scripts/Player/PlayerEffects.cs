@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 /// <summary>
 /// 3 種道具的效果（尼古丁貼片、尼古丁口嚼錠、尼古丁戒菸噴霧）。掛在 Player 身上（和 PlayerController、PlayerHealth 同一個物件）。
@@ -7,6 +8,8 @@ using UnityEngine;
 /// - 貼片：只能在第三階段；HP +30（不超過上限）；滿血時不能用（不消耗）；一次性。
 /// - 口嚼錠：只能在第三階段；清除玩家周圍 15 公尺內的 BOSS 煙霧區（ClearableSmoke；A14 起不清菸圈）；一次性。
 /// - 噴霧：無次數限制、冷卻 1.5 秒；從鏡頭中央往前瞬間判定，只對 IBossDamageable（BOSS）造成 7.5 傷害。
+/// （A26）數字鍵 1／2／3 由這裡讀取：條件成立時發出 OnItemHotkeyPressed，由 C 的 Inventory 檢查數量後呼叫 TryUseItem
+/// （和滾輪＋右鍵同一條路，只有 Inventory 扣數量）。開發者模式中按住 Shift 時數字鍵是開發者快捷鍵，不算道具。
 /// </summary>
 [RequireComponent(typeof(PlayerController))]
 public class PlayerEffects : MonoBehaviour
@@ -43,8 +46,9 @@ public class PlayerEffects : MonoBehaviour
     [SerializeField] private LayerMask _sprayMask = ~0;
 
     [Header("提示文字")]
+    // A26：欄位從 _notYetMessage 改名，場景裡存的舊文字「第三階段才能使用」會自動忽略
     [Tooltip("第三階段以前使用貼片／口嚼錠時顯示（Toast），也是 OnItemUseRejected 的原因文字")]
-    [SerializeField] private string _notYetMessage = "第三階段才能使用";
+    [SerializeField] private string _phase3OnlyMessage = "此道具將於第三階段使用";
 
     [Tooltip("HP 已經滿了還用貼片時顯示（Toast），道具不消耗")]
     [SerializeField] private string _fullHpMessage = "HP 已經是滿的";
@@ -65,6 +69,15 @@ public class PlayerEffects : MonoBehaviour
 
     // 給 DevOverlay 顯示用：最近一次使用的結果
     private string _lastUseText = "（還沒使用）";
+    private string _lastHotkeyText = "（還沒按）";
+    private bool _warnedNoHotkeyListener;
+
+    private static readonly ItemType[] HotkeyItems =
+    {
+        ItemType.NicotinePatch, // 1
+        ItemType.NicotineGum,   // 2
+        ItemType.NicotineSpray, // 3
+    };
 
     /// <summary>噴霧冷卻總秒數（C 的背包顯示冷卻用）。</summary>
     public float SprayCooldown => _sprayCooldown;
@@ -78,6 +91,20 @@ public class PlayerEffects : MonoBehaviour
     /// <summary>【開發者工具用】最近一次使用道具的結果文字。</summary>
     public string LastUseText => _lastUseText;
 
+    /// <summary>【開發者工具用】（A26）最近一次按數字鍵的情形（按了哪個鍵、有沒有送出）。</summary>
+    public string LastHotkeyText => _lastHotkeyText;
+
+    /// <summary>
+    /// （A26）有沒有人監聽 OnItemHotkeyPressed（= C 的 Inventory 接上了沒有）。沒有時數字鍵不會有效果。DevOverlay 顯示用。
+    /// </summary>
+    public bool HasHotkeyListener => OnItemHotkeyPressed != null;
+
+    /// <summary>
+    /// （A26）玩家周圍 GumClearRadius（15 公尺）內有幾個可以被口嚼錠清除的煙霧區（3D 距離，不清除）。
+    /// C 的快捷欄 [2]「微亮」用（> 0 就微亮，DECISIONS 3.0-D1：看煙霧區、不看菸圈）。
+    /// </summary>
+    public int NearbySmokeZoneCount => ClearableSmoke.CountInRadius(transform.position, _gumClearRadius);
+
     /// <summary>
     /// 貼片、口嚼錠現在能不能用（= 第三階段）。DevOverlay、C 的背包可以用來把圖示變灰。
     /// </summary>
@@ -89,7 +116,7 @@ public class PlayerEffects : MonoBehaviour
 
     /// <summary>
     /// 道具沒有用成功時觸發（道具不消耗）。參數：道具、結果（NotYet／OnCooldown／Locked／Failed）、原因文字。
-    /// 「第三階段才能使用」PlayerEffects 已經自動用 TaskHint.ShowToast 顯示，C 不用再顯示一次；這個事件給音效、背包抖動用。
+    /// 「此道具將於第三階段使用」PlayerEffects 已經自動用 TaskHint.ShowToast 顯示，C 不用再顯示一次；這個事件給音效、背包抖動用。
     /// </summary>
     public event Action<ItemType, ItemUseResult, string> OnItemUseRejected;
 
@@ -99,14 +126,13 @@ public class PlayerEffects : MonoBehaviour
     /// <summary>口嚼錠使用時觸發。參數：中心、半徑、清掉幾個。B 可以播特效（也可以聽 ClearableSmoke.OnCleared）。</summary>
     public event Action<Vector3, float, int> OnGumUsed;
 
-#pragma warning disable 67 // A26 才會觸發
     /// <summary>
     /// （3.0）玩家按下數字鍵 1／2／3 時觸發（1 = 貼片、2 = 口嚼錠、3 = 噴霧）。參數：道具種類。
-    /// C 的 Inventory 監聽：檢查數量 → 呼叫 TryUseItem → 回傳 Consumed 才扣 1（和右鍵相同）。
-    /// 【A26 完成】數字鍵讀取還沒做，目前不會觸發。
+    /// 只在「可以使用道具」時觸發（Playing、沒有暫停、沒有中斷、UseItem 沒被鎖）；開發者模式按住 Shift 時不觸發。
+    /// C 的 Inventory 監聽：數量 0 → 不做事；否則選中那一格並呼叫 TryUseItem → 回傳 Consumed 才扣 1（和右鍵相同）。
+    /// 【A26 完成】
     /// </summary>
     public event Action<ItemType> OnItemHotkeyPressed;
-#pragma warning restore 67
 
     private void Awake()
     {
@@ -122,9 +148,81 @@ public class PlayerEffects : MonoBehaviour
         }
     }
 
+    private void Update()
+    {
+        Keyboard keyboard = Keyboard.current;
+        if (keyboard == null)
+        {
+            return;
+        }
+
+        int slot = -1;
+        if (keyboard.digit1Key.wasPressedThisFrame)
+        {
+            slot = 0;
+        }
+        else if (keyboard.digit2Key.wasPressedThisFrame)
+        {
+            slot = 1;
+        }
+        else if (keyboard.digit3Key.wasPressedThisFrame)
+        {
+            slot = 2;
+        }
+        if (slot < 0)
+        {
+            return;
+        }
+
+        // 開發者模式中 Shift + 1／2／3 是開發者快捷鍵（DECISIONS 3.0-D6），不算道具。
+        // 一般遊玩時不看 Shift：玩家按住左 Shift 奔跑時也能用數字鍵。
+        GameManager gameManager = GameManager.Instance;
+        bool shiftHeld = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
+        if (shiftHeld && gameManager != null && gameManager.DevMode)
+        {
+            return;
+        }
+
+        PressHotkey(HotkeyItems[slot], (slot + 1).ToString());
+    }
+
+    /// <summary>
+    /// 【只給 A 的 DevTools】模擬按下數字鍵（開發者鍵 6／7／8 用）。和真的按 1／2／3 走同一條路，背包數量會同步扣。
+    /// </summary>
+    public void DevPressHotkey(ItemType type)
+    {
+        PressHotkey(type, "開發者");
+    }
+
+    /// <summary>數字鍵的共同流程：檢查能不能用道具 → 發出 OnItemHotkeyPressed（扣數量由 C 的 Inventory 負責）。</summary>
+    private void PressHotkey(ItemType type, string keyName)
+    {
+        if (!CanUseNow() || Time.timeScale <= 0f)
+        {
+            // 鎖定、中斷、暫停、遊戲結束：數字鍵沒有效果，也不跳提示（和右鍵相同）
+            _lastHotkeyText = "按 " + keyName + "（" + type + "）：現在不能使用道具，沒有效果";
+            return;
+        }
+
+        if (OnItemHotkeyPressed == null)
+        {
+            _lastHotkeyText = "按 " + keyName + "（" + type + "）：沒有背包在監聽，沒有效果";
+            if (!_warnedNoHotkeyListener)
+            {
+                _warnedNoHotkeyListener = true;
+                Debug.LogWarning("[PlayerEffects] 按了數字鍵，但沒有人監聽 OnItemHotkeyPressed（C 的 Inventory 還沒接上），數字鍵沒有效果。滾輪＋右鍵不受影響。", this);
+            }
+            return;
+        }
+
+        _lastHotkeyText = "按 " + keyName + "（" + type + "）：已交給背包（用時 "
+                          + (GameManager.Instance != null ? GameManager.Instance.ElapsedTime.ToString("F1") : "—") + " 秒）";
+        OnItemHotkeyPressed.Invoke(type);
+    }
+
     /// <summary>
     /// 使用道具（C 的背包按右鍵時呼叫）。只有回傳 Consumed 時背包要減 1，其他結果都不要扣。
-    /// 第三階段以前使用貼片、口嚼錠會自動顯示「第三階段才能使用」並回傳 NotYet。
+    /// 第三階段以前使用貼片、口嚼錠會自動顯示「此道具將於第三階段使用」並回傳 NotYet。
     /// </summary>
     public ItemUseResult TryUseItem(ItemType type)
     {
@@ -138,14 +236,14 @@ public class PlayerEffects : MonoBehaviour
             case ItemType.NicotinePatch:
                 if (!IsPhase3ItemAvailable)
                 {
-                    return Reject(type, ItemUseResult.NotYet, _notYetMessage, true);
+                    return Reject(type, ItemUseResult.NotYet, _phase3OnlyMessage, true);
                 }
                 return UsePatch();
 
             case ItemType.NicotineGum:
                 if (!IsPhase3ItemAvailable)
                 {
-                    return Reject(type, ItemUseResult.NotYet, _notYetMessage, true);
+                    return Reject(type, ItemUseResult.NotYet, _phase3OnlyMessage, true);
                 }
                 return UseGum();
 
@@ -187,7 +285,7 @@ public class PlayerEffects : MonoBehaviour
         }
     }
 
-    /// <summary>操作沒被鎖（教學、對話、暫停）、沒在「暫停計時」中、遊戲沒結束。</summary>
+    /// <summary>操作沒被鎖（教學、對話、暫停）、沒在「暫停計時」中、遊戲狀態是 Playing（A26：從「沒結束」改成 Playing）。</summary>
     private bool CanUseNow()
     {
         if (_playerController != null && !_playerController.IsActionAllowed(PlayerAction.UseItem))
@@ -196,7 +294,7 @@ public class PlayerEffects : MonoBehaviour
         }
 
         GameManager gameManager = GameManager.Instance;
-        return gameManager == null || (!gameManager.IsTimerPaused && gameManager.State != GameState.Ended);
+        return gameManager == null || (!gameManager.IsTimerPaused && gameManager.State == GameState.Playing);
     }
 
     private ItemUseResult UsePatch()

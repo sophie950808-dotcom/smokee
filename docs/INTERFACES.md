@@ -1,6 +1,6 @@
 # INTERFACES.md — 共用介面規格（3.0／第三次檢核）
 
-> 更新日期：**2026-12-09（A27：BOSS 登場流程改版、重新挑戰可跳過登場）**；3.0 版本 2026-12-07（A22）。依據 **`docs/GDD_3.0.pdf`**（舊的 GDD_v3.1 已作廢，移到 `docs/archive/`）與 `docs/DECISIONS.md`。
+> 更新日期：**2026-12-09（A26：數字鍵 1／2／3 使用道具；A27：BOSS 登場流程改版、重新挑戰可跳過登場）**；3.0 版本 2026-12-07（A22）。依據 **`docs/GDD_3.0.pdf`**（舊的 GDD_v3.1 已作廢，移到 `docs/archive/`）與 `docs/DECISIONS.md`。
 > 三人（以及三種 AI 工具）都必須照這份的名稱與參數寫程式。
 > **要改這份文件，先在群組講，由 A 更新並合併進 develop。**
 > C 使用 ChatGPT 時，每次請把這份文件（或相關段落）上傳／貼給 ChatGPT。
@@ -26,7 +26,7 @@
 | `Core/RouteManager.cs` | `HasSeenPrologue`、`MarkPrologueSeen()`、`ClearPrologueSeen()` | ✅ 可用 |
 | `Core/ItemRewards.cs` | `Grant(type, onClosed)`、`OnItemPresentRequested` | ✅ 可用 |
 | 🆕 `Core/GameSettings.cs` | `CameraShakeIntensity`、`MasterVolume`、`OnSettingsChanged` | ✅ 可用 |
-| `Player/PlayerEffects.cs` | `IsItemUsable(type)`、`OnItemHotkeyPressed` | `IsItemUsable` ✅；數字鍵 A26 |
+| `Player/PlayerEffects.cs` | `IsItemUsable(type)`、`OnItemHotkeyPressed`；🆕A26 `NearbySmokeZoneCount`、`HasHotkeyListener` | ✅ 可用（數字鍵 ✅A26；**C 的 Inventory 要監聽 `OnItemHotkeyPressed` 才有效果**） |
 | `Combat/PlayerAttack.cs` | `OnHitResolved(HitInfo)` | 宣告好了，A28 起觸發 |
 | 🆕 `Combat/HitFeedback.cs`、`Combat/CameraShake.cs` | 見第 27 節 | 空殼（A28） |
 | `Boss/BossHealth.cs` | `MeleeDamage`、`CanTakeMeleeHit`、`DamageNumberPoint` | ✅ 可用 |
@@ -76,7 +76,7 @@ public enum ItemType { NicotineGum = 0, NicotinePatch = 1, NicotineSpray = 3 }
 public enum ItemUseResult {
     Consumed,      // 用掉了 → 背包要減 1（貼片、口嚼錠）
     UsedNotConsumed, // 有效果但不消耗（噴霧）
-    NotYet,        // 第三階段前 → 已自動顯示「第三階段才能使用」，不消耗
+    NotYet,        // 第三階段前 → 已自動顯示「此道具將於第三階段使用」，不消耗
     OnCooldown,    // 噴霧冷卻中，不消耗
     Locked,        // 操作被鎖（新手教學、對話中），不消耗
     Failed         // 其他原因（例如沒有 PlayerEffects），不消耗
@@ -484,7 +484,7 @@ public static class TaskHint {
     public static void SetTask(string source, string text);  // source：誰設的，例如 "Tutorial"、"Phase"、"StoryEvent"、"Boss"
     public static void ClearTask(string source);
 
-    // 短暫提示（幾秒後自動消失），例如「第三階段才能使用」
+    // 短暫提示（幾秒後自動消失），例如「此道具將於第三階段使用」
     public static event Action<string, float> OnToast;       // 參數：文字、顯示秒數
     public static void ShowToast(string text, float seconds = 2.5f);
 }
@@ -611,7 +611,7 @@ public static class TaskHint {
 
 | 成員 | 說明 |
 |---|---|
-| `ItemUseResult TryUseItem(ItemType type)` | **C 的背包按右鍵時呼叫**。回傳 `Consumed` 時背包減 1；其他結果不要扣（噴霧回傳 `UsedNotConsumed`） |
+| `ItemUseResult TryUseItem(ItemType type)` | **只有 C 的背包呼叫**（右鍵、🆕A26 數字鍵都走這裡）。回傳 `Consumed` 時背包減 1；其他結果不要扣（噴霧回傳 `UsedNotConsumed`） |
 | `float SprayCooldown { get; }` / `float SprayCooldownRemaining { get; }` | C 的背包顯示噴霧冷卻（剩餘 ÷ 總秒數） |
 | 🆕A13 `bool IsPhase3ItemAvailable { get; }` | 貼片、口嚼錠現在能不能用（= 第三階段）。C 可以把圖示變灰 |
 | 🆕A13 `float GumClearRadius { get; }` | 口嚼錠清除半徑 |
@@ -633,8 +633,8 @@ public static class TaskHint {
 
 | 情況 | 回傳 | 畫面提示 | 背包 |
 |---|---|---|---|
-| 操作被鎖（教學、對話、暫停）、「暫停計時」中、遊戲結束 | `Locked` | 無 | 不扣 |
-| 第三階段前用貼片／口嚼錠 | `NotYet` | **PlayerEffects 自己** `TaskHint.ShowToast("第三階段才能使用")`（C 不用另外顯示） | 不扣 |
+| 操作被鎖（教學、對話、暫停）、「暫停計時」中、🆕A26 不是 Playing（遊戲結束、開場） | `Locked` | 無 | 不扣 |
+| 第三階段前用貼片／口嚼錠 | `NotYet` | **PlayerEffects 自己** `TaskHint.ShowToast("此道具將於第三階段使用")`（🆕A26 改文字；C 不用另外顯示） | 不扣 |
 | 噴霧冷卻中 | `OnCooldown` | 無（背包 UI 顯示冷卻） | 不扣 |
 | 滿血時用貼片 | `Failed` | **PlayerEffects 自己** `TaskHint.ShowToast("HP 已經是滿的")` | 不扣 |
 | 其他失敗（例如找不到攝影機） | `Failed` | 無 | 不扣 |
@@ -654,15 +654,36 @@ public static class ItemRewards {
 
 ### 🆕3.0 數字鍵、道具取得畫面
 
-#### `PlayerEffects`（擁有者：A，A26）新增
+#### `PlayerEffects`（擁有者：A，✅A26 完成）新增
 | 成員 | 說明 |
 |---|---|
-| 🆕3.0 數字鍵 1／2／3 | **PlayerEffects 讀**（1 貼片、2 口嚼錠、3 噴霧）。條件和右鍵相同：`IsActionAllowed(UseItem)`、沒有中斷、Playing。開發者鍵改 Shift + 數字（DECISIONS 3.0-D6），按住 Shift 時數字鍵不算道具 |
-| 🆕3.0 `event Action<ItemType> OnItemHotkeyPressed` | **按下 1／2／3 時**。⚠️ **C 的 Inventory 監聽**：數量 0 → 不做事；否則選中那一格並呼叫 `TryUseItem(type)`，回傳 `Consumed` 才減 1（和右鍵同一套）。這樣 A 不用依賴 C 還沒寫好的方法，也不會有兩個地方扣數量 |
+| 🆕3.0 數字鍵 1／2／3 | **只有 PlayerEffects 讀**（1 貼片、2 口嚼錠、3 噴霧；GDD 附錄 B.1）。條件和右鍵相同：`State == Playing`、`Time.timeScale > 0`、`IsActionAllowed(UseItem)`、沒有中斷。條件不成立 → 沒有效果、不跳提示。🆕A26 **只有開發者模式（GameManager 勾 devMode）按住 Shift 時**數字鍵才不算道具（Shift + 1／2／3 是開發者鍵，DECISIONS 3.0-D6）；一般遊玩時邊按左 Shift 奔跑邊按數字鍵照樣能用 |
+| 🆕3.0 `event Action<ItemType> OnItemHotkeyPressed` | **按下 1／2／3、而且上一列條件成立時**。⚠️ **C 的 Inventory 監聽**：數量 0 → 不做事（GDD 7.4）；否則選中那一格並呼叫 `TryUseSelected()`（內部呼叫 `TryUseItem(type)`，回傳 `Consumed` 才減 1，和右鍵同一個函式）。這樣 A 不用依賴 C 的類別，也不會有兩個地方扣數量。沒有人監聽時 A 印一次黃色警告，數字鍵沒有效果 |
 | 🆕3.0 `bool IsItemUsable(ItemType type)` | **不看數量**，現在按下去會不會成功（階段、鎖、冷卻、貼片滿血）→ HotbarUI 決定半透明 |
-| 提示文字 | 第三階段前：「第三階段才能使用」→ 🆕3.0「**此道具將於第三階段使用**」（Inspector） |
+| 🆕A26 `int NearbySmokeZoneCount { get; }` | 玩家 `GumClearRadius`（15 公尺）內的煙霧區數量（= `ClearableSmoke.CountInRadius(玩家位置, GumClearRadius)`）→ HotbarUI [2] `> 0` 時微亮（DECISIONS 3.0-D1：看**煙霧區**、不看菸圈） |
+| 🆕A26 `bool HasHotkeyListener { get; }` | 有沒有人監聽 `OnItemHotkeyPressed`（DevOverlay 顯示 C 接上了沒有） |
+| 🆕A26 `void DevPressHotkey(ItemType)`、`string LastHotkeyText` | 【只給 A 的 DevTools】開發者鍵 6／7／8 模擬按 1／2／3（走同一條路，背包會扣） |
+| 提示文字 | 第三階段前：「第三階段才能使用」→ 🆕3.0「**此道具將於第三階段使用**」（Inspector；🆕A26 欄位改名 `_phase3OnlyMessage`，Prefab 裡的舊文字自動忽略） |
 
-> A22 狀態：`IsItemUsable` 已可用；數字鍵讀取與 `OnItemHotkeyPressed` 在 A26 才觸發。
+**🆕A26 單一使用路徑**（數字鍵和滾輪＋右鍵扣的是同一個數量）：
+```
+數字鍵 1／2／3 ─[A PlayerEffects 檢查條件]⇒ OnItemHotkeyPressed(type) ─[C Inventory：數量 > 0？選中那一格]─┐
+滾輪切換 ＋ 右鍵 ─[C Inventory 檢查條件]──────────────────────────────────────────────┤
+                                                                               ↓
+                                     C Inventory.TryUseSelected() → A PlayerEffects.TryUseItem(type)
+                                       （檢查 → 套用效果 → 回傳結果）⇒ OnItemUsed／OnItemUseRejected(原因文字)
+                                     回傳 Consumed → Inventory 減 1 ⇒ OnInventoryChanged（UI 更新）
+```
+
+**🆕A26 C23 快捷欄的資料來源一覽**（都不另存副本）：
+| 要顯示的 | 讀哪裡 |
+|---|---|
+| 各道具數量 | `Inventory.GetCount(type)`、`OnInventoryChanged`（C） |
+| 現在能不能用（半透明） | `PlayerEffects.IsItemUsable(type)`（每幀讀） |
+| 噴霧冷卻轉圈 | `PlayerEffects.SprayCooldownRemaining / SprayCooldown` |
+| [2] 附近有煙霧區 → 微亮 | `PlayerEffects.NearbySmokeZoneCount > 0` |
+| [1] HP < 60% → 綠光 | `PlayerHealth.CurrentHp / MaxHp`、`OnHpChanged`（60% 放 HotbarUI 的 Inspector） |
+| 用成功／沒用成功（附原因文字） | `PlayerEffects.OnItemUsed(type)`／`OnItemUseRejected(type, result, reason)` |
 
 #### `ItemRewards`（擁有者：A）新增
 ```csharp
@@ -1003,7 +1024,7 @@ public static class ScoreCalculator {
 - `Inventory`：`static Instance`、`int GetCount(ItemType)`、`ItemType? SelectedItem`、`event Action OnInventoryChanged`。
 - 監聽 `ItemRewards.OnItemGranted` 加道具。
 - 滾輪切換、右鍵使用（C 讀；**兩個都要**先檢查 `PlayerController.IsActionAllowed(PlayerAction.UseItem)`，新手教學期間會被鎖）→ `PlayerEffects.TryUseItem(type)` → 回傳 `Consumed` 才減 1（結果表見第 12 節）。
-- 噴霧冷卻：`SprayCooldownRemaining ÷ SprayCooldown`；「第三階段才能使用」A 已自動顯示 Toast，背包不用再顯示（要做音效可聽 `OnItemUseRejected`）。
+- 噴霧冷卻：`SprayCooldownRemaining ÷ SprayCooldown`；「此道具將於第三階段使用」A 已自動顯示 Toast（A26），背包不用再顯示（要做音效可聽 `OnItemUseRejected`）。
 - 背包只放 3 種道具（`ItemType` A13 起只剩這 3 個）；藏寶圖不放進背包。
 - 重新挑戰（**A11 改**）：背包快照改由 A 的 `Phase3Checkpoint` 保存，**C 不用自己記**。C 需要提供 `GetCount(ItemType)` 與 🆕【待 C 確認】`void SetCount(ItemType type, int count)`，見第 22 節。
 - `HealthItemData` 欄位至少：`ItemType Type`、`string DisplayName`、`Sprite Icon`、`string InfoText`。
@@ -1130,7 +1151,7 @@ public static class ScoreCalculator {
 | 拒絕的警告（NPC 講完台詞後） | A PhaseManager | Toast | 因為無情地拒絕幫忙，城市煙霧瀰漫……再這樣下去會有生命危險！ |
 | 拿到藏寶圖 | A PhaseManager | `Phase` | 到吸菸室旁的寶箱看看 |
 | BOSS 戰 | A BossController | `Boss` | 捏熄吸菸者的菸，打倒大煙怪！／（Final）打倒大煙怪！ |
-| 短暫提示 | A PlayerEffects／TreasureChest | Toast | 第三階段才能使用／路上好像還有還沒消除的煙怪 |
+| 短暫提示 | A PlayerEffects／TreasureChest | Toast | 此道具將於第三階段使用／路上好像還有還沒消除的煙怪 |
 
 ---
 
@@ -1157,7 +1178,7 @@ public static class ScoreCalculator {
 | QTE 5 次 | 8 次（程式預設已是 8；4 個 Prefab 的 Inspector 值要確認）| A20 確認 |
 | `PlayerAttack.OnHit(IHittable, Vector3)` | 保留（新程式用 `OnHitResolved`）| — |
 | `SetTimerPaused` 等 | 保留、不 Obsolete（DECISIONS 3.0-D8）| — |
-| `TaskHint` 的「第三階段才能使用」 | 文字改「此道具將於第三階段使用」 | A26 |
+| `TaskHint` 的「第三階段才能使用」 | 文字改「此道具將於第三階段使用」 | ✅A26 |
 | B `BossVisualFeedback` 的階段 Toast | 改由 BossHintDirector | B（I5 時確認）|
 | 開發者鍵 1／2／3 | 改 Shift + 1／2／3 | A26 |
 | 第二次檢核留下的 ⚠️Obsolete（`RemainingTime`、`AddPurificationProgress`、`NotifyPlayerLeftAlley`、`AlleyExitTrigger`、`MonsterSize.Large`） | 先確認沒有人用，再刪 | A 在 I5 檢查 |
@@ -1341,7 +1362,7 @@ public static class Phase3Checkpoint {
 | 拒絕機制：全城每秒 +2、補生成菸怪計時、台詞備用計時 | 停 | ✅ 已有 |
 | 空檔 20 秒倒數 | 停 | ✅ 已有 |
 | BOSS（狀態計時、菸圈、回血）、QTE 倒數 | 停 | ✅ 已有 |
-| E 互動、使用道具、數字鍵 | 沒反應 | ✅ 已有（數字鍵 A26 照同一個條件） |
+| E 互動、使用道具、數字鍵 | 沒反應 | ✅ 已有（數字鍵 ✅A26 照同一個條件） |
 | 環境對話 | 不觸發、已顯示的淡出 | 🆕3.0 B25 讀 `IsInterrupted`、監聽 `OnInterruptChanged` |
 | 動態提示的冷卻 | 停 | 🆕3.0 A29 |
 
@@ -1625,11 +1646,11 @@ public static class GameSettings {
 | 各道具數量 | `Inventory.GetCount(type)`、`OnInventoryChanged` |
 | 能不能用（半透明） | `PlayerEffects.IsItemUsable(type)` |
 | [1] HP 低於 60% 綠光 | `PlayerHealth.CurrentHp / MaxHp`、`OnHpChanged`（60% 放 HotbarUI 的 Inspector）|
-| [2] 附近有煙霧區時微亮 | `ClearableSmoke.CountInRadius(玩家位置, PlayerEffects.GumClearRadius) > 0`（DECISIONS 3.0-D1：看煙霧區）|
+| [2] 附近有煙霧區時微亮 | 🆕A26 `PlayerEffects.NearbySmokeZoneCount > 0`（= `ClearableSmoke.CountInRadius(玩家位置, GumClearRadius)`）（DECISIONS 3.0-D1：看煙霧區）|
 | [3] ∞、冷卻轉圈 | `PlayerEffects.SprayCooldownRemaining / SprayCooldown` |
 | 用完變灰打叉 | 數量 0 |
 | 閃光 | DynamicHintUI 依 `FlashSlot` 通知（C 內部） |
-- 按 1／2／3：**C 的 Inventory 監聽 `PlayerEffects.OnItemHotkeyPressed`**（第 12 節），HotbarUI 只負責顯示。
+- 按 1／2／3：**C 的 Inventory 監聽 `PlayerEffects.OnItemHotkeyPressed`**（第 12 節），數量 > 0 時選中那一格並呼叫 `TryUseSelected()`（和右鍵同一個函式），HotbarUI 只負責顯示。⚠️ A26 已完成，**C 接上前數字鍵沒有效果**。
 
 ### 🆕3.0 NPC 頭上圖示 `NpcStatusIcon`（C，C24）
 - C 做 Prefab＋元件；**B 掛到三位求救 NPC**，故事流程中呼叫 `void SetState(NpcIconState state)`（求救 → `NeedsHelp`；交付前 → `HasReward`；其他 → `None`）。

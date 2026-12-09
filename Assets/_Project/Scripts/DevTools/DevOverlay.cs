@@ -15,6 +15,7 @@ using UnityEngine.InputSystem;
 /// 遊戲結束時另外顯示完整的 ScoreResult。
 /// （A24）三段故事是否已加過故事完成分、這段空檔還剩幾隻菸怪（含假菸怪模擬）。
 /// （I4）`_showCollapsedHint` 取消勾選時，隱藏狀態連小框都不顯示。
+/// （A26）道具區：三種道具數量、能不能用、噴霧冷卻、口嚼錠範圍內煙霧區數量、HP 比例、數字鍵是否接上背包。
 /// 找不到 PlayerHealth／ExposureSystem／PhaseManager／PlayerInteractor／PlayerEffects 時該欄顯示 N/A。
 /// </summary>
 public class DevOverlay : MonoBehaviour
@@ -405,7 +406,10 @@ public class DevOverlay : MonoBehaviour
         return "互動目標：" + targetText + "　QTE 中：" + qteText + "\n";
     }
 
-    /// <summary>三種道具的狀態與噴霧冷卻。</summary>
+    /// <summary>
+    /// 三種道具的狀態（A26）：數量、能不能用（IsItemUsable，不看數量）、噴霧冷卻、口嚼錠範圍內的煙霧區數量、
+    /// HP 比例（快捷欄 [1] 綠光門檻 60%）、數字鍵有沒有接上 C 的背包、最近一次按數字鍵與使用結果。
+    /// </summary>
     private string GetItemText()
     {
         if (_playerEffects == null)
@@ -413,15 +417,42 @@ public class DevOverlay : MonoBehaviour
             return "道具：N/A（沒有 PlayerEffects）\n";
         }
 
-        string phase3Text = _playerEffects.IsPhase3ItemAvailable ? "可用" : "第三階段才能用";
+        Inventory inventory = Inventory.Instance;
         float remaining = _playerEffects.SprayCooldownRemaining;
-        string sprayText = remaining > 0f
+        string sprayCooldown = remaining > 0f
             ? "冷卻 " + remaining.ToString("F1") + " / " + _playerEffects.SprayCooldown.ToString("F1") + " 秒"
-            : "可用";
+            : "冷卻完成";
 
-        return "道具：貼片 " + phase3Text + "　口嚼錠 " + phase3Text + "（半徑 " + _playerEffects.GumClearRadius
-               + "，場上可清除煙霧 " + ClearableSmoke.All.Count + " 個）　噴霧 " + sprayText + "\n" +
-               "最近一次使用：" + _playerEffects.LastUseText + "\n";
+        string hpText = "N/A";
+        if (_playerHealth != null && _playerHealth.MaxHp > 0f)
+        {
+            float ratio = _playerHealth.CurrentHp / _playerHealth.MaxHp;
+            hpText = (ratio * 100f).ToString("F0") + "%" + (ratio < 0.6f ? "【< 60%，[1] 應發綠光】" : "");
+        }
+
+        int nearbyZones = _playerEffects.NearbySmokeZoneCount;
+
+        return "道具（[1] 貼片／[2] 口嚼錠／[3] 噴霧）：\n" +
+               "　[1] 貼片 ×" + GetItemCount(inventory, ItemType.NicotinePatch) + "　" + UsableText(ItemType.NicotinePatch)
+               + "　HP " + hpText + "\n" +
+               "　[2] 口嚼錠 ×" + GetItemCount(inventory, ItemType.NicotineGum) + "　" + UsableText(ItemType.NicotineGum)
+               + "　" + _playerEffects.GumClearRadius.ToString("0.#") + " 公尺內煙霧區 " + nearbyZones + " 個"
+               + (nearbyZones > 0 ? "【[2] 應微亮】" : "") + "（場上共 " + ClearableSmoke.All.Count + " 個）\n" +
+               "　[3] 噴霧 ×" + GetItemCount(inventory, ItemType.NicotineSpray) + "　" + UsableText(ItemType.NicotineSpray)
+               + "　" + sprayCooldown + "\n" +
+               "　數字鍵接上背包：" + (_playerEffects.HasHotkeyListener ? "是" : "否（C 的 Inventory 還沒監聽 OnItemHotkeyPressed）") + "\n" +
+               "　最近按數字鍵：" + _playerEffects.LastHotkeyText + "\n" +
+               "　最近一次使用：" + _playerEffects.LastUseText + "\n";
+    }
+
+    private static string GetItemCount(Inventory inventory, ItemType type)
+    {
+        return inventory != null ? inventory.GetCount(type).ToString() : "N/A";
+    }
+
+    private string UsableText(ItemType type)
+    {
+        return _playerEffects.IsItemUsable(type) ? "可用" : "不能用";
     }
 
     /// <summary>BOSS 狀態與下次切換倒數、高度與體型等級、血量與回血速度、抽菸人數、菸圈與煙霧區數量。</summary>

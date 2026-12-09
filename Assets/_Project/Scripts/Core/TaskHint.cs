@@ -7,7 +7,7 @@ using UnityEngine.SceneManagement;
 /// 「目前任務提示」的唯一來源。A、B 的系統用這裡更新文字，C 的 HUD 只負責顯示。
 /// 規格見 docs/INTERFACES.md 第 6 節。
 /// - 任務（Task）：持續顯示。多個系統都設定時，最後設定的顯示在上面；清掉後露出前一個。
-/// - 短暫提示（Toast）：幾秒後自動消失，例如「第三階段才能使用」。
+/// - 短暫提示（Toast）：幾秒後自動消失，例如「此道具將於第三階段使用」。
 /// 重新載入場景時自動清空。
 /// </summary>
 public static class TaskHint

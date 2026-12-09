@@ -114,14 +114,14 @@ public static class BossSetupTools
         string message = "BOSS 戰測試區已放好並存檔：玩家出生點正前方（北邊）約 40 公尺，南邊牆中間有入口。\n" +
                          (string.IsNullOrEmpty(prefabReport) ? "" : prefabReport + "\n") +
                          (removedFakeBoss ? "已從場景移除 A13 的假 BOSS（FakeBoss）。請在 Project 視窗刪除 Scripts/DevTools/FakeBoss.cs。\n" : "") +
-                         "\n測試：按 2 進入第三階段（沒有登場演出與規則視窗時直接開始 BOSS 戰）。";
+                         "\n測試：按 Shift + 2 進入第三階段（沒有登場演出與規則視窗時直接開始 BOSS 戰）。";
         if (!hasPlayer)
         {
             message += "\n\n注意：場景裡沒有 Player。請先執行「A - 建立 TestScene_A 測試環境」。";
         }
         if (!hasPhaseManager)
         {
-            message += "\n\n注意：場景裡沒有 PhaseManager，按 2 無法進入第三階段。請先執行「A - A11 設定 TestScene_A」。";
+            message += "\n\n注意：場景裡沒有 PhaseManager，Shift + 2 無法進入第三階段。請先執行「A - A11 設定 TestScene_A」。";
         }
         if (hasOtherBoss)
         {
