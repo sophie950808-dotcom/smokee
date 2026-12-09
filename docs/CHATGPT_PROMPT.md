@@ -28,6 +28,7 @@
 - 數字鍵 1／2／3：背包監聽 PlayerEffects.OnItemHotkeyPressed(type) → 數量 0 不做事，否則呼叫 TryUseItem(type)，回傳 Consumed 才減 1；快捷欄半透明看 PlayerEffects.IsItemUsable(type)；[2] 微亮看 ClearableSmoke.CountInRadius(玩家位置, PlayerEffects.GumClearRadius) > 0（煙霧區）
 - 快捷欄在 PhaseManager.OnBossFightStarted 滑入；動態提示監聽 BossHintDirector.OnHintRequested(BossHintId)，提示文字放在我的資料（DynamicHintData），重新挑戰時全部重播；「[E] 連打熄菸」監聽 BossHintDirector.OnNearbySmokerChanged
 - BOSS 血條改聽 PhaseManager.OnPhaseChanged(GamePhase.Phase3) 顯示；不要再聽 OnRulesIntroRequested
+- （A27）重新挑戰時 BOSS 登場可以跳過：監聽 PhaseManager.OnBossIntroSkipHintChanged(bool)，true 在畫面右下角顯示「按左鍵跳過」、false 隱藏。只顯示文字，不要自己讀左鍵（A 的 PhaseManager 讀）
 - 飄字：GameManager.OnPurificationAdded(units, source)；傷害數字：BossHealth.OnBossDamaged、位置 BossHealth.DamageNumberPoint
 - 設定介面：只讀寫 GameSettings.CameraShakeIntensity、MasterVolume（不要自己另存）
 - 我的 UI 打開時用自己的 key 呼叫 GameManager.SetInterrupted(key, true)（和 SetTimerPaused 相同）與 PlayerController.SetControlLock(key, true)；key 名稱見 INTERFACES 第 23 節

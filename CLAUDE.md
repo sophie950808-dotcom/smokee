@@ -40,7 +40,7 @@ A22（2026-12-07）：依企劃書 3.0 改寫 INTERFACES／DECISIONS（3.0），
 | 12/08 | A24（待 Unity 確認 Console） | 淨化改故事完成制（每段 +100）；故事三 3 隻菸怪 0；空檔 20 秒、清完提前；菸怪改類別制（GameManager 給分，代改 B 的 SmokeMonster／Spawner） | A22 |
 | 12/09 | A25 | 拒絕機制新版暴露規則（故事二、三）：全城每秒 +2、中斷時停；取代 A15 煙霧擴大；補生成菸怪 `Group = Refusal` | A22 |
 | 12/09 | A26 | PlayerEffects 數字鍵 1／2／3、「此道具將於第三階段使用」；DevHotkeys 改 Shift + 1／2／3 | A22 |
-| 12/09 | A27 | BOSS 登場流程改版：取消規則介紹視窗，登場後直接開戰；寶箱改成道具取得畫面關掉後才進第三階段 | A22 |
+| 12/09 | A27（待 Unity 確認 Console） | BOSS 登場流程改版：取消規則介紹視窗，登場後直接開戰；寶箱改成道具取得畫面關掉後才進第三階段 | A22 |
 | 12/10 | A28 | HitFeedback／CameraShake：命中頓幀、鏡頭震動、玩家受擊閃紅；PlayerAttack.OnHitResolved | A22 |
 | 12/10 | A29 | BossHintDirector：動態提示的觸發條件、次數、冷卻（重新挑戰全部重播，DECISIONS 3.0-D12） | A22 |
 | 12/10 | I5 | 第一波合併確認：序章、三段新故事、拒絕機制、快捷欄與動態提示，修編譯錯誤 | A23–A29、B18–B24、C18–C26 |

@@ -29,7 +29,7 @@ public class DevHotkeys : MonoBehaviour
         "5 給予三種道具（ItemRewards.Grant）\n" +
         "6 用貼片　7 用口嚼錠　8 用噴霧（瞄準鏡頭中央）\n" +
         "── BOSS（A14）──\n" +
-        "9 開始 BOSS 戰（只在停在登場／規則視窗時需要）　0 BOSS 扣 30 血\n" +
+        "9 開始 BOSS 戰（只在停在登場動畫時需要）　0 BOSS 扣 30 血\n" +
         "- 玩家無敵 開／關　G 強制切換 BOSS 地面／天上（A16）\n" +
         "K 捏熄最近的一位吸菸 NPC　L 捏熄全部（→ 最終局面）\n" +
         "── 拒絕幫忙（A15）──\n" +
