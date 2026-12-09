@@ -6,8 +6,43 @@ using UnityEngine;
 /// 故事地點控制器（事件一~三通用）
 /// 清掉本地點 3 隻怪 → 鎖定顯示淨化成功 → 解鎖(限制範圍) → 走近吸菸者按 E → 演出 → 求助 NPC 給道具 → 回街道
 /// </summary>
-public class StoryLocationController : MonoBehaviour
+public class StoryLocationController : MonoBehaviour, IInteractable
 {
+    public string InteractPrompt => $"按 E 勸阻{SmokerLabel}";
+    public bool CanInteract => canInteract && !isCinematicPlaying && smokerNPC != null;
+    public Transform InteractPoint => smokerNPC != null ? smokerNPC : transform;
+
+    public void Interact()
+    {
+        if (!CanInteract) return;
+        StartCoroutine(CinematicRoutine());
+    }
+
+    /// <summary>B20 步驟序列 SceneAction 用：播放吸菸者熄菸並走向吸菸室／巷口淡出。</summary>
+    public IEnumerator PlaySceneAction(string actionId)
+    {
+        if (smokerSmoke != null) smokerSmoke.Stop();
+        if (smokerNPC != null)
+        {
+            if (player != null)
+            {
+                Vector3 away = smokerNPC.position - player.position;
+                away.y = 0f;
+                if (away.sqrMagnitude > 0.01f)
+                {
+                    Quaternion s0 = smokerNPC.rotation;
+                    Quaternion e0 = Quaternion.LookRotation(away);
+                    for (float r = 0; r < 0.6f; r += Time.deltaTime)
+                    {
+                        smokerNPC.rotation = Quaternion.Slerp(s0, e0, r / 0.6f);
+                        yield return null;
+                    }
+                    smokerNPC.rotation = e0;
+                }
+            }
+            yield return StartCoroutine(WalkAwayAndFadeRoutine(smokerNPC));
+        }
+    }
     [Header("事件設定")]
     [Tooltip("1=爸爸  2=朋友  3=阿公")]
     public int storyIndex = 1;
@@ -74,6 +109,21 @@ public class StoryLocationController : MonoBehaviour
         SetSmokerVisible(false); // I3（A 依組長決定）：吸菸者平常藏起來，事件開始才出現
     }
 
+    private void EnableSmokerInteract()
+    {
+        canInteract = true;
+        // 確保 PlayerInteractor 一定掃得到吸菸者（即使 smokerNPC 不是本物件的子物件）
+        if (smokerNPC != null && !smokerNPC.IsChildOf(transform))
+        {
+            StoryActorMarker marker = smokerNPC.GetComponent<StoryActorMarker>();
+            if (marker == null) marker = smokerNPC.gameObject.AddComponent<StoryActorMarker>();
+            marker.ArmInteract($"按 E 勸阻{SmokerLabel}", () =>
+            {
+                if (canInteract && !isCinematicPlaying) StartCoroutine(CinematicRoutine());
+            });
+        }
+    }
+
     public void StartStoryMonitoring()
     {
         centerPoint = transform.position;
@@ -81,8 +131,17 @@ public class StoryLocationController : MonoBehaviour
         canInteract = false;
         isConfining = true;      // I3：一傳送過來就限制範圍
         SetSmokerVisible(true);  // I3：事件開始，吸菸者出現
-        TaskHint.SetTask("StoryEvent", "消滅附近的煙怪！");
-        StartCoroutine(WatchMonstersRoutine());
+        // B20（3.0 規格）：故事一、二已移除菸怪，直接前往勸阻吸菸者；只有故事三需要清 3 隻菸怪
+        if (storyIndex == 3)
+        {
+            TaskHint.SetTask("StoryEvent", "消滅附近的煙怪！");
+            StartCoroutine(WatchMonstersRoutine());
+        }
+        else
+        {
+            TaskHint.SetTask("StoryEvent", $"請走到{SmokerLabel}身邊按 E 互動");
+            EnableSmokerInteract();
+        }
     }
 
     private IEnumerator WatchMonstersRoutine()
@@ -128,7 +187,7 @@ public class StoryLocationController : MonoBehaviour
         showVictory = false;
 
         TaskHint.SetTask("StoryEvent", $"請走到{SmokerLabel}身邊按 E 勸阻");
-        canInteract = true;
+        EnableSmokerInteract();
     }
 
     private void Update()
@@ -148,10 +207,7 @@ public class StoryLocationController : MonoBehaviour
             }
         }
 
-        if (!canInteract || isCinematicPlaying || smokerNPC == null) return;
-
-        if (Vector3.Distance(player.position, smokerNPC.position) <= interactDistance && Input.GetKeyDown(KeyCode.E))
-            StartCoroutine(CinematicRoutine());
+        // B20：E 鍵互動已改由 IInteractable／PlayerInteractor 統一處理，不再使用 Input.GetKeyDown(KeyCode.E)
     }
 
     private IEnumerator CinematicRoutine()

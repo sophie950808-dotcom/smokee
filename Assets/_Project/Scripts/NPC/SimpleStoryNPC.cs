@@ -1,11 +1,13 @@
-﻿using UnityEngine;
+﻿using System;
+using System.Collections.Generic;
+using UnityEngine;
 
 /// <summary>
-/// 求助 NPC 對話：
-/// 事件一：兩句對話後強制出發
-/// 事件二、三：對話後出現【幫忙/拒絕】按鈕，拒絕後回頭按 E 可重新接任務
+/// 求助 NPC 互動元件（B20：改為實作 IInteractable，由 PlayerInteractor 統一處理 E 鍵，不再自行讀 Input.GetKeyDown(E)）。
+/// - 支援新版 StoryEventData 步驟序列（透過 SetCustomInteract 回呼給 StoryEventDirector）。
+/// - 也保留相容舊版簡易對話與選擇流程（在 B21～B23 尚未填入 StoryEventData 前仍可正常遊玩）。
 /// </summary>
-public class SimpleStoryNPC : MonoBehaviour
+public class SimpleStoryNPC : MonoBehaviour, IInteractable
 {
     public int storyIndex = 1;
     public string npcName = "小男孩";
@@ -13,16 +15,12 @@ public class SimpleStoryNPC : MonoBehaviour
     [Tooltip("I3：對話框左上角的大頭貼。留空 = 顯示灰色方塊")]
     public Sprite portrait;
 
-    [Header("提示位置（I3，畫面高度比例：0 = 最上面、1 = 最下面）")]
-    [Tooltip("「按 [ E ] 與○○對話」的位置")]
+    [Header("提示位置（舊版 OnGUI 備援用）")]
     [Range(0f, 1f)] public float talkPromptY = 0.78f;
-    [Tooltip("拒絕後回頭「按 [ E ] 接下○○的任務」的位置")]
     [Range(0f, 1f)] public float acceptPromptY = 0.78f;
 
-    private bool usingDialogueUI = false; // I3：這次對話是不是用 C 的 DialogueUI 播放
     private string[] lines;
     private bool isWaitingForFirstE = false;
-    private bool isTalking = false;
     private bool isChoosing = false;
     private bool isRefusedState = false;
     private int lineIndex = 0;
@@ -30,9 +28,30 @@ public class SimpleStoryNPC : MonoBehaviour
     private CursorLockMode savedLock;
     private bool savedVisible;
 
+    // B20 步驟序列自訂 E 互動（有設定時優先走回呼）
+    private bool _customInteractArmed = false;
+    private string _customPrompt = "";
+    private Action _customCallback = null;
+
+    public string InteractPrompt
+    {
+        get
+        {
+            if (_customInteractArmed) return _customPrompt;
+            if (isRefusedState) return $"按 E 接下 {npcName} 的任務";
+            return $"按 E 與 {npcName} 對話";
+        }
+    }
+
+    public bool CanInteract => isActiveAndEnabled && (_customInteractArmed || isWaitingForFirstE || isRefusedState);
+    public Transform InteractPoint => transform;
+
     public void InitNPC(int index)
     {
         storyIndex = index;
+        _customInteractArmed = false;
+        _customCallback = null;
+
         if (index == 1)
         {
             npcName = "小男孩";
@@ -64,66 +83,85 @@ public class SimpleStoryNPC : MonoBehaviour
 
     public void ReadyToTalk()
     {
-        if (player == null)
-        {
-            player = GameObject.FindGameObjectWithTag("Player")?.transform;
-            if (player == null) player = FindFirstObjectByType<PlayerController>()?.transform;
-        }
+        EnsurePlayer();
         isWaitingForFirstE = true;
-        isTalking = false;
         isChoosing = false;
         isRefusedState = false;
         lineIndex = 0;
     }
 
-    private void Update()
+    /// <summary>B20：由 StoryEventDirector 開啟自訂按 E 互動（例如拒絕後按 E 重新問一次）。</summary>
+    public void ArmCustomInteract(string prompt, Action onInteracted)
     {
-        if (isWaitingForFirstE && Input.GetKeyDown(KeyCode.E))
+        EnsurePlayer();
+        isWaitingForFirstE = false;
+        isRefusedState = false;
+        _customPrompt = string.IsNullOrEmpty(prompt) ? $"按 E 與 {npcName} 對話" : prompt;
+        _customCallback = onInteracted;
+        _customInteractArmed = true;
+    }
+
+    public void DisarmCustomInteract()
+    {
+        _customInteractArmed = false;
+        _customCallback = null;
+    }
+
+    private void EnsurePlayer()
+    {
+        if (player == null)
+        {
+            GameObject pObj = GameObject.FindGameObjectWithTag("Player");
+            player = pObj != null ? pObj.transform : FindFirstObjectByType<PlayerController>()?.transform;
+        }
+    }
+
+    /// <summary>由 PlayerInteractor 在玩家按 E 時呼叫。</summary>
+    public void Interact()
+    {
+        if (_customInteractArmed)
+        {
+            _customInteractArmed = false;
+            Action cb = _customCallback;
+            _customCallback = null;
+            cb?.Invoke();
+            return;
+        }
+
+        if (isWaitingForFirstE)
         {
             isWaitingForFirstE = false;
-            isTalking = true;
             lineIndex = 0;
 
-            // I3（A 修改）：改用 C 的 DialogueUI 播放，按滑鼠左鍵翻下一句、顯示大頭貼
             DialogueUI dialogue = DialogueUI.Instance;
-            usingDialogueUI = dialogue != null && dialogue.isActiveAndEnabled && !dialogue.IsShowing;
-            if (usingDialogueUI)
+            if (dialogue != null && dialogue.isActiveAndEnabled && !dialogue.IsShowing)
             {
-                var dialogueLines = new System.Collections.Generic.List<DialogueLine>();
+                List<DialogueLine> dialogueLines = new List<DialogueLine>();
                 foreach (string line in lines)
                     dialogueLines.Add(new DialogueLine { Speaker = npcName, Text = line, Portrait = portrait });
                 dialogue.Show(dialogueLines, FinishTalking);
             }
-        }
-        else if (isTalking && !usingDialogueUI && Input.GetKeyDown(KeyCode.E))
-        {
-            // 場景沒有 DialogueUI 時（例如 B 的測試場景）：保留原本的 E 翻頁
-            lineIndex++;
-            if (lineIndex >= lines.Length) FinishTalking();
-        }
-        else if (isRefusedState && player != null)
-        {
-            float d = Vector3.Distance(transform.position, player.position);
-            if (d <= 3.5f && Input.GetKeyDown(KeyCode.E))
+            else
             {
-                isRefusedState = false;
-                StoryEventDirector.Instance?.AcceptHelpAndProceed();
+                FinishTalking();
             }
+        }
+        else if (isRefusedState)
+        {
+            isRefusedState = false;
+            StoryEventDirector.Instance?.AcceptHelpAndProceed();
         }
     }
 
-    // 對話講完：事件一強制出發；事件二、三出現【幫忙/拒絕】
     private void FinishTalking()
     {
-        isTalking = false;
-        usingDialogueUI = false;
         if (storyIndex == 1)
         {
             StoryEventDirector.Instance?.AcceptHelpAndProceed();
         }
         else
         {
-            lineIndex = lines.Length - 1; // 選擇視窗仍顯示最後一句
+            lineIndex = lines != null && lines.Length > 0 ? lines.Length - 1 : 0;
             BeginChoosing();
         }
     }
@@ -135,7 +173,7 @@ public class SimpleStoryNPC : MonoBehaviour
         savedVisible = Cursor.visible;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
-        SetChoiceLock(true); // I3：選擇時鎖住全部操作（不會轉視角）、游標解鎖
+        SetChoiceLock(true);
     }
 
     private void EndChoosing()
@@ -143,10 +181,9 @@ public class SimpleStoryNPC : MonoBehaviour
         isChoosing = false;
         Cursor.lockState = savedLock;
         Cursor.visible = savedVisible;
-        SetChoiceLock(false); // I3：選完放開，游標由 PlayerController 鎖回去
+        SetChoiceLock(false);
     }
 
-    // I3：選擇「幫忙／拒絕」期間用自己的 key 鎖住玩家
     private void SetChoiceLock(bool locked)
     {
         PlayerController pc = player != null ? player.GetComponent<PlayerController>() : FindFirstObjectByType<PlayerController>();
@@ -176,28 +213,7 @@ public class SimpleStoryNPC : MonoBehaviour
 
     private void OnGUI()
     {
-        if (isWaitingForFirstE)
-        {
-            GUIStyle s = new GUIStyle(GUI.skin.box);
-            s.fontSize = 22;
-            s.fontStyle = FontStyle.Bold;
-            s.alignment = TextAnchor.MiddleCenter;
-            s.normal.textColor = Color.yellow;
-            GUI.Box(new Rect((Screen.width - 360) / 2f, Screen.height * talkPromptY, 360, 55), $"按 [ E ] 與 {npcName} 對話", s);
-        }
-
-        if (isTalking && !usingDialogueUI && lines != null && lineIndex < lines.Length)
-        {
-            DrawDialogueBox(lines[lineIndex], 150);
-            GUIStyle h = new GUIStyle(GUI.skin.label);
-            h.fontSize = 14;
-            h.normal.textColor = Color.gray;
-            float bw = Mathf.Min(800, Screen.width - 40);
-            float bx = (Screen.width - bw) / 2f;
-            GUI.Label(new Rect(bx + bw - 180, Screen.height - 90 - 28, 170, 24), "按 [ E ] 繼續 ▶", h);
-        }
-
-        if (isChoosing)
+        if (isChoosing && lines != null && lineIndex < lines.Length)
         {
             DrawDialogueBox(lines[lineIndex], 190);
             float bw = Mathf.Min(800, Screen.width - 40);
@@ -215,16 +231,6 @@ public class SimpleStoryNPC : MonoBehaviour
                 isRefusedState = true;
                 StoryEventDirector.Instance?.RefuseHelpPunishment();
             }
-        }
-
-        if (isRefusedState && player != null && Vector3.Distance(transform.position, player.position) <= 3.5f)
-        {
-            GUIStyle s = new GUIStyle(GUI.skin.box);
-            s.fontSize = 20;
-            s.fontStyle = FontStyle.Bold;
-            s.alignment = TextAnchor.MiddleCenter;
-            s.normal.textColor = Color.green;
-            GUI.Box(new Rect((Screen.width - 420) / 2f, Screen.height * acceptPromptY, 420, 52), $"按 [ E ] 接下 {npcName} 的任務", s);
         }
     }
 }

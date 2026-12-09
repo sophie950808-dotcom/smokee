@@ -3,20 +3,23 @@ using System.Collections;
 using UnityEngine;
 
 /// <summary>
-/// ¬G¨Æ¨Æ¥ó¶Ç°e±±¨î¾¹ (¥ô°È B9)¡G
-/// µe­±²H¥X(¶Â«Ì) ¡÷ ¶Ç°eª±®a»P NPC ¨ì¥Ø¼Ğ¦aÂI ¡÷ µe­±²H¤J(«ì´_)
-/// ¥øµe®Ñ³W®æ¡G6.3 ¸`
+/// æ•…äº‹äº‹ä»¶å‚³é€æ§åˆ¶å™¨ï¼ˆä»»å‹™ B9ã€B20ï¼‰ï¼š
+/// ç•«é¢æ·¡å‡ºï¼ˆé»‘å±ï¼‰â†’ å‚³é€ç©å®¶èˆ‡ NPC åˆ°ç›®æ¨™åœ°é» â†’ ç•«é¢æ·¡å…¥ï¼ˆæ¢å¾©ï¼‰ã€‚
+/// B20ï¼ˆå°é½Š INTERFACES.md ç¬¬ 23 ç¯€ï¼‰ï¼šå‚³é€æœŸé–“ç”³è«‹ GameManager ä¸­æ–·ç‹€æ…‹ "Teleport"ï¼ŒçµæŸæ™‚è‡ªå‹•è§£é™¤ã€‚
 /// </summary>
 public class StoryTeleporter : MonoBehaviour
 {
     public static StoryTeleporter Instance { get; private set; }
 
-    [Header("²H¤J²H¥X³]©w")]
-    [Tooltip("²H¥X/²H¤J®É¶¡ (¬í)")]
+    private const string InterruptKey = "Teleport";
+
+    [Header("æ·¡å…¥æ·¡å‡ºè¨­å®š")]
+    [Tooltip("æ·¡å‡ºï¼æ·¡å…¥æ™‚é–“ï¼ˆç§’ï¼‰")]
     public float fadeDuration = 0.8f;
 
     private float fadeAlpha = 0f;
     private bool isFading = false;
+    private bool isInterrupting = false;
 
     private void Awake()
     {
@@ -24,8 +27,14 @@ public class StoryTeleporter : MonoBehaviour
         else Destroy(gameObject);
     }
 
+    private void OnDestroy()
+    {
+        SetTeleportInterrupt(false);
+        if (Instance == this) Instance = null;
+    }
+
     /// <summary>
-    /// ¶Ç°eª±®a»P¥i¿ï NPC ¨ì«ü©w®y¼ĞÂI
+    /// å‚³é€ç©å®¶èˆ‡å¯é¸ NPC åˆ°æŒ‡å®šåº§æ¨™é»
     /// </summary>
     public void Teleport(Transform player, Transform destination, Transform npc = null, Action onArrived = null)
     {
@@ -33,59 +42,79 @@ public class StoryTeleporter : MonoBehaviour
         StartCoroutine(TeleportRoutine(player, destination, npc, onArrived));
     }
 
+    private void SetTeleportInterrupt(bool interrupted)
+    {
+        if (isInterrupting == interrupted) return;
+        if (GameManager.Instance != null)
+        {
+            GameManager.Instance.SetInterrupted(InterruptKey, interrupted);
+            isInterrupting = interrupted;
+        }
+    }
+
     private IEnumerator TeleportRoutine(Transform player, Transform destination, Transform npc, Action onArrived)
     {
         isFading = true;
+        SetTeleportInterrupt(true);
 
-        // 1. µe­±²H¥X¦Ü¥ş¶Â
+        // 1. ç•«é¢æ·¡å‡ºè‡³å…¨é»‘
         float elapsed = 0f;
         while (elapsed < fadeDuration)
         {
             elapsed += Time.deltaTime;
-            fadeAlpha = Mathf.Clamp01(elapsed / fadeDuration);
+            fadeAlpha = Mathf.Clamp01(elapsed / Mathf.Max(0.05f, fadeDuration));
             yield return null;
         }
         fadeAlpha = 1f;
 
-        // 2. ¼È®ÉÃö³¬ CharacterController Á×§K¶Ç°e³Qª«²zªı¾×
-        CharacterController cc = player != null ? player.GetComponent<CharacterController>() : null;
-        if (cc != null) cc.enabled = false;
-
-        // ¶Ç°eª±®a
+        // 2. å‚³é€ç©å®¶ï¼ˆå„ªå…ˆä½¿ç”¨ PlayerController.TeleportTo ä»¥æ­£ç¢ºé‡ç½®è¦–è§’èˆ‡é‡åŠ›ï¼‰
         if (player != null && destination != null)
         {
-            player.position = destination.position;
-            player.rotation = destination.rotation;
+            PlayerController pc = player.GetComponent<PlayerController>();
+            if (pc != null)
+            {
+                pc.TeleportTo(destination.position, destination.rotation);
+            }
+            else
+            {
+                CharacterController cc = player.GetComponent<CharacterController>();
+                if (cc != null) cc.enabled = false;
+                player.SetPositionAndRotation(destination.position, destination.rotation);
+                if (cc != null) cc.enabled = true;
+            }
         }
 
-        // ¶Ç°e¸òÀHªº NPC
+        // å‚³é€è·Ÿéš¨çš„ NPC
         if (npc != null && destination != null)
         {
-            npc.position = destination.position + destination.right * 1.5f; // ¯¸¦bª±®a¨­®Ç 1.5 ¤½¤Ø³B
+            CharacterController npcCc = npc.GetComponent<CharacterController>();
+            bool npcCcWasEnabled = npcCc != null && npcCc.enabled;
+            if (npcCc != null) npcCc.enabled = false;
+            npc.position = destination.position + destination.right * 1.5f;
             npc.rotation = destination.rotation;
+            if (npcCc != null) npcCc.enabled = npcCcWasEnabled;
         }
 
         yield return new WaitForSeconds(0.2f);
-        if (cc != null) cc.enabled = true;
 
-        // ¶Ç°e§¹¦¨³qª¾¡]¨Ò¦p¥Í©Ç¡BÄ²µo¹ï¸Ü¡^
+        // å‚³é€å®Œæˆé€šçŸ¥
         onArrived?.Invoke();
 
-        // 3. µe­±²H¤J«ì´_
+        // 3. ç•«é¢æ·¡å…¥æ¢å¾©
         elapsed = 0f;
         while (elapsed < fadeDuration)
         {
             elapsed += Time.deltaTime;
-            fadeAlpha = Mathf.Clamp01(1f - (elapsed / fadeDuration));
+            fadeAlpha = Mathf.Clamp01(1f - (elapsed / Mathf.Max(0.05f, fadeDuration)));
             yield return null;
         }
         fadeAlpha = 0f;
         isFading = false;
+        SetTeleportInterrupt(false);
     }
 
     private void OnGUI()
     {
-        // Ã¸»s¶Â¦â²H¤J²H¥X¾B¸n
         if (fadeAlpha > 0f)
         {
             Color oldColor = GUI.color;

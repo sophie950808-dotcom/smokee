@@ -5160,6 +5160,37 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2622712201488316151, guid: add1098d17f4cac4c8f9717e59e65f98, type: 3}
   m_PrefabInstance: {fileID: 1134300020}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &116338529
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 116338530}
+  m_Layer: 0
+  m_Name: PrologueCameraPoint
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &116338530
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 116338529}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.052990243, y: -0.8209801, z: 0.07724301, w: 0.5632205}
+  m_LocalPosition: {x: 112.29146, y: 16.615, z: 5.493}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!4 &117189335 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2529914510532800247, guid: 4a6b1f9e1f7f6cbef5be7232fd90127a, type: 3}
@@ -8761,6 +8792,14 @@ MonoBehaviour:
   _playerController: {fileID: 0}
   _playerHealth: {fileID: 0}
   _exposureSystem: {fileID: 0}
+  _stuckInterruptWarningSeconds: 60
+  _stuckWarningIgnoredKeys:
+  - BossDefeated
+  _tutorialMonsterUnits: 0
+  _phase1MonsterUnits: 40
+  _eventGapMonsterUnits: 25
+  _storyMonsterUnits: 0
+  _refusalMonsterUnits: 0
   _devMode: 1
   _devAutoStart: 0
 --- !u!4 &178173666
@@ -8808,6 +8847,7 @@ MonoBehaviour:
   _devDamage: 20
   _devHeal: 10
   _gapSkipSeconds: 3
+  _simulatedGapMonsterCount: 2
   _devBossDamage: 30
   _devMonsterPrefab: {fileID: 8919644060263788489, guid: 3207bb10217031a498cc9ede9bb64af4, type: 3}
   _devMonsterSpawnDistance: 3
@@ -8871,12 +8911,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9eb136e59c297474f9c8cc07792263dd, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _tutorialMonsterUnits: 0
-  _phase1MonsterUnits: 40
-  _eventGapMonsterUnits: 25
-  _storyEventMonsterUnits: 210000002100000022000000
   _phase1TargetUnits: 200
-  _eventGapSeconds: 40
+  _storyGapSeconds: 20
+  _storyCompletedUnits: 100
+  _storyMonsterCount: 3
+  _gapMonstersPerGap: 2
   _refusalNpcLine: "\u518D\u9019\u6A23\u4E0B\u53BB\uFF0C\u6574\u500B\u57CE\u5E02\u90FD\u8981\u88AB\u4E8C\u624B\u83F8\u6DF9\u6C92\u4E86\u5566\u2026\u2026"
   _refusalWarning: "\u56E0\u70BA\u7121\u60C5\u5730\u62D2\u7D55\u5E6B\u5FD9\uFF0C\u57CE\u5E02\u7159\u9727\u7030\u6F2B\u2026\u2026\u518D\u9019\u6A23\u4E0B\u53BB\u6703\u6709\u751F\u547D\u5371\u96AA\uFF01"
   _refusalWarningSeconds: 4
@@ -76843,6 +76882,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1345617124}
   - component: {fileID: 1345617123}
+  - component: {fileID: 1345617125}
   m_Layer: 0
   m_Name: OpeningManager
   m_TagString: Untagged
@@ -76867,14 +76907,20 @@ MonoBehaviour:
     attackMethod: "\u62FF\u62D0\u6756\u6253"
     line: "\u300C\u8096\u5E74\u6B38\uFF01\u5E74\u7D00\u8F15\u8F15\u5C31\u62BD\u83F8\u662F\u60F3\u770B\u6211\u63D0\u65E9\u6B7B\u7FF9\u7FF9\u55CE\uFF01\u300D"
     portrait: {fileID: 0}
+    passerbyTransform: {fileID: 0}
+    attackProp: {fileID: 0}
   - roleName: "\u5C0F\u670B\u53CB"
     attackMethod: "\u62FF\u68D2\u68D2\u7CD6\u4E1F"
     line: "\u300C\u4F60\u597D\u81ED\uFF01\u4F60\u597D\u81ED\uFF01\u300D"
     portrait: {fileID: 0}
+    passerbyTransform: {fileID: 0}
+    attackProp: {fileID: 0}
   - roleName: "\u7238\u7238"
     attackMethod: "\u62FF\u8863\u67B6\u6253"
     line: "\u300C\u5152\u5B50\u963F\uFF01\u4F60\u600E\u9EBC\u5728\u62BD\u83F8\uFF01\u770B\u6211\u4E0D\u6253\u6B7B\u4F60\uFF01\u300D"
     portrait: {fileID: 0}
+    passerbyTransform: {fileID: 0}
+    attackProp: {fileID: 0}
   smokingNPC: {fileID: 377656061}
   npcSmokeParticles: {fileID: 2105365205}
   passerby: {fileID: 1467811496}
@@ -76887,6 +76933,20 @@ MonoBehaviour:
   _punchHand: {fileID: 1087352492}
   _attackDistance: 1.2
   _punchDuration: 0.3
+  _tutorialMonster: {fileID: 1043343412}
+  _smallMonsterPrefab: {fileID: 5982600689234516677, guid: 3207bb10217031a498cc9ede9bb64af4, type: 3}
+  _spawnDistanceInFrontOfPlayer: 1
+  _monsterFormDuration: 1.5
+  _monsterHoldDuration: 0.6
+  _monsterFloatOutDuration: 1.6
+  _playerSpeakerName: "\u4F60"
+  _playerRefuseLine: "\u6211\u4E0D\u62BD\u3002\u4F60\u4E5F\u2026\u2026\u5C11\u62BD\u4E00\u9EDE\u5427\u3002"
+  _friendSpeakerName: "\u670B\u53CB"
+  _friendRefuseReply: "\u597D\u5566\u597D\u5566\uFF0C\u4F60\u6700\u4E56\u3002"
+  _friendPortrait: {fileID: 0}
+  _refuseSubtitles:
+  - "\u670B\u53CB\u9EDE\u8D77\u83F8\u7684\u77AC\u9593\uFF0C\u98C4\u6563\u7684\u7159\u9727\u7ADF\u5728\u4F60\u773C\u524D\u51DD\u805A\u6210\u4E86\u7B2C\u4E00\u96BB\u5C0F\u83F8\u602A\u2026\u2026"
+  - "\u8D70\u51FA\u8ECA\u5EAB\u770B\u770B\u5427\u3002"
 --- !u!4 &1345617124
 Transform:
   m_ObjectHideFlags: 0
@@ -76902,6 +76962,62 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1345617125
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1345617122}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 41c3ff4d63ab2f442acdd3235ef0eede, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _prologueShots:
+  - startPoint: {fileID: 116338530}
+    endPoint: {fileID: 0}
+    lookAtTarget: {fileID: 0}
+    closeUpDistance: 0
+    panDuration: 0
+    autoDriftSpeed: 0
+  - startPoint: {fileID: 0}
+    endPoint: {fileID: 0}
+    lookAtTarget: {fileID: 1467811496}
+    closeUpDistance: 0
+    panDuration: 0
+    autoDriftSpeed: 0
+  - startPoint: {fileID: 0}
+    endPoint: {fileID: 0}
+    lookAtTarget: {fileID: 377656061}
+    closeUpDistance: 0
+    panDuration: 0
+    autoDriftSpeed: 0
+  _prologueCameraPoint: {fileID: 116338530}
+  _prologueCameraEndPoint: {fileID: 0}
+  _cameraPanDuration: 8
+  _greyCitySaturation: -80
+  _prologueLines:
+  - "\u9019\u5EA7\u57CE\u5E02\u7684\u7A7A\u6C23\uFF0C\u4E0D\u77E5\u5F9E\u4EC0\u9EBC\u6642\u5019\u958B\u59CB\u7E3D\u662F\u7070\u6FDB\u6FDB\u7684\u3002"
+  - "\u8857\u89D2\u3001\u9A0E\u6A13\u3001\u5DF7\u53E3\u2026\u2026\u7121\u5F62\u7684\u7159\u9727\u6084\u6084\u98C4\u9032\u4E86\u6BCF\u500B\u4EBA\u7684\u65E5\u5E38\u3002"
+  - "\u4ECA\u5929\uFF0C\u4F60\u6536\u5230\u8001\u670B\u53CB\u7684\u8A0A\u606F\uFF0C\u4F86\u5230\u4E86\u90A3\u9593\u719F\u6089\u7684\u6B7B\u5DF7\u8ECA\u5EAB\u3002"
+  _garagePropsRoot: {fileID: 0}
+  _alleyPassersby: []
+  _act1DialogueData: {fileID: 0}
+  _friendPortrait: {fileID: 0}
+  _friendSpeakerName: "\u670B\u53CB"
+  _act1DefaultLines:
+  - "\u4F60\u7D42\u65BC\u4F86\u4E86\u3002"
+  - "\u9019\u79AE\u62DC\u7B2C\u4E94\u9593\u4E86\uFF0C\u53C8\u8AAA\u300E\u518D\u901A\u77E5\u300F\u3002\u518D\u901A\u77E5\u500B\u982D\u5566\u3002"
+  - "\u6211\u6700\u8FD1\u624D\u958B\u59CB\u62BD\u7684\u2026\u2026\u8AAA\u4E5F\u5947\u602A\uFF0C\u62BD\u4E00\u53E3\uFF0C\u8166\u888B\u5C31\u5B89\u975C\u4E00\u9EDE\u3002"
+  - "\u6211\u5011\u5F9E\u570B\u4E2D\u5C31\u5728\u9019\u500B\u8ECA\u5EAB\u6DF7\u4E86\uFF0C\u4F60\u6700\u61C2\u6211\u3002"
+  - "\u58D3\u529B\u5927\u5566\u3002\u4F86\u4E00\u6839\uFF1F\u5C31\u4E00\u6839\u3002"
+  _choicePrompt: "\u670B\u53CB\u905E\u51FA\u4E00\u6839\u83F8\uFF0C\u4F60\u8981\u2026\u2026"
+  _acceptOptionText: "\u63A5\u53D7\u9999\u83F8"
+  _refuseOptionText: "\u62D2\u7D55\u9999\u83F8"
+  _playerController: {fileID: 0}
+  _fallbackOpeningDialog: {fileID: 0}
+  _fallbackLineSeconds: 2.5
 --- !u!1001 &1347783508
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -101683,6 +101799,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   smokeMonsterPrefab: {fileID: 8919644060263788489, guid: 3207bb10217031a498cc9ede9bb64af4, type: 3}
+  stage1TargetTotal: 5
   stage1StreetSpawnPoints:
   - {fileID: 306373325}
   - {fileID: 1693649664}
@@ -116385,6 +116502,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4e726a320b884d44288e9319f627793c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  storyEventDatas: []
   player: {fileID: 435873110}
   streetReturnPoint: {fileID: 503211592}
   boyStreetNPC: {fileID: 736603360}
@@ -128534,3 +128652,4 @@ SceneRoots:
   - {fileID: 1181479784}
   - {fileID: 2133570999}
   - {fileID: 1586345948}
+  - {fileID: 116338530}

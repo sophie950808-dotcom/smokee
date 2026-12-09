@@ -169,6 +169,23 @@ public class SmokeMonster : MonoBehaviour, IHittable
         }
     }
 
+    /// <summary>
+    /// 將菸怪瞬間移動到指定位置並重設遊走中心點（CharacterController 啟用時必須先停用才能改座標）。
+    /// </summary>
+    public void TeleportTo(Vector3 position)
+    {
+        if (characterController == null) characterController = GetComponent<CharacterController>();
+        bool wasEnabled = characterController != null && characterController.enabled;
+        if (characterController != null) characterController.enabled = false;
+
+        transform.position = position;
+        SnapToGround();
+        spawnPoint = transform.position;
+        currentTarget = spawnPoint;
+
+        if (characterController != null) characterController.enabled = wasEnabled;
+    }
+
     private void OnEnable()
     {
         if (!allMonsters.Contains(this)) allMonsters.Add(this);
