@@ -13,12 +13,13 @@ public class SmokeMonsterSpawner : MonoBehaviour
     [Header("菸怪 Prefab")]
     public GameObject smokeMonsterPrefab;
 
-    [Header("第一階段：街道 5 個出生點")]
+    [Header("第一階段：街道出生點（目標總數 5 隻，會自動扣除開場已生成的 1 隻）")]
+    public int stage1TargetTotal = 5;
     public Transform[] stage1StreetSpawnPoints;
 
-    [Header("事件地點：各 3 個出生點")]
-    public Transform[] story1SpawnPoints;
-    public Transform[] story2SpawnPoints;
+    [Header("事件地點：3.0 只有故事三阿公身旁 3 隻（故事一、二已依 B20 移除）")]
+    [HideInInspector] public Transform[] story1SpawnPoints;
+    [HideInInspector] public Transform[] story2SpawnPoints;
     public Transform[] story3SpawnPoints;
 
     [Header("空檔期間：街道各 2 個出生點")]
@@ -104,21 +105,67 @@ public class SmokeMonsterSpawner : MonoBehaviour
         }
     }
 
-    /// <summary>生成第一階段街道 5 隻小菸怪 (共 +20%，Group = Phase1)</summary>
+    /// <summary>生成第一階段街道小菸怪（自動補足至總數 5 隻：開場已生成 1 隻時街上生 4 隻，共 +20%，Group = Phase1）</summary>
     public void SpawnStage1Monsters()
     {
-        SpawnBatch(stage1StreetSpawnPoints, SmokeMonster.MonsterPhaseType.Stage1Street, "Stage1_Monster");
+        int existingPhase1 = 0;
+        for (int i = 0; i < SmokeMonster.All.Count; i++)
+        {
+            SmokeMonster m = SmokeMonster.All[i];
+            if (m != null && !m.IsDefeated && m.Group == MonsterGroup.Phase1)
+            {
+                existingPhase1++;
+            }
+        }
+
+        int need = Mathf.Max(0, stage1TargetTotal - existingPhase1);
+        SpawnBatch(stage1StreetSpawnPoints, SmokeMonster.MonsterPhaseType.Stage1Street, "Stage1_Monster", null, need);
     }
 
-    /// <summary>生成事件地點 3 隻菸怪（A24：Group = StoryEvent，淨化 0；3.0 只剩故事三，故事一、二的配置在 B20 移除）</summary>
-    public void SpawnStoryMonsters(int storyIndex)
+    /// <summary>
+    /// B20（3.0 規格）：故事一、二不再配置菸怪；只有故事三（storyIndex == 3）在阿公身旁生成 3 隻（Group = StoryEvent，淨化 0）。
+    /// </summary>
+    public List<SmokeMonster> SpawnStoryMonsters(int storyIndex)
     {
-        Transform[] targetPoints = null;
-        if (storyIndex == 1) targetPoints = story1SpawnPoints;
-        else if (storyIndex == 2) targetPoints = story2SpawnPoints;
-        else if (storyIndex == 3) targetPoints = story3SpawnPoints;
+        List<SmokeMonster> spawned = new List<SmokeMonster>();
+        if (storyIndex != 3)
+        {
+            return spawned;
+        }
 
-        SpawnBatch(targetPoints, SmokeMonster.MonsterPhaseType.StoryLocation, $"Story{storyIndex}_Monster");
+        SpawnBatch(story3SpawnPoints, SmokeMonster.MonsterPhaseType.StoryLocation, "Story3_Monster", spawned);
+        return spawned;
+    }
+
+    /// <summary>B20 步驟序列 ClearMonsters 用：在指定點位或故事三出生點生成 StoryEvent 菸怪（淨化 0）。</summary>
+    public List<SmokeMonster> SpawnStoryMonstersAt(Transform anchor, int count, string namePrefix = "StoryEvent_Monster")
+    {
+        List<SmokeMonster> spawned = new List<SmokeMonster>();
+        if (smokeMonsterPrefab == null || count <= 0) return spawned;
+
+        // 若有設定故事三出生點且沒指定特定錨點，優先使用故事三出生點
+        if (anchor == null && story3SpawnPoints != null && story3SpawnPoints.Length > 0)
+        {
+            SpawnBatch(story3SpawnPoints, SmokeMonster.MonsterPhaseType.StoryLocation, namePrefix, spawned, count);
+            return spawned;
+        }
+
+        Vector3 center = anchor != null ? anchor.position : transform.position;
+        for (int i = 0; i < count; i++)
+        {
+            float angle = (360f / count) * i * Mathf.Deg2Rad;
+            Vector3 offset = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * 2.2f;
+            GameObject monster = Instantiate(smokeMonsterPrefab, center + offset, Quaternion.identity);
+            monster.name = $"{namePrefix}_{i + 1}";
+            SmokeMonster sm = monster.GetComponent<SmokeMonster>();
+            if (sm != null)
+            {
+                sm.phaseType = SmokeMonster.MonsterPhaseType.StoryLocation;
+                sm.Group = MonsterGroup.StoryEvent;
+                spawned.Add(sm);
+            }
+        }
+        return spawned;
     }
 
     /// <summary>生成故事之間空檔（3.0：20 秒，清完提前）街道 2 隻菸怪 (各 +2.5%，Group = EventGap)</summary>
@@ -140,12 +187,14 @@ public class SmokeMonsterSpawner : MonoBehaviour
         }
     }
 
-    private void SpawnBatch(Transform[] points, SmokeMonster.MonsterPhaseType pType, string namePrefix, List<SmokeMonster> trackList = null)
+    private void SpawnBatch(Transform[] points, SmokeMonster.MonsterPhaseType pType, string namePrefix, List<SmokeMonster> trackList = null, int maxCount = -1)
     {
         if (points == null || smokeMonsterPrefab == null) return;
 
+        int spawnedCount = 0;
         for (int i = 0; i < points.Length; i++)
         {
+            if (maxCount >= 0 && spawnedCount >= maxCount) break;
             if (points[i] == null) continue;
             GameObject monster = Instantiate(smokeMonsterPrefab, points[i].position, points[i].rotation);
             monster.name = $"{namePrefix}_{i + 1}";
@@ -157,6 +206,7 @@ public class SmokeMonsterSpawner : MonoBehaviour
                 sm.Group = ToGroup(pType);
                 if (trackList != null) trackList.Add(sm);
             }
+            spawnedCount++;
         }
     }
 }

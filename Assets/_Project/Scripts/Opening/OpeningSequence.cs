@@ -1,10 +1,15 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
+using System.Reflection;
 using UnityEngine;
 
 /// <summary>
-/// 死巷開場雙路線控制器 (任務 B.3 & B7)
-/// 企劃書規格：3.2 ~ 3.4 節，接受路線改為隨機一位路人（咳嗽 → 台詞 → 動手 → 暈倒）
+/// 死巷開場雙路線控制器（任務 B3、B7、B19）。
+/// 企劃書 3.0 規格：§2.1、§3.3、§3.4、§16.1；INTERFACES 第 24、31 節。
+/// - 接受路線（全動畫，玩家不能操作）：車庫門開 → 第一幕三位路人隨機一位衝進來咳嗽、動手、擊倒（車庫內防穿牆鏡頭全程可見）→ 台詞 → 轉黑回到選擇（不重播序章）。
+/// - 拒絕路線：玩家與朋友台詞 → 朋友點菸 → 煙在朋友身旁凝聚成真正的小菸怪（TutorialMonster）→ 車庫門打開、小菸怪飄出車庫 → 字幕 → 進入新手教學（畫面不變灰）。
+/// - 第三階段重新挑戰（Phase3Checkpoint.IsRetryPending）：車庫門直接開啟、朋友不點菸、不播開場。
 /// </summary>
 public class OpeningSequence : MonoBehaviour
 {
@@ -16,9 +21,13 @@ public class OpeningSequence : MonoBehaviour
         public string line;           // 台詞
         [Tooltip("I3：對話框左上角的大頭貼。留空 = 灰色方塊")]
         public Sprite portrait;
+        [Tooltip("（B19 選填）第一幕巷子裡對應的這位路人模型。留空則沿用下方共用 passerby")]
+        public Transform passerbyTransform;
+        [Tooltip("（B19 選填）這位路人動手用的道具（拐杖／棒棒糖／衣架）。留空則沿用下方 _punchHand")]
+        public Transform attackProp;
     }
 
-    [Header("隨機路人名單 (企劃書規格 3.2)")]
+    [Header("隨機路人名單（企劃書 3.0 §3.3）")]
     [SerializeField]
     private PasserbyProfile[] _passerbyProfiles = new PasserbyProfile[]
     {
@@ -30,13 +39,13 @@ public class OpeningSequence : MonoBehaviour
     [Header("角色與物件引用")]
     [Tooltip("吸菸的朋友 NPC")]
     public Transform smokingNPC;
-    [Tooltip("吸菸 NPC 身上粒子 (拒絕時點菸冒煙)")]
+    [Tooltip("吸菸 NPC 身上粒子（拒絕／接受時點菸冒煙）")]
     public ParticleSystem npcSmokeParticles;
-    [Tooltip("路人 NPC")]
+    [Tooltip("共用路人 NPC（若個別路人沒指定 passerbyTransform 時使用）")]
     public Transform passerby;
     [Tooltip("車庫鐵捲門物件")]
     public Transform garageDoor;
-    [Tooltip("玩家物件")]
+    [Tooltip("玩家物件（留空會自動尋找 PlayerController）")]
     public Transform player;
 
     [Header("車庫門開門設定")]
@@ -46,33 +55,85 @@ public class OpeningSequence : MonoBehaviour
     [Header("路人速度設定")]
     public float passerbySpeed = 6.0f;
 
-    [Header("接受吸菸演出設定（GameScene）")]
-    [Tooltip("勾選後接受路線播放教訓、倒地與文字說明，再回到開場選擇；其他場景仍保留原演出")]
-    [SerializeField] private bool _acceptSmokeShowsResult = true; // 預設開啟新版演出
-    [Tooltip("門口 NPC 的拳頭或教訓工具物件；由場景設定工具接好")]
+    [Header("接受吸菸演出設定（B19：全動畫＋車庫內可視鏡頭）")]
+    [Tooltip("勾選後接受路線播放教訓、倒地與台詞，再回到開場選擇")]
+    [SerializeField] private bool _acceptSmokeShowsResult = true;
+    [Tooltip("門口 NPC 的拳頭或教訓工具物件（若個別路人沒指定 attackProp 時使用）")]
     [SerializeField] private Transform _punchHand;
     [Tooltip("NPC 與玩家的水平攻擊距離")]
     [SerializeField] private float _attackDistance = 1.2f;
-    [Tooltip("出拳/動手後到命中的秒數")]
+    [Tooltip("出拳／動手後到命中的秒數")]
     [SerializeField] private float _punchDuration = 0.3f;
+
+    [Header("拒絕路線演出設定（B19：台詞 → 煙化成新小菸怪 → 開門 → 字幕）")]
+    [Tooltip("（保留欄位，不影響新手教學原本的 Tutorial_Monster）")]
+    [SerializeField] private SmokeMonster _tutorialMonster;
+    [Tooltip("朋友點菸後另外生成的小菸怪 Prefab（請放 SmokeMonster_Small，第一階段需要清除）")]
+    [SerializeField] private SmokeMonster _smallMonsterPrefab;
+    [Tooltip("小菸怪生成在玩家正前方的距離（公尺）")]
+    [SerializeField] private float _spawnDistanceInFrontOfPlayer = 1.8f;
+    [Tooltip("煙霧凝聚成小菸怪的成形秒數")]
+    [SerializeField] private float _monsterFormDuration = 1.0f;
+    [Tooltip("小菸怪成形後停留展示秒數（讓玩家看清楚）")]
+    [SerializeField] private float _monsterHoldDuration = 1.0f;
+    [Tooltip("（舊欄位保留）")]
+    [SerializeField] private float _monsterFloatOutDuration = 1.6f;
+
+    [SerializeField] private string _playerSpeakerName = "你";
+    [SerializeField] private string _playerRefuseLine = "我不抽。你也……少抽一點吧。";
+    [SerializeField] private string _friendSpeakerName = "朋友";
+    [SerializeField] private string _friendRefuseReply = "好啦好啦，你最乖。";
+    [SerializeField] private Sprite _friendPortrait;
+
+    [SerializeField]
+    [TextArea(2, 3)]
+    private string[] _refuseSubtitles = new string[]
+    {
+        "朋友點起菸的瞬間，飄散的煙霧竟在你眼前凝聚成了第一隻小菸怪……",
+        "走出車庫看看吧。"
+    };
 
     private bool isDoorOpen = false;
     private bool hasTriggeredExit = false;
 
-    // 畫面轉黑遮罩與文字
+    // 教學菸怪原本的位置與縮放（用來在拒絕路線從朋友的煙凝聚成形再飄到教學位置）
+    private Vector3 _tutorialMonsterTargetPos;
+    private Vector3 _tutorialMonsterTargetScale = Vector3.one;
+    private bool _cachedTutorialMonster;
+
+    // 畫面轉黑遮罩與文字（接受路線用）
     private float blackFadeAlpha = 0f;
     private string narrativeSubtitle = "";
     private bool showSubtitle = false;
 
     private void Start()
     {
+        if (player == null)
+        {
+            PlayerController pc = FindFirstObjectByType<PlayerController>();
+            if (pc != null) player = pc.transform;
+        }
+
         // 朋友初始先不冒煙
         if (npcSmokeParticles != null)
         {
             npcSmokeParticles.Stop();
         }
+        SetFriendSmokeEmitting(false);
 
-        // [I1 整合] 監聽 RouteManager：玩家選好路線時播放演出
+        // 第三階段重新挑戰：車庫門直接開啟、朋友不點菸、不播開場（INTERFACES §22d）
+        if (Phase3Checkpoint.IsRetryPending)
+        {
+            if (garageDoor != null)
+            {
+                garageDoor.position += Vector3.up * doorOpenHeight;
+            }
+            isDoorOpen = true;
+            return;
+        }
+
+        // 新手教學的 Tutorial_Monster 保持原本位置與狀態不動，朋友點菸時會另外生成一隻新的小菸怪
+
         if (RouteManager.Instance != null)
         {
             RouteManager.Instance.OnRouteChosen += HandleRouteChosen;
@@ -91,29 +152,55 @@ public class OpeningSequence : MonoBehaviour
         }
     }
 
+    private IEnumerator CacheAndHideTutorialMonsterNextFrame()
+    {
+        // 等 1 frame 讓 SmokeMonster.Start() 先記住原本的遊走中心點，再隱藏它
+        yield return null;
+
+        if (_tutorialMonster == null && TutorialManager.Instance != null)
+        {
+            _tutorialMonster = TutorialManager.Instance.TutorialMonster;
+        }
+
+        if (_tutorialMonster != null && !_cachedTutorialMonster)
+        {
+            _tutorialMonsterTargetPos = _tutorialMonster.transform.position;
+            _tutorialMonsterTargetScale = _tutorialMonster.transform.localScale;
+            _cachedTutorialMonster = true;
+
+            // 如果玩家還沒選拒絕路線，先把教學菸怪藏起來
+            if (RouteManager.Instance == null || RouteManager.Instance.ChosenRoute == OpeningRoute.None)
+            {
+                _tutorialMonster.gameObject.SetActive(false);
+            }
+        }
+    }
+
     /// <summary>
     /// RouteManager 通知玩家選好路線時呼叫
     /// </summary>
     private void HandleRouteChosen(OpeningRoute route)
     {
-        if (route == OpeningRoute.RefuseSmoke || _acceptSmokeShowsResult)
+        if (route == OpeningRoute.AcceptSmoke)
         {
-            // 朋友點起菸成為死巷第一個煙霧來源
-            if (npcSmokeParticles != null) npcSmokeParticles.Play();
-            if (smokingNPC != null)
-            {
-                SmokeSource src = smokingNPC.GetComponentInChildren<SmokeSource>();
-                if (src != null) src.IsEmitting = true;
-            }
+            StartCoroutine(RouteA_FullCutsceneRoutine());
         }
-        StartCoroutine(OpenDoorSequence());
+        else if (route == OpeningRoute.RefuseSmoke)
+        {
+            StartCoroutine(RouteB_FullCutsceneRoutine());
+        }
+    }
+
+    private void SetFriendSmokeEmitting(bool emitting)
+    {
+        if (smokingNPC == null) return;
+        SmokeSource src = smokingNPC.GetComponentInChildren<SmokeSource>();
+        if (src != null) src.IsEmitting = emitting;
     }
 
     private void OnGUI()
     {
-        // [A11 整合] 原本的「新手引導」文字框已移除：教學提示改由 TutorialManager 寫進 TaskHint，C 的 HUD 顯示
-
-        // 路線 A：畫面轉黑 + 字幕提示（隨機路人台詞與教訓說明）
+        // 路線 A：畫面轉黑 + 字幕提示
         if (blackFadeAlpha > 0f)
         {
             Color oldColor = GUI.color;
@@ -127,15 +214,246 @@ public class OpeningSequence : MonoBehaviour
                 subStyle.fontSize = 24;
                 subStyle.alignment = TextAnchor.MiddleCenter;
                 subStyle.fontStyle = FontStyle.Bold;
-                subStyle.normal.textColor = new Color(1f, 0.4f, 0.4f); // 亮紅警示色
+                subStyle.normal.textColor = new Color(1f, 0.4f, 0.4f);
 
                 GUI.Label(new Rect(0, Screen.height / 2f - 100, Screen.width, 200), narrativeSubtitle, subStyle);
             }
         }
     }
 
-    private IEnumerator OpenDoorSequence()
+    // ─────────────────────────── 路線 A：接受香菸（維持原本走出車庫後在門外被擊倒的演出） ───────────────────────────
+
+    private IEnumerator RouteA_FullCutsceneRoutine()
     {
+        // 1. 朋友點菸冒煙
+        if (npcSmokeParticles != null) npcSmokeParticles.Play();
+        SetFriendSmokeEmitting(true);
+
+        // 2. 車庫門打開並恢復控制，讓玩家走出車庫觸發門外的路人擊倒動畫
+        yield return OpenDoorOnlyRoutine();
+
+        PlayerController controller = player != null
+            ? player.GetComponent<PlayerController>()
+            : FindFirstObjectByType<PlayerController>();
+        if (controller != null) controller.SetControlEnabled(true);
+
+        Debug.Log("[開場演出] 車庫門開啟，請操控角色走出車庫！");
+    }
+
+    // ─────────────────────────── 路線 B：拒絕香菸（煙化成真正小菸怪 → 開門飄出 → 字幕） ───────────────────────────
+
+    private IEnumerator RouteB_FullCutsceneRoutine()
+    {
+        PlayerController controller = player != null
+            ? player.GetComponent<PlayerController>()
+            : FindFirstObjectByType<PlayerController>();
+        if (controller != null) controller.SetControlEnabled(false);
+
+        // 1. 播放拒絕台詞（企劃書 §3.4）
+        yield return PlayRefuseDialogueRoutine();
+
+        // 2. 朋友自己點起菸
+        if (npcSmokeParticles != null) npcSmokeParticles.Play();
+        SetFriendSmokeEmitting(true);
+        yield return new WaitForSeconds(0.4f);
+
+        // 3. 在玩家正前方從煙霧凝聚成「真正的小菸怪」（SmokeMonster_Small），生成後停留在原地
+        yield return FormMonsterNearFriendRoutine();
+
+        // 4. 打開車庫門
+        yield return OpenDoorOnlyRoutine();
+
+        // 5. 顯示字幕（優先 C18 NarrationUI Subtitle；尚未合併則退回 DialogueUI／TaskHint）
+        yield return ShowRefuseSubtitlesRoutine();
+
+        // 6. 恢復控制並通知 RouteManager 開場結束 → PhaseManager 開始新手教學
+        if (controller != null) controller.SetControlEnabled(true);
+        if (passerby != null) passerby.gameObject.SetActive(true);
+
+        Debug.Log("[路線 B] 車庫門已開，開場結束，進入新手教學。");
+        if (RouteManager.Instance != null)
+        {
+            RouteManager.Instance.NotifyOpeningFinished();
+        }
+    }
+
+    private IEnumerator PlayRefuseDialogueRoutine()
+    {
+        DialogueUI dialogue = DialogueUI.Instance;
+        if (dialogue == null || !dialogue.isActiveAndEnabled)
+        {
+            yield break;
+        }
+        while (dialogue.IsShowing) yield return null;
+
+        List<DialogueLine> lines = new List<DialogueLine>
+        {
+            new DialogueLine { Speaker = _playerSpeakerName, Text = _playerRefuseLine },
+            new DialogueLine { Speaker = _friendSpeakerName, Text = _friendRefuseReply, Portrait = _friendPortrait }
+        };
+
+        bool done = false;
+        dialogue.Show(lines, () => done = true);
+        while (!done) yield return null;
+    }
+
+    /// <summary>
+    /// 步驟 3：在玩家正前方另外生成一隻新的 SmokeMonster_Small（不影響新手教學原本的 Tutorial_Monster），
+    /// 設為 MonsterGroup.Phase1，保有完整正式小菸怪機制並停留在原地，第一階段可清除。
+    /// </summary>
+    private IEnumerator FormMonsterNearFriendRoutine()
+    {
+        if (_smallMonsterPrefab == null)
+        {
+            Debug.LogWarning("[開場演出] 尚未在 Inspector 設定 Small Monster Prefab（請拖入 SmokeMonster_Small）。", this);
+            yield return new WaitForSeconds(0.5f);
+            yield break;
+        }
+
+        // 計算「玩家正前方」的位置（以目前鏡頭水平方向為準，確保一定生成在玩家眼前正中央）
+        Vector3 formPos = smokingNPC != null ? smokingNPC.position : transform.position;
+        if (player != null)
+        {
+            Vector3 forward = Camera.main != null ? Camera.main.transform.forward : player.forward;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.001f) forward = player.forward;
+            forward.Normalize();
+
+            formPos = player.position + forward * _spawnDistanceInFrontOfPlayer;
+            formPos.y = player.position.y;
+        }
+
+        // 另外生成一隻新的 SmokeMonster_Small，設為第一階段菸怪
+        SmokeMonster spawned = Instantiate(_smallMonsterPrefab, formPos, Quaternion.identity);
+        spawned.name = "OpeningFriend_SmokeMonster";
+        spawned.Group = MonsterGroup.Phase1;
+        spawned.phaseType = SmokeMonster.MonsterPhaseType.Stage1Street;
+
+        Transform monsterTf = spawned.transform;
+        Vector3 targetScale = monsterTf.localScale;
+
+        // 暫時停用遊走腳本，用 TeleportTo 精準貼地並面向玩家
+        spawned.enabled = false;
+        spawned.TeleportTo(formPos);
+
+        if (player != null)
+        {
+            Vector3 facePlayer = player.position - monsterTf.position;
+            facePlayer.y = 0f;
+            if (facePlayer.sqrMagnitude > 0.001f)
+            {
+                monsterTf.rotation = Quaternion.LookRotation(facePlayer);
+            }
+        }
+        monsterTf.localScale = targetScale * 0.05f;
+
+        if (spawned.smokeParticles != null)
+        {
+            spawned.smokeParticles.Play();
+        }
+
+        // 在玩家面前從小凝聚放大成正式大小，完成後留在原地並啟動正式小菸怪機制
+        float duration = Mathf.Max(0.2f, _monsterFormDuration);
+        float elapsed = 0f;
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / duration));
+            monsterTf.localScale = Vector3.Lerp(targetScale * 0.05f, targetScale, t);
+            yield return null;
+        }
+        monsterTf.localScale = targetScale;
+        spawned.enabled = true;
+
+        // 停留在玩家正前方展示，讓玩家看清楚這隻新生成的 SmokeMonster_Small
+        if (_monsterHoldDuration > 0f)
+        {
+            yield return new WaitForSeconds(_monsterHoldDuration);
+        }
+    }
+
+    /// <summary>
+    /// 步驟 4：車庫門打開後，小菸怪飄出車庫到車庫外的教學位置並啟動正常行為。
+    /// </summary>
+    private IEnumerator FloatMonsterToTutorialSpotRoutine()
+    {
+        if (_tutorialMonster == null) yield break;
+
+        Transform monsterTf = _tutorialMonster.transform;
+        Vector3 startPos = monsterTf.position;
+        float duration = Mathf.Max(0.2f, _monsterFloatOutDuration);
+        float elapsed = 0f;
+
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / duration));
+            Vector3 pos = Vector3.Lerp(startPos, _tutorialMonsterTargetPos, t);
+            // 帶一點輕微飄浮弧度
+            pos.y += Mathf.Sin(t * Mathf.PI) * 0.35f;
+            monsterTf.position = pos;
+
+            Vector3 dir = _tutorialMonsterTargetPos - startPos;
+            dir.y = 0f;
+            if (dir.sqrMagnitude > 0.001f)
+            {
+                monsterTf.rotation = Quaternion.Slerp(monsterTf.rotation, Quaternion.LookRotation(dir), Time.deltaTime * 6f);
+            }
+            yield return null;
+        }
+
+        monsterTf.position = _tutorialMonsterTargetPos;
+        monsterTf.localScale = _tutorialMonsterTargetScale;
+        _tutorialMonster.enabled = true;
+    }
+
+    private IEnumerator ShowRefuseSubtitlesRoutine()
+    {
+        if (_refuseSubtitles == null || _refuseSubtitles.Length == 0)
+        {
+            yield break;
+        }
+
+        // 1. 優先嘗試呼叫 C18 的 NarrationUI（Subtitle 樣式）
+        bool done = false;
+        if (TryShowNarrationSubtitle(_refuseSubtitles, () => done = true))
+        {
+            while (!done) yield return null;
+            yield break;
+        }
+
+        // 2. 備援：C18 尚未合併前使用 DialogueUI 旁白模式
+        DialogueUI dialogue = DialogueUI.Instance;
+        if (dialogue != null && dialogue.isActiveAndEnabled)
+        {
+            while (dialogue.IsShowing) yield return null;
+            List<DialogueLine> lines = new List<DialogueLine>(_refuseSubtitles.Length);
+            for (int i = 0; i < _refuseSubtitles.Length; i++)
+            {
+                if (!string.IsNullOrWhiteSpace(_refuseSubtitles[i]))
+                {
+                    lines.Add(new DialogueLine { Speaker = "", Text = _refuseSubtitles[i] });
+                }
+            }
+            if (lines.Count > 0)
+            {
+                dialogue.Show(lines, () => done = true);
+                while (!done) yield return null;
+                yield break;
+            }
+        }
+
+        // 3. 最底層備援：Toast 提示
+        TaskHint.ShowToast(_refuseSubtitles[_refuseSubtitles.Length - 1], 3f);
+        yield return new WaitForSeconds(2f);
+    }
+
+    // ─────────────────────────── 共用：開門動畫 ───────────────────────────
+
+    private IEnumerator OpenDoorOnlyRoutine()
+    {
+        if (isDoorOpen) yield break;
+
         Debug.Log("[開場演出] 車庫門正在升起...");
         if (garageDoor != null)
         {
@@ -152,24 +470,10 @@ public class OpeningSequence : MonoBehaviour
             }
         }
         isDoorOpen = true;
-
-        PlayerController controller = player != null
-            ? player.GetComponent<PlayerController>()
-            : FindFirstObjectByType<PlayerController>();
-        if (controller != null) controller.SetControlEnabled(true);
-
-        Debug.Log("[開場演出] 車庫門開啟，請操控角色走出車庫！");
-
-        // [A11 整合] 拒絕路線：車庫門開好就通知開場結束 → PhaseManager 開始新手教學
-        // （原本等玩家走到車庫出口才通知；接受路線不變，仍在走到出口時開始路人演出）
-        if (RouteManager.Instance != null && RouteManager.Instance.ChosenRoute == OpeningRoute.RefuseSmoke)
-        {
-            StartCoroutine(RouteB_EnterStreetRoutine());
-        }
     }
 
     /// <summary>
-    /// 玩家撞到 GarageExitTrigger 時被調用
+    /// 玩家走到車庫出口 GarageExitTrigger 時被呼叫：接受路線在此觸發原本的路人擊倒演出
     /// </summary>
     public void OnPlayerReachedExit()
     {
@@ -177,26 +481,27 @@ public class OpeningSequence : MonoBehaviour
         hasTriggeredExit = true;
 
         OpeningRoute route = RouteManager.Instance != null ? RouteManager.Instance.ChosenRoute : OpeningRoute.None;
-
         if (route == OpeningRoute.AcceptSmoke)
         {
-            // 隨機抽選一位路人 (老奶奶 / 小朋友 / 爸爸)
             PasserbyProfile selected = _passerbyProfiles[UnityEngine.Random.Range(0, _passerbyProfiles.Length)];
-
             StartCoroutine(_acceptSmokeShowsResult
                 ? RouteA_PunchAndRestartRoutine(selected)
                 : RouteA_PunishAndDieRoutine(selected));
         }
-        // [A11 整合] 拒絕路線在車庫門開好時就已經通知開場結束（見 OpenDoorSequence），走到出口不用再做事
     }
 
-    // 企畫書新版：隨機路人 咳嗽 → 台詞 → 動手 → 倒地 → 回到選擇
+    // ─────────────────────────── 接受路線：原本的隨機路人擊倒演出 ───────────────────────────
+
     private IEnumerator RouteA_PunchAndRestartRoutine(PasserbyProfile profile)
     {
+        Transform activePasserby = profile.passerbyTransform != null ? profile.passerbyTransform : passerby;
+        Transform activeHand = profile.attackProp != null ? profile.attackProp : _punchHand;
+
         PlayerController controller = player != null ? player.GetComponent<PlayerController>() : null;
-        if (player == null || passerby == null || controller == null || _punchHand == null)
+        if (player == null || activePasserby == null || controller == null || activeHand == null)
         {
             Debug.LogError("[開場演出] 接受路線缺少玩家、路人或攻擊物件引用。", this);
+            if (RouteManager.Instance != null) RouteManager.Instance.NotifyOpeningFinished();
             yield break;
         }
 
@@ -205,59 +510,64 @@ public class OpeningSequence : MonoBehaviour
         CharacterController character = player.GetComponent<CharacterController>();
         if (character != null) character.enabled = false;
         foreach (Renderer body in player.GetComponentsInChildren<Renderer>(true)) body.enabled = true;
-        passerby.gameObject.SetActive(true);
+        activePasserby.gameObject.SetActive(true);
 
-        // 攝影機對準路人與玩家
-        Vector3 towardNpc = passerby.position - player.position;
+        // 原本的門外側面鏡頭：對準路人與玩家
+        Vector3 towardNpc = activePasserby.position - player.position;
         towardNpc.y = 0f;
         if (towardNpc.sqrMagnitude > 0.001f) player.rotation = Quaternion.LookRotation(towardNpc);
         Vector3 side = Vector3.Cross(towardNpc.normalized, Vector3.up);
-        Camera camera = Camera.main;
-        if (camera != null)
+        Camera cam = Camera.main;
+        if (cam != null)
         {
-            camera.fieldOfView = 65f;
-            Vector3 focus = (player.position + passerby.position) * 0.5f;
+            cam.fieldOfView = 65f;
+            Vector3 focus = (player.position + activePasserby.position) * 0.5f;
             focus.y = player.position.y + 0.9f;
-            camera.transform.position = focus + side * Mathf.Max(4.5f, towardNpc.magnitude * 0.8f) + Vector3.up * 1.8f;
-            camera.transform.LookAt(focus);
+            cam.transform.position = focus + side * Mathf.Max(4.5f, towardNpc.magnitude * 0.8f) + Vector3.up * 1.8f;
+            cam.transform.LookAt(focus);
         }
         yield return new WaitForSeconds(0.35f);
 
         Debug.Log($"[接受路線] 路人【{profile.roleName}】聞到二手菸狂咳，衝過來！", this);
 
         // 路人跑向玩家
-        Vector3 npcStart = passerby.position;
+        Vector3 npcStart = activePasserby.position;
         float elapsed = 0f;
         while (true)
         {
-            Vector3 direction = player.position - passerby.position;
+            Vector3 direction = player.position - activePasserby.position;
             direction.y = 0f;
             if (direction.magnitude <= _attackDistance) break;
-            passerby.rotation = Quaternion.LookRotation(direction);
+            activePasserby.rotation = Quaternion.LookRotation(direction);
             Vector3 target = new Vector3(player.position.x, npcStart.y, player.position.z);
-            Vector3 next = Vector3.MoveTowards(passerby.position, target,
+            Vector3 next = Vector3.MoveTowards(activePasserby.position, target,
                 Mathf.Max(0.1f, passerbySpeed) * Time.deltaTime);
             elapsed += Time.deltaTime;
             next.y = npcStart.y + Mathf.Abs(Mathf.Sin(elapsed * 14f)) * 0.08f;
-            passerby.position = next;
+            activePasserby.position = next;
             yield return null;
         }
-        passerby.position = new Vector3(passerby.position.x, npcStart.y, passerby.position.z);
-        Vector3 toPlayer = player.position - passerby.position;
+        activePasserby.position = new Vector3(activePasserby.position.x, npcStart.y, activePasserby.position.z);
+        Vector3 toPlayer = player.position - activePasserby.position;
         toPlayer.y = 0f;
-        if (toPlayer.sqrMagnitude > 0.001f) passerby.rotation = Quaternion.LookRotation(toPlayer);
+        if (toPlayer.sqrMagnitude > 0.001f) activePasserby.rotation = Quaternion.LookRotation(toPlayer);
 
-        // 動手教訓玩家 (拐杖/棒棒糖/衣架/揮拳)
-        _punchHand.gameObject.SetActive(true);
-        Vector3 handRest = _punchHand.localPosition;
-        Vector3 handHit = new Vector3(0.15f, handRest.y, _attackDistance - 0.15f);
-        float punchSeconds = Mathf.Max(0.05f, _punchDuration);
-        for (float t = 0f; t < punchSeconds; t += Time.deltaTime)
+        // 動手教訓玩家（拐杖／棒棒糖／衣架／揮拳）
+        Vector3 handRest = Vector3.zero;
+        Vector3 handHit = Vector3.zero;
+        if (activeHand != null)
         {
-            _punchHand.localPosition = Vector3.Lerp(handRest, handHit, t / punchSeconds);
-            yield return null;
+            activeHand.gameObject.SetActive(true);
+            handRest = activeHand.localPosition;
+            handHit = new Vector3(0.15f, handRest.y, _attackDistance - 0.15f);
+            float punchSeconds = Mathf.Max(0.05f, _punchDuration);
+            for (float t = 0f; t < punchSeconds; t += Time.deltaTime)
+            {
+                activeHand.localPosition = Vector3.Lerp(handRest, handHit, t / punchSeconds);
+                yield return null;
+            }
+            activeHand.localPosition = handHit;
         }
-        _punchHand.localPosition = handHit;
         Debug.Log($"[接受路線] {profile.roleName}【{profile.attackMethod}】命中玩家！", this);
 
         // 玩家倒地
@@ -268,23 +578,21 @@ public class OpeningSequence : MonoBehaviour
             float fraction = Mathf.SmoothStep(0f, 1f, t / 0.45f);
             player.rotation = Quaternion.Slerp(startRotation, startRotation * Quaternion.Euler(-85f, 0f, 0f), fraction);
             player.position = startPosition + Vector3.up * (0.4f * fraction);
-            _punchHand.localPosition = Vector3.Lerp(handHit, handRest, fraction);
+            if (activeHand != null) activeHand.localPosition = Vector3.Lerp(handHit, handRest, fraction);
             yield return null;
         }
         player.rotation = startRotation * Quaternion.Euler(-85f, 0f, 0f);
         player.position = startPosition + Vector3.up * 0.4f;
         yield return new WaitForSeconds(0.6f);
 
-        // I3（A 修改）：有 C 的 DialogueUI 時，先在倒地畫面用對話框播放台詞（左鍵翻頁），再轉黑。
-        // 原因：OnGUI 的黑畫面一定會蓋住 Canvas 的對話框，所以改成「先講話、再變黑」。台詞文字不變。
+        // 播放路人台詞（左鍵翻頁）
         DialogueUI dialogue = DialogueUI.Instance;
         bool useDialogueUI = dialogue != null && dialogue.isActiveAndEnabled && !dialogue.IsShowing;
         if (useDialogueUI)
         {
-            var lines = new System.Collections.Generic.List<DialogueLine>
+            var lines = new List<DialogueLine>
             {
                 new DialogueLine { Speaker = "", Text = $"{profile.roleName}咳了幾聲大罵：" },
-                // I3：NPC 台詞不顯示「」（台詞存在場景裡，所以播放時才去掉）
                 new DialogueLine { Speaker = profile.roleName, Text = (profile.line ?? "").Replace("「", "").Replace("」", ""), Portrait = profile.portrait },
                 new DialogueLine { Speaker = "", Text = $"然後{profile.attackMethod}將你擊倒！" },
             };
@@ -300,30 +608,30 @@ public class OpeningSequence : MonoBehaviour
             yield return null;
         }
 
-        // 黑畫面字幕停 3.5 秒（I3：有對話框時只留教訓說明；沒有對話框時保留原本完整字幕）
         narrativeSubtitle = useDialogueUI
             ? "【二手菸會危害周遭的人！請重新選擇】"
             : $"{profile.roleName}咳了幾聲大罵：\n{profile.line}\n然後{profile.attackMethod}將你擊倒！\n\n【二手菸會危害周遭的人！請重新選擇】";
         showSubtitle = true;
         yield return new WaitForSeconds(3.5f);
 
-        // 通知 RouteManager 重置回開場選擇（沿用 RouteManager，不重複重載場景）
+        // 通知 RouteManager 重置回開場選擇（HasSeenPrologue 已為 true，不會重播序章）
         if (RouteManager.Instance != null)
             RouteManager.Instance.NotifyOpeningFinished();
     }
 
-    // 保留相容舊演出，同樣帶入隨機路人
     private IEnumerator RouteA_PunishAndDieRoutine(PasserbyProfile profile)
     {
+        Transform activePasserby = profile.passerbyTransform != null ? profile.passerbyTransform : passerby;
+
         PlayerController controller = player != null
             ? player.GetComponent<PlayerController>()
             : FindFirstObjectByType<PlayerController>();
         if (controller != null) controller.SetControlEnabled(false);
 
-        if (passerby != null)
+        if (activePasserby != null)
         {
-            passerby.gameObject.SetActive(true);
-            Vector3 lookAtPasserby = (passerby.position - player.position);
+            activePasserby.gameObject.SetActive(true);
+            Vector3 lookAtPasserby = (activePasserby.position - player.position);
             lookAtPasserby.y = 0;
             if (lookAtPasserby != Vector3.zero && player != null)
             {
@@ -332,8 +640,8 @@ public class OpeningSequence : MonoBehaviour
             if (Camera.main != null && player != null)
             {
                 Camera.main.fieldOfView = 85f;
-                Vector3 midPoint = (player.position + passerby.position) * 0.5f;
-                Vector3 betweenDir = (passerby.position - player.position).normalized;
+                Vector3 midPoint = (player.position + activePasserby.position) * 0.5f;
+                Vector3 betweenDir = (activePasserby.position - player.position).normalized;
                 Vector3 sideDir = Vector3.Cross(betweenDir, Vector3.up).normalized;
                 Camera.main.transform.position = midPoint + sideDir * 4.5f + Vector3.up * 1.8f;
                 Camera.main.transform.LookAt(midPoint + Vector3.up * 0.9f);
@@ -341,13 +649,13 @@ public class OpeningSequence : MonoBehaviour
 
             yield return new WaitForSeconds(0.35f);
 
-            Vector3 targetPos = player != null ? player.position : passerby.position;
-            while (Vector3.Distance(passerby.position, targetPos) > 0.6f)
+            Vector3 targetPos = player != null ? player.position : activePasserby.position;
+            while (Vector3.Distance(activePasserby.position, targetPos) > 0.6f)
             {
-                passerby.position = Vector3.MoveTowards(passerby.position, targetPos, 3.0f * Time.deltaTime);
-                Vector3 dir = (targetPos - passerby.position);
+                activePasserby.position = Vector3.MoveTowards(activePasserby.position, targetPos, 3.0f * Time.deltaTime);
+                Vector3 dir = (targetPos - activePasserby.position);
                 dir.y = 0;
-                if (dir != Vector3.zero) passerby.rotation = Quaternion.LookRotation(dir);
+                if (dir != Vector3.zero) activePasserby.rotation = Quaternion.LookRotation(dir);
                 yield return null;
             }
         }
@@ -388,19 +696,42 @@ public class OpeningSequence : MonoBehaviour
         }
     }
 
-    private IEnumerator RouteB_EnterStreetRoutine()
+    // ─────────────────────────── C18 介面反射橋接（免編譯相依） ───────────────────────────
+
+    private static bool TryShowNarrationSubtitle(IReadOnlyList<string> lines, Action onFinished)
     {
-        Debug.Log("[路線 B] 車庫門已開，開場結束，進入新手教學。");
-        if (passerby != null)
-        {
-            passerby.gameObject.SetActive(true);
-        }
+        Type uiType = FindTypeByName("NarrationUI");
+        if (uiType == null) return false;
 
-        if (RouteManager.Instance != null)
-        {
-            RouteManager.Instance.NotifyOpeningFinished();
-        }
+        PropertyInfo instanceProp = uiType.GetProperty("Instance", BindingFlags.Public | BindingFlags.Static);
+        object instance = instanceProp != null ? instanceProp.GetValue(null) : null;
+        if (instance == null || (instance is MonoBehaviour mb && !mb.isActiveAndEnabled)) return false;
 
-        yield return null;
+        Type styleType = FindTypeByName("NarrationStyle");
+        if (styleType == null || !styleType.IsEnum) return false;
+
+        MethodInfo showMethod = uiType.GetMethod(
+            "Show",
+            BindingFlags.Public | BindingFlags.Instance,
+            null,
+            new[] { typeof(IReadOnlyList<string>), styleType, typeof(Action) },
+            null);
+
+        if (showMethod == null) return false;
+
+        object subtitleStyle = Enum.Parse(styleType, "Subtitle");
+        showMethod.Invoke(instance, new object[] { lines, subtitleStyle, onFinished });
+        return true;
+    }
+
+    private static Type FindTypeByName(string typeName)
+    {
+        Assembly[] assemblies = AppDomain.CurrentDomain.GetAssemblies();
+        for (int i = 0; i < assemblies.Length; i++)
+        {
+            Type t = assemblies[i].GetType(typeName, false);
+            if (t != null) return t;
+        }
+        return null;
     }
 }

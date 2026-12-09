@@ -169,6 +169,23 @@ public class SmokeMonster : MonoBehaviour, IHittable
         }
     }
 
+    /// <summary>
+    /// 將菸怪瞬間移動到指定位置並重設遊走中心點（CharacterController 啟用時必須先停用才能改座標）。
+    /// </summary>
+    public void TeleportTo(Vector3 position)
+    {
+        if (characterController == null) characterController = GetComponent<CharacterController>();
+        bool wasEnabled = characterController != null && characterController.enabled;
+        if (characterController != null) characterController.enabled = false;
+
+        transform.position = position;
+        SnapToGround();
+        spawnPoint = transform.position;
+        currentTarget = spawnPoint;
+
+        if (characterController != null) characterController.enabled = wasEnabled;
+    }
+
     private void OnEnable()
     {
         if (!allMonsters.Contains(this)) allMonsters.Add(this);
@@ -250,14 +267,21 @@ public class SmokeMonster : MonoBehaviour, IHittable
         currentTarget = transform.position;
     }
 
+    private static float lastIndestructibleToastTime = -10f;
+
     public void TakeHit(int hitCount)
     {
         if (isDead) return;
 
-        // I3（A 接線）：拒絕幫忙中「打不掉」改看 A 的 SmokeSource（INTERFACES 第 17 節）
+        // I3／B24：拒絕幫忙中「打不掉」改看 A 的 SmokeSource（INTERFACES 第 17、26 節）
         if (smokeSource != null && smokeSource.IsIndestructible)
         {
             StartCoroutine(HitFlashEffect());
+            if (Time.unscaledTime - lastIndestructibleToastTime >= 1.5f)
+            {
+                lastIndestructibleToastTime = Time.unscaledTime;
+                TaskHint.ShowToast("打不動！因為拒絕幫忙，二手菸瀰漫城市，菸怪暫時無法消滅！", 2.5f);
+            }
             return;
         }
 
