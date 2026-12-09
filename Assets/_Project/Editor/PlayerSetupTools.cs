@@ -400,7 +400,7 @@ public static class PlayerSetupTools
         }
         if (!hasPhaseManager)
         {
-            message += "\n\n注意：場景裡沒有 PhaseManager，按鍵 2 無法進入第三階段。請先執行「A - A11 設定 TestScene_A」。";
+            message += "\n\n注意：場景裡沒有 PhaseManager，Shift + 2 無法進入第三階段。請先執行「A - A11 設定 TestScene_A」。";
         }
 
         EditorUtility.DisplayDialog("完成", message, "好");

@@ -104,7 +104,7 @@ public static class SmokerSetupTools
 
         string message = "已在 BOSS 戰測試區四個角落放好 4 位吸菸 NPC 並存檔（" + RootName + "）。\n" +
                          (string.IsNullOrEmpty(prefabReport) ? "" : prefabReport + "\n") +
-                         "\n他們在第一、二階段會藏起來；按 2 進入第三階段後出現，BOSS 戰開始後抽菸。";
+                         "\n他們在第一、二階段會藏起來；按 Shift + 2 進入第三階段後出現，BOSS 戰開始後抽菸。";
         if (!hasBoss)
         {
             message += "\n\n注意：場景裡沒有 BOSS。請先執行「A - A14 放置 BOSS 戰測試區」。";

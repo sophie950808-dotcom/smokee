@@ -167,8 +167,22 @@ public class TreasureChest : MonoBehaviour, IInteractable
         Debug.Log("[TreasureChest] 寶箱打開。", this);
         OnChestOpened?.Invoke();
 
-        // 順序很重要：先把噴霧加進背包，再進入第三階段（進入時會存快照）
-        ItemRewards.Grant(ItemType.NicotineSpray);
+        // 順序很重要（A27，GDD 6.7）：噴霧加進背包 → 道具取得畫面 → 玩家關掉後才進入第三階段（進入時存快照，裡面會有噴霧）。
+        // C19 的畫面還沒接上時，ItemRewards 會立刻呼叫 HandleSprayPresentClosed。
+        ItemRewards.Grant(ItemType.NicotineSpray, HandleSprayPresentClosed);
+    }
+
+    /// <summary>（A27）噴霧的道具取得畫面關掉後 → 進入第三階段（BOSS 登場）。</summary>
+    private void HandleSprayPresentClosed()
+    {
+        PhaseManager phaseManager = PhaseManager.Instance;
+        if (phaseManager == null || phaseManager.CurrentPhase != GamePhase.Phase2)
+        {
+            // 畫面開著時場景被換掉、或已經用開發者按鍵跳到第三階段
+            Debug.Log("[TreasureChest] 道具取得畫面關掉時已經不在第二階段，不再進入第三階段。", this);
+            return;
+        }
+
         phaseManager.EnterPhase3();
     }
 

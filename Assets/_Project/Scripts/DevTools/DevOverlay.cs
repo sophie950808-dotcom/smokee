@@ -10,11 +10,12 @@ using UnityEngine.InputSystem;
 /// 顯示：狀態、路線、階段、故事事件、空檔倒數、淨化（整數與百分比）、用時、計時是否暫停（與申請的 key）、
 /// 目前任務提示、淨化里程碑、第三階段快照、HP（含無敵）、暴露值、互動目標與 QTE、三種道具狀態與噴霧冷卻、
 /// BOSS 狀態／血量／場上菸圈數量／下一個菸圈倒數；
-/// （A15）拒絕效果是否進行中、菸怪煙霧倍率、下次擴大倒數、菸怪數量與其中無法消除的數量；
+/// （A15／A25）是否拒絕中、拒絕已持續秒數、暴露值與上升來源（全城或煙霧）、補生成菸怪、菸怪數量與其中無法消除的數量；
 /// （A17）寶箱狀態、背包三種道具數量、最近一次短暫提示（C 的 HUD 接上前，Toast 只能在這裡看到）；
 /// 遊戲結束時另外顯示完整的 ScoreResult。
 /// （A24）三段故事是否已加過故事完成分、這段空檔還剩幾隻菸怪（含假菸怪模擬）。
 /// （I4）`_showCollapsedHint` 取消勾選時，隱藏狀態連小框都不顯示。
+/// （A26）道具區：三種道具數量、能不能用、噴霧冷卻、口嚼錠範圍內煙霧區數量、HP 比例、數字鍵是否接上背包。
 /// 找不到 PlayerHealth／ExposureSystem／PhaseManager／PlayerInteractor／PlayerEffects 時該欄顯示 N/A。
 /// </summary>
 public class DevOverlay : MonoBehaviour
@@ -346,9 +347,8 @@ public class DevOverlay : MonoBehaviour
         PhaseManager phaseManager = PhaseManager.Instance;
         bool refused = phaseManager != null && phaseManager.IsHelpRefused;
 
-        string riseText = _exposureSystem != null
-            ? (_exposureSystem.IsRefusalRising ? "每秒 +" + _exposureSystem.RefusalRiseRate.ToString("0.##") + "（全場統一）" : "一般")
-            : "N/A";
+        string riseText = _exposureSystem != null ? GetExposureSourceText() : "N/A";
+        string elapsedText = refused ? "　已持續 " + phaseManager.RefusalElapsedSeconds.ToString("F1") + " 秒" : "";
 
         RefusalMonsterSpawner spawner = RefusalMonsterSpawner.Instance;
         string spawnerText;
@@ -366,12 +366,38 @@ public class DevOverlay : MonoBehaviour
             }
         }
 
-        return "拒絕效果：" + (SmokeSource.RefusalActive ? "進行中" : "沒有")
+        string exposureValue = _exposureSystem != null ? _exposureSystem.Exposure.ToString("F1") : "N/A";
+
+        return "拒絕中：" + (refused ? "是" : "否") + elapsedText
                + (phaseManager != null && phaseManager.IsWaitingRefusalLine ? "（等 NPC 台詞講完）" : "")
-               + "　暴露值：" + riseText
+               + "　暴露值 " + exposureValue + "：" + riseText
                + "　補生成：" + spawnerText + "\n"
                + "　菸怪 " + monsterCount + " 隻（無法消除 " + indestructibleCount + " 隻）"
                + "　煙霧來源共 " + sources.Count + " 個\n";
+    }
+
+    /// <summary>
+    /// A25：暴露值目前的變化來源與每秒變化量。
+    /// 拒絕中：全城（+2）／煙霧（煙霧比全城快，取較大）；沒拒絕：煙霧上升／下降；中斷、暫停或不在遊戲中：停止。
+    /// </summary>
+    private string GetExposureSourceText()
+    {
+        float rate = _exposureSystem.CurrentRate;
+        string rateText = (rate >= 0f ? "每秒 +" : "每秒 ") + rate.ToString("0.##");
+
+        // 停止計算時（中斷、暫停、不在遊戲中）CurrentRate 會是 0
+        if (Mathf.Approximately(rate, 0f))
+        {
+            return "停止（中斷、暫停或不在遊戲中）";
+        }
+
+        if (_exposureSystem.IsRefusalRising)
+        {
+            bool smokeWins = _exposureSystem.IsInSmoke && rate > _exposureSystem.RefusalRiseRate + 0.001f;
+            return (smokeWins ? "來源 = 煙霧（比全城快，取較大）" : "來源 = 全城") + "，" + rateText;
+        }
+
+        return (_exposureSystem.IsInSmoke ? "來源 = 煙霧" : "來源 = 無（下降中）") + "，" + rateText;
     }
 
     /// <summary>互動目標與 QTE 狀態。</summary>
@@ -405,7 +431,10 @@ public class DevOverlay : MonoBehaviour
         return "互動目標：" + targetText + "　QTE 中：" + qteText + "\n";
     }
 
-    /// <summary>三種道具的狀態與噴霧冷卻。</summary>
+    /// <summary>
+    /// 三種道具的狀態（A26）：數量、能不能用（IsItemUsable，不看數量）、噴霧冷卻、口嚼錠範圍內的煙霧區數量、
+    /// HP 比例（快捷欄 [1] 綠光門檻 60%）、數字鍵有沒有接上 C 的背包、最近一次按數字鍵與使用結果。
+    /// </summary>
     private string GetItemText()
     {
         if (_playerEffects == null)
@@ -413,15 +442,42 @@ public class DevOverlay : MonoBehaviour
             return "道具：N/A（沒有 PlayerEffects）\n";
         }
 
-        string phase3Text = _playerEffects.IsPhase3ItemAvailable ? "可用" : "第三階段才能用";
+        Inventory inventory = Inventory.Instance;
         float remaining = _playerEffects.SprayCooldownRemaining;
-        string sprayText = remaining > 0f
+        string sprayCooldown = remaining > 0f
             ? "冷卻 " + remaining.ToString("F1") + " / " + _playerEffects.SprayCooldown.ToString("F1") + " 秒"
-            : "可用";
+            : "冷卻完成";
 
-        return "道具：貼片 " + phase3Text + "　口嚼錠 " + phase3Text + "（半徑 " + _playerEffects.GumClearRadius
-               + "，場上可清除煙霧 " + ClearableSmoke.All.Count + " 個）　噴霧 " + sprayText + "\n" +
-               "最近一次使用：" + _playerEffects.LastUseText + "\n";
+        string hpText = "N/A";
+        if (_playerHealth != null && _playerHealth.MaxHp > 0f)
+        {
+            float ratio = _playerHealth.CurrentHp / _playerHealth.MaxHp;
+            hpText = (ratio * 100f).ToString("F0") + "%" + (ratio < 0.6f ? "【< 60%，[1] 應發綠光】" : "");
+        }
+
+        int nearbyZones = _playerEffects.NearbySmokeZoneCount;
+
+        return "道具（[1] 貼片／[2] 口嚼錠／[3] 噴霧）：\n" +
+               "　[1] 貼片 ×" + GetItemCount(inventory, ItemType.NicotinePatch) + "　" + UsableText(ItemType.NicotinePatch)
+               + "　HP " + hpText + "\n" +
+               "　[2] 口嚼錠 ×" + GetItemCount(inventory, ItemType.NicotineGum) + "　" + UsableText(ItemType.NicotineGum)
+               + "　" + _playerEffects.GumClearRadius.ToString("0.#") + " 公尺內煙霧區 " + nearbyZones + " 個"
+               + (nearbyZones > 0 ? "【[2] 應微亮】" : "") + "（場上共 " + ClearableSmoke.All.Count + " 個）\n" +
+               "　[3] 噴霧 ×" + GetItemCount(inventory, ItemType.NicotineSpray) + "　" + UsableText(ItemType.NicotineSpray)
+               + "　" + sprayCooldown + "\n" +
+               "　數字鍵接上背包：" + (_playerEffects.HasHotkeyListener ? "是" : "否（C 的 Inventory 還沒監聽 OnItemHotkeyPressed）") + "\n" +
+               "　最近按數字鍵：" + _playerEffects.LastHotkeyText + "\n" +
+               "　最近一次使用：" + _playerEffects.LastUseText + "\n";
+    }
+
+    private static string GetItemCount(Inventory inventory, ItemType type)
+    {
+        return inventory != null ? inventory.GetCount(type).ToString() : "N/A";
+    }
+
+    private string UsableText(ItemType type)
+    {
+        return _playerEffects.IsItemUsable(type) ? "可用" : "不能用";
     }
 
     /// <summary>BOSS 狀態與下次切換倒數、高度與體型等級、血量與回血速度、抽菸人數、菸圈與煙霧區數量。</summary>

@@ -243,7 +243,7 @@ public class BossController : MonoBehaviour
     }
 
     /// <summary>
-    /// 【只給 PhaseManager】規則視窗關掉後開始戰鬥：移到地面位置、開始冒煙、任務提示「捏熄吸菸者的菸，打倒大煙怪！」，
+    /// 【只給 PhaseManager】登場動畫結束（或被跳過、沒有登場動畫）後開始戰鬥（3.0 沒有規則視窗）：移到地面位置、開始冒煙、任務提示「捏熄吸菸者的菸，打倒大煙怪！」，
     /// 然後從地面起飛到天上（A16：開打先在天上）。只在 Intro 狀態有效。
     /// </summary>
     public void StartFight()

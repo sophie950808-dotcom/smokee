@@ -57,7 +57,8 @@
     3. `AffectedByRefusal`：A 的 SmokeSource 看到同物件有 `SmokeMonster` 會自動設成 true，B 可以不設（Awake 設 true 也可以，不衝突）
     4. GameScene：在 GameManager 物件上加 `RefusalMonsterSpawner`，把 `SmokeMonster_Small.prefab` 拖進「菸怪 Prefab」
     5. 跟隨 NPC：監聽 `PhaseManager.OnRefusalNpcLine(事件編號, 台詞)`，讓 NPC 說這句（對話框或頭上文字），**講完一定要呼叫 `PhaseManager.Instance.NotifyRefusalNpcLineFinished()`**，A 才會顯示警告文字
-    6. 不要改 `SmokeSource` 的半徑或倍率來做外觀；煙霧不擴大，**不用**做粒子縮放
+    6. 不要改 `SmokeSource` 的半徑或倍率來做外觀；煙霧不擴大，**不用**做粒子縮放（🆕A25：`SmokeSource.RefusalMultiplier`、`SetRefusalState(bool, float)` 已標 Obsolete，B 本來就沒有用到，不用改）
+    7. 🆕A25：拒絕期間的暴露值規則（全城每秒 +2、不下降；在煙霧裡取煙霧速度與 +2 較大者；中斷時停）**全部在 A 的 ExposureSystem**，B 不用做任何事。「是否拒絕中」請讀 `PhaseManager.IsHelpRefused`／`OnHelpRefusedChanged`
   - 生成時機：監聽 `PhaseManager.OnPhaseChanged(Phase1)`（5 隻）、`OnEventGapStarted`（每次 2 隻）；故事地點 3 隻由故事事件生成
 - **開場**（B7）：`OpeningSequence` 監聽 `RouteManager.Instance.OnRouteChosen`
   - 接受路線：隨機一位路人演出，結束呼叫 `RouteManager.Instance.NotifyOpeningFinished()`（重新載入由 RouteManager 處理，**不要自己 `LoadScene`**）
@@ -78,7 +79,8 @@
   - （A14）**菸炮取消**：天上也吐同一種菸圈。菸圈特效接 `BossAttack.OnSmokeRingFired(起點, 方向)`；`OnCannonFired`／`OnCannonLanded` **A16-1 已刪除**。口嚼錠只清煙霧區、不清菸圈（`ClearableSmoke.OnCleared` 照樣觸發）
   - 🆕（A16-1）天上的菸圈沒打中、落到地面時留下 3 秒煙霧區：A 的 `SmokeZone.prefab` 裡巢狀 **`SmokeZoneVisual.prefab`（B）**，B 只改這個 Visual（暫時是深灰色圓盤，半徑 3 公尺，大小可讀根物件 `BossSmokeZone.Radius`）；落地瞬間的特效、音效接 `BossAttack.OnSmokeZoneSpawned(位置, 半徑, 秒數)`
   - （A14）BOSS 在地面、天上（A16-1）時根物件都會水平轉向玩家（紅色小方塊 `DevNose` 是 A 暫時標示正面用，不用理它，換正式模型後 A 會刪掉）：`BossVisual.prefab` 的模型正面請朝 +Z
-  - 監聽 `PhaseManager.OnBossIntroRequested` 播登場 → `PhaseManager.NotifyBossIntroFinished()`（重新挑戰會再播一次）
+  - 監聽 `PhaseManager.OnBossIntroRequested` 播登場 → `PhaseManager.NotifyBossIntroFinished()`（重新挑戰會再播一次）。（A27）登場後直接開戰，沒有規則視窗
+  - 🆕（A27）重新挑戰時玩家可以**按左鍵跳過**登場（左鍵由 A 讀，B 不要自己讀）：監聽 `PhaseManager.OnBossIntroSkipped` → 立刻停止動畫、把 BOSS 和吸菸者放到動畫結束的位置、放開自己的 `"Cutscene"` 鎖與鏡頭；跳過時**不用**再呼叫 `NotifyBossIntroFinished()`
   - 🆕（A16-2）**吸菸 NPC**：Prefab 在 `Assets/_Project/Prefabs/Smokers/`，4 位各一組：`SmokerNPC_Dad／FriendA／FriendB／Grandpa.prefab`（A）裡巢狀 **`SmokerNPCVisual_○○.prefab`（B，只改這 4 個 Visual）**
     - B13：把 4 個 `SmokerNPC_○○.prefab` 放進 GameScene 的街上（彼此距離 > 4 公尺，煙霧才不會重疊），或在各自 Inspector 的「街上位置」（`_streetPoint`）拖一個空物件。他們第一、二階段會自己藏起來，進入第三階段才出現
     - 動畫、特效：`SmokerNPC.OnBeganSmoking`（BOSS 戰開始時點菸）、`OnSnuffed`（菸被捏熄）

@@ -7,7 +7,8 @@ using UnityEngine;
 /// - 在「正在冒煙」的 SmokeSource 半徑內：每秒上升 10 ×（1 − 距離 ÷ 半徑）；
 ///   同時在多個範圍內時，取上升速度最大的那一個（不加總）。
 /// - 不在任何範圍內：每秒下降 3。
-/// - 【A15】拒絕幫忙期間：不管在不在煙霧裡，整個場景統一每秒上升 _refusalRiseRate（預設 2）。
+/// - 【A15／A25】拒絕幫忙期間：不管在不在煙霧裡，全城每秒至少上升 _refusalRiseRate（預設 2）、不會下降；
+///   在煙霧裡時取煙霧上升速度與它比較大的那個（不加總）。中斷、暫停時停止。
 /// - 距離只算水平距離（忽略高度），玩家跳躍時數值不會亂跳。
 /// - 只在 GameManager 為 Opening 或 Playing 時計算；場景裡沒有 GameManager 時照樣計算（方便單獨測試）。
 /// - SmokeSeconds（吸入二手菸量）只在 Playing（倒數中）累加，開場死巷裡的時間不算；
@@ -25,8 +26,8 @@ public class ExposureSystem : MonoBehaviour
     [Tooltip("不在任何煙霧範圍內時，每秒下降多少")]
     [SerializeField] private float _decayRate = 12f;
 
-    [Header("拒絕幫忙（A15）")]
-    [Tooltip("拒絕幫忙期間，不管在不在煙霧裡，整個場景統一每秒上升多少（取代範圍內上升與範圍外下降）。2 = 約 50 秒從 0 到 100")]
+    [Header("拒絕幫忙（A15／A25）")]
+    [Tooltip("拒絕幫忙期間，全城每秒至少上升多少（不會下降）。在煙霧裡時取煙霧上升速度和這個值比較大的。2 = 約 40 秒警示、50 秒到 100")]
     [SerializeField] private float _refusalRiseRate = 2f;
 
     [Header("門檻")]
@@ -41,6 +42,8 @@ public class ExposureSystem : MonoBehaviour
     private float _smokeSeconds;
     private bool _isWarning;
     private bool _isMaxed;
+    private float _currentRate;
+    private bool _isInSmoke;
     private PlayerController _playerController;
 
     /// <summary>實際暴露值 0–100。</summary>
@@ -64,6 +67,12 @@ public class ExposureSystem : MonoBehaviour
     /// <summary>A15：現在是否正在用「拒絕幫忙」的統一上升速度。</summary>
     public bool IsRefusalRising => IsRefusalActive();
 
+    /// <summary>【開發者工具用】A25：上一次計算時暴露值的每秒變化量（正 = 上升、負 = 下降；停止計算時 0）。</summary>
+    public float CurrentRate => _currentRate;
+
+    /// <summary>【開發者工具用】A25：上一次計算時玩家是否在任何正在冒煙的煙霧範圍內。</summary>
+    public bool IsInSmoke => _isInSmoke;
+
     /// <summary>暴露值改變時觸發。參數：目前暴露值。</summary>
     public event Action<float> OnExposureChanged;
 
@@ -86,6 +95,7 @@ public class ExposureSystem : MonoBehaviour
     {
         if (!ShouldCalculate())
         {
+            _currentRate = 0f;
             return;
         }
 
@@ -99,16 +109,19 @@ public class ExposureSystem : MonoBehaviour
             _smokeSeconds += deltaTime;
         }
 
-        // A15：拒絕幫忙期間，整個場景統一用同一個上升速度（煙霧內外都一樣）
+        // A25：拒絕幫忙期間，全城至少每秒 +_refusalRiseRate、不會下降；
+        //      在煙霧裡時取「煙霧上升速度」和「全城上升速度」比較大的那個（不加總，和多個來源取最大一致）
         float change;
         if (IsRefusalActive())
         {
-            change = _refusalRiseRate;
+            change = inSmoke ? Mathf.Max(riseSpeed, _refusalRiseRate) : _refusalRiseRate;
         }
         else
         {
             change = inSmoke ? riseSpeed : -_decayRate;
         }
+        _currentRate = change;
+        _isInSmoke = inSmoke;
         SetExposure(_exposure + change * deltaTime);
     }
 
