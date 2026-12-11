@@ -128,10 +128,12 @@ public sealed class Inventory : MonoBehaviour
 
     private void BindHotkeys()
     {
-        if (_subscribedEffects == _effects) return;
-        if (_subscribedEffects) _subscribedEffects.OnItemHotkeyPressed -= UseHotkey;
-        _subscribedEffects = _effects;
-        if (_subscribedEffects) _subscribedEffects.OnItemHotkeyPressed += UseHotkey;
+        // 依設計調整：道具僅保留滑鼠滾輪切換＋滑鼠右鍵使用，不再綁定 1/2/3 數字熱鍵
+        if (_subscribedEffects != null)
+        {
+            _subscribedEffects.OnItemHotkeyPressed -= UseHotkey;
+            _subscribedEffects = null;
+        }
     }
     private void UseHotkey(ItemType type)
     {

@@ -1,0 +1,233 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a5001f952ebef774c9ee0276db7aac90, type: 3}
+  m_Name: AmbientDialogueDatabase_Test
+  m_EditorClassIdentifier: 
+  Entries:
+  - Id: A01
+    Text: "\u554A\u2014\u2014\u597D\u60F3\u62BD\u83F8\u554A\u2026\u2026"
+    Category: 0
+    AllowedNpcTypes: 0000000002000000
+    MinPhase: 2
+    MaxPhase: 4
+    Quest: 0
+    StoryIndex: 0
+    Item: 0
+    RequiredItem: 1
+    Weight: 1
+    IsEnabled: 1
+  - Id: A02
+    Text: "\u518D\u62BD\u6700\u5F8C\u4E00\u6839\uFF0C\u771F\u7684\u6700\u5F8C\u4E00\u6839\u3002"
+    Category: 0
+    AllowedNpcTypes: 0000000002000000
+    MinPhase: 2
+    MaxPhase: 4
+    Quest: 0
+    StoryIndex: 0
+    Item: 0
+    RequiredItem: 1
+    Weight: 1
+    IsEnabled: 1
+  - Id: A07
+    Text: "\u6211\u62BD\u7684\u4E0D\u662F\u83F8\uFF0C\u662F\u671F\u672B\u8003\u7684\u58D3\u529B\u3002"
+    Category: 0
+    AllowedNpcTypes: 00000000
+    MinPhase: 2
+    MaxPhase: 4
+    Quest: 0
+    StoryIndex: 0
+    Item: 0
+    RequiredItem: 1
+    Weight: 1
+    IsEnabled: 1
+  - Id: A14
+    Text: "\u6212\u83F8\u8A08\u756B\u5DF2\u7D93\u898F\u5283\u5230\u7B2C\u4E09\u5341\u7248\u4E86\u3002"
+    Category: 0
+    AllowedNpcTypes: 0000000002000000
+    MinPhase: 2
+    MaxPhase: 4
+    Quest: 0
+    StoryIndex: 0
+    Item: 0
+    RequiredItem: 1
+    Weight: 1
+    IsEnabled: 1
+  - Id: B01
+    Text: "\u54B3\u54B3\u2026\u2026\u5230\u5E95\u662F\u8AB0\u53C8\u5728\u62BD\u83F8\uFF1F"
+    Category: 1
+    AllowedNpcTypes: 010000000200000003000000
+    MinPhase: 2
+    MaxPhase: 4
+    Quest: 0
+    StoryIndex: 0
+    Item: 0
+    RequiredItem: 1
+    Weight: 1
+    IsEnabled: 1
+  - Id: B03
+    Text: "\u6211\u6C92\u62BD\u83F8\uFF0C\u8863\u670D\u537B\u90FD\u662F\u83F8\u5473\u2026\u2026"
+    Category: 1
+    AllowedNpcTypes: 01000000
+    MinPhase: 2
+    MaxPhase: 4
+    Quest: 0
+    StoryIndex: 0
+    Item: 0
+    RequiredItem: 1
+    Weight: 1
+    IsEnabled: 1
+  - Id: B08
+    Text: "\u6211\u7684\u80BA\u6C92\u6709\u5831\u540D\u53C3\u52A0\u9019\u5834\u805A\u6703\u6B38\uFF01"
+    Category: 1
+    AllowedNpcTypes: 01000000
+    MinPhase: 2
+    MaxPhase: 4
+    Quest: 0
+    StoryIndex: 0
+    Item: 0
+    RequiredItem: 1
+    Weight: 1
+    IsEnabled: 1
+  - Id: B10
+    Text: "\u514D\u8CBB\u7684\u4E8C\u624B\u83F8\u5C31\u4E0D\u7528\u9001\u6211\u4E86\uFF0C\u8B1D\u8B1D\u3002"
+    Category: 1
+    AllowedNpcTypes: 0100000002000000
+    MinPhase: 2
+    MaxPhase: 4
+    Quest: 0
+    StoryIndex: 0
+    Item: 0
+    RequiredItem: 1
+    Weight: 1
+    IsEnabled: 1
+  - Id: C05
+    Text: "\u6211\u6628\u5929\u770B\u5230\u5169\u96BB\u83F8\u602A\u5728\u8AC7\u6200\u611B\u3002"
+    Category: 2
+    AllowedNpcTypes: 01000000000000000200000003000000
+    MinPhase: 2
+    MaxPhase: 4
+    Quest: 0
+    StoryIndex: 0
+    Item: 0
+    RequiredItem: 1
+    Weight: 1
+    IsEnabled: 1
+  - Id: C11
+    Text: "\u83F8\u602A\u90FD\u4E0D\u7528\u505A\u671F\u672B\u5C08\u984C\uFF0C\u771F\u597D\u3002"
+    Category: 2
+    AllowedNpcTypes: 01000000000000000200000003000000
+    MinPhase: 2
+    MaxPhase: 4
+    Quest: 0
+    StoryIndex: 0
+    Item: 0
+    RequiredItem: 1
+    Weight: 1
+    IsEnabled: 1
+  - Id: C14
+    Text: "\u4E0D\u8981\u4E00\u76F4\u9760\u8FD1\u6211\u5566\uFF0C\u6211\u53EA\u662F\u500B\u8DEF\u4EBA
+      NPC\u3002"
+    Category: 2
+    AllowedNpcTypes: 010000000200000003000000
+    MinPhase: 2
+    MaxPhase: 4
+    Quest: 0
+    StoryIndex: 0
+    Item: 0
+    RequiredItem: 1
+    Weight: 1
+    IsEnabled: 1
+  - Id: C20
+    Text: "\u6211\u61F7\u7591\u6211\u7684\u4EBA\u751F\u88AB\u5BEB\u5728\u67D0\u500B
+      C# \u8173\u672C\u88E1\u3002"
+    Category: 2
+    AllowedNpcTypes: 01000000000000000200000003000000
+    MinPhase: 2
+    MaxPhase: 4
+    Quest: 0
+    StoryIndex: 0
+    Item: 0
+    RequiredItem: 1
+    Weight: 1
+    IsEnabled: 1
+  - Id: D01
+    Text: "\u90A3\u4E9B\u83F8\u602A\u770B\u8D77\u4F86\u4E0D\u592A\u53CB\u5584\uFF0C\u5C0F\u5FC3\u4E00\u9EDE\uFF01"
+    Category: 3
+    AllowedNpcTypes: 0300000001000000
+    MinPhase: 2
+    MaxPhase: 2
+    Quest: 0
+    StoryIndex: 0
+    Item: 0
+    RequiredItem: 1
+    Weight: 1
+    IsEnabled: 1
+  - Id: D04
+    Text: "\u90A3\u908A\u660E\u660E\u5C31\u6709\u5438\u83F8\u5BA4\uFF0C\u600E\u9EBC\u6C92\u4EBA\u8981\u53BB\uFF1F"
+    Category: 3
+    AllowedNpcTypes: 030000000100000002000000
+    MinPhase: 2
+    MaxPhase: 4
+    Quest: 0
+    StoryIndex: 0
+    Item: 0
+    RequiredItem: 1
+    Weight: 1
+    IsEnabled: 1
+  - Id: D07
+    Text: "\u90A3\u908A\u6709\u500B\u5973\u5B69\u4E00\u76F4\u5728\u54B3\u55FD\uFF0C\u8981\u4E0D\u8981\u53BB\u770B\u770B\uFF1F"
+    Category: 3
+    AllowedNpcTypes: 03000000
+    MinPhase: 3
+    MaxPhase: 3
+    Quest: 1
+    StoryIndex: 1
+    Item: 0
+    RequiredItem: 1
+    Weight: 1
+    IsEnabled: 1
+  - Id: D11
+    Text: "\u90A3\u4E9B\u6212\u83F8\u9053\u5177\u5148\u7559\u8457\u5427\uFF0C\u8AAA\u4E0D\u5B9A\u6709\u5927\u7528\u8655\u3002"
+    Category: 3
+    AllowedNpcTypes: 0300000002000000
+    MinPhase: 3
+    MaxPhase: 3
+    Quest: 0
+    StoryIndex: 0
+    Item: 1
+    RequiredItem: 1
+    Weight: 1
+    IsEnabled: 1
+  - Id: E01
+    Text: "\u539F\u4F86\u805E\u4E0D\u5230\u83F8\u5473\uFF0C\u4E5F\u4E0D\u4EE3\u8868\u6C92\u6709\u4E8C\u624B\u83F8\u66B4\u9732\u554A\u3002"
+    Category: 4
+    AllowedNpcTypes: 020000000100000003000000
+    MinPhase: 2
+    MaxPhase: 4
+    Quest: 0
+    StoryIndex: 0
+    Item: 0
+    RequiredItem: 1
+    Weight: 1
+    IsEnabled: 1
+  - Id: E07
+    Text: "\u62BD\u83F8\u662F\u4F60\u7684\u9078\u64C7\uFF0C\u4F46\u5438\u5230\u4E8C\u624B\u83F8\u4E0D\u662F\u6211\u7684\u9078\u64C7\u3002"
+    Category: 4
+    AllowedNpcTypes: 020000000100000000000000
+    MinPhase: 2
+    MaxPhase: 4
+    Quest: 0
+    StoryIndex: 0
+    Item: 0
+    RequiredItem: 1
+    Weight: 1
+    IsEnabled: 1

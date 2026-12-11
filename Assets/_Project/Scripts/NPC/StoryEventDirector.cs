@@ -802,17 +802,48 @@ public class StoryEventDirector : MonoBehaviour
         }
     }
 
-    /// <summary>在故事場景中等待玩家去找吸菸者時，讓求助 NPC（例：小男孩）跟著玩家一起走。</summary>
+    /// <summary>在故事場景中等待玩家去找吸菸者時，讓求助 NPC（例：小男孩、老奶奶）跟著玩家一起走（鎖定地面高度不沉入地底）。</summary>
     private IEnumerator HelperFollowPlayerRoutine(GameObject helperNpc, Func<bool> stopCondition)
     {
-        CharacterController cc = helperNpc != null ? helperNpc.GetComponent<CharacterController>() : null;
+        if (helperNpc == null) yield break;
+
+        CharacterController cc = helperNpc.GetComponent<CharacterController>();
+        float fixedY = helperNpc.transform.position.y;
+
         while (!stopCondition() && helperNpc != null && player != null)
         {
             Vector3 to = player.position - helperNpc.transform.position;
             to.y = 0f;
-            if (to.magnitude > 1.8f && cc != null && cc.enabled)
+            if (to.magnitude > 1.8f)
             {
-                MoveNpc(cc, helperNpc.transform, to, 4.2f);
+                Vector3 step = to.normalized * (4.2f * Time.deltaTime);
+                if (cc != null && cc.enabled)
+                {
+                    cc.Move(step);
+                }
+                else
+                {
+                    helperNpc.transform.position += step;
+                }
+
+                // 鎖定在原本站立的地面高度，避免圓柱體 NPC 被重力壓進地板
+                Vector3 pos = helperNpc.transform.position;
+                if (Mathf.Abs(pos.y - fixedY) > 0.001f)
+                {
+                    bool hadCc = cc != null && cc.enabled;
+                    if (hadCc) cc.enabled = false;
+                    pos.y = fixedY;
+                    helperNpc.transform.position = pos;
+                    if (hadCc) cc.enabled = true;
+                }
+
+                if (to.sqrMagnitude > 0.0001f)
+                {
+                    helperNpc.transform.rotation = Quaternion.Slerp(
+                        helperNpc.transform.rotation,
+                        Quaternion.LookRotation(to),
+                        Time.deltaTime * 10f);
+                }
             }
             yield return null;
         }

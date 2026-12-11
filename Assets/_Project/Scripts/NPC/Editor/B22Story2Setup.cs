@@ -186,7 +186,9 @@ public static class B22Story2Setup
             // 10. 第四段：顯示就診紀錄畫面（接 C19，滑鼠點擊關閉）
             new StoryStep
             {
-                Type = StoryStepType.MedicalRecord
+                Type = StoryStepType.MedicalRecord,
+                Record = AssetDatabase.LoadAssetAtPath<ScriptableObject>(
+                    "Assets/_Project/ScriptableObjects/C1826/MedicalRecord_Fictional.asset")
             },
 
             // 11. 第四段：看完就診紀錄後的對話（5 句）

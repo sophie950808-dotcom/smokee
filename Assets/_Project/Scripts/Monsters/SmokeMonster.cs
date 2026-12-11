@@ -69,6 +69,9 @@ public class SmokeMonster : MonoBehaviour, IHittable
     [Header("煙霧粒子元件")]
     public ParticleSystem smokeParticles;
 
+    [Header("B27 擊敗自訂粒子（留空時自動使用內建灰白煙霧＋淡綠白淨化微光）")]
+    [SerializeField] private GameObject defeatVfxPrefab;
+
     private static readonly List<SmokeMonster> allMonsters = new List<SmokeMonster>();
     public static IReadOnlyList<SmokeMonster> All => allMonsters;
     public MonsterSize Size => size;
@@ -80,6 +83,8 @@ public class SmokeMonster : MonoBehaviour, IHittable
     private bool isDead = false;
     private SmokeSource smokeSource;
     private CharacterController characterController;
+    private Vector3 initialScale;
+    private Coroutine hitAnimRoutine;
 
     private Vector3 spawnPoint;
     private Vector3 currentTarget;
@@ -89,6 +94,7 @@ public class SmokeMonster : MonoBehaviour, IHittable
     {
         smokeSource = GetComponent<SmokeSource>();
         hitsRequired = 3;
+        initialScale = transform.localScale;
 
         SetupController();
         SnapToGround();
@@ -276,7 +282,7 @@ public class SmokeMonster : MonoBehaviour, IHittable
         // I3／B24：拒絕幫忙中「打不掉」改看 A 的 SmokeSource（INTERFACES 第 17、26 節）
         if (smokeSource != null && smokeSource.IsIndestructible)
         {
-            StartCoroutine(HitFlashEffect());
+            PlayHitAnim(blocked: true);
             if (Time.unscaledTime - lastIndestructibleToastTime >= 1.5f)
             {
                 lastIndestructibleToastTime = Time.unscaledTime;
@@ -287,17 +293,45 @@ public class SmokeMonster : MonoBehaviour, IHittable
 
         currentHits += Mathf.Max(1, hitCount);
         Debug.Log($"[菸怪受擊] {gameObject.name} ({currentHits}/{hitsRequired})");
-        StartCoroutine(HitFlashEffect());
+        PlayHitAnim(blocked: false);
 
         if (currentHits >= hitsRequired) Die();
     }
 
-    private IEnumerator HitFlashEffect()
+    private void PlayHitAnim(bool blocked)
     {
-        Vector3 baseScale = transform.localScale;
-        transform.localScale = baseScale * 1.15f;
+        if (hitAnimRoutine != null)
+        {
+            StopCoroutine(hitAnimRoutine);
+            transform.localScale = initialScale;
+        }
+        hitAnimRoutine = StartCoroutine(blocked ? BlockedShakeRoutine() : HitPunchRoutine());
+    }
+
+    private IEnumerator HitPunchRoutine()
+    {
+        transform.localScale = initialScale * 1.15f;
         yield return new WaitForSeconds(0.08f);
-        transform.localScale = baseScale;
+        transform.localScale = initialScale;
+        hitAnimRoutine = null;
+    }
+
+    private IEnumerator BlockedShakeRoutine()
+    {
+        float t = 0f;
+        const float duration = 0.14f;
+        while (t < duration)
+        {
+            t += Time.deltaTime;
+            float wave = Mathf.Sin(t * 75f) * 0.06f * (1f - t / duration);
+            transform.localScale = new Vector3(
+                initialScale.x * (1f + wave),
+                initialScale.y * (1f - wave),
+                initialScale.z * (1f + wave));
+            yield return null;
+        }
+        transform.localScale = initialScale;
+        hitAnimRoutine = null;
     }
 
     private void Die()
@@ -307,6 +341,23 @@ public class SmokeMonster : MonoBehaviour, IHittable
 
         int units = GameManager.Instance != null ? GameManager.Instance.GetMonsterUnits(group) : 0;
         Debug.Log($"[菸怪消散] {gameObject.name}（{group}）被消滅！淨化進度 +{units}（1000 = 100%）");
+
+        if (hitAnimRoutine != null)
+        {
+            StopCoroutine(hitAnimRoutine);
+            hitAnimRoutine = null;
+        }
+
+        // B27：擊敗消散特效（灰白煙霧散開＋淡綠／白色淨化微光）
+        if (defeatVfxPrefab != null)
+        {
+            GameObject vfx = Instantiate(defeatVfxPrefab, transform.position + Vector3.up * 0.45f, Quaternion.identity);
+            Destroy(vfx, 2f);
+        }
+        else
+        {
+            HitVfxSpawner.SpawnDefeatBurst(transform.position);
+        }
 
         if (smokeParticles != null) smokeParticles.Stop();
         if (smokeSource != null)
@@ -324,7 +375,23 @@ public class SmokeMonster : MonoBehaviour, IHittable
             GameManager.Instance.AddMonsterPurification(group);
 
         OnAnyDefeated?.Invoke(this);
-        Destroy(gameObject, 0.8f);
+        StartCoroutine(ShrinkAndVanishRoutine());
+    }
+
+    private IEnumerator ShrinkAndVanishRoutine()
+    {
+        Vector3 startScale = transform.localScale;
+        float t = 0f;
+        const float duration = 0.22f;
+        while (t < duration)
+        {
+            t += Time.deltaTime;
+            float k = 1f - Mathf.Clamp01(t / duration);
+            transform.localScale = startScale * (k * k);
+            yield return null;
+        }
+        transform.localScale = Vector3.zero;
+        Destroy(gameObject, 0.4f);
     }
 
     private void OnDrawGizmosSelected()

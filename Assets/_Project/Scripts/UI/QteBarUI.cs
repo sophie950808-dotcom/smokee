@@ -25,6 +25,8 @@ public sealed class QteBarUI : MonoBehaviour
     private static Sprite _outerRingSprite;
     private static Sprite _innerRingSprite;
     private bool _ringInitialized;
+    private Image[] _comboTiles;
+    private TMP_Text[] _comboLabels;
 
     private void Awake()
     {
@@ -54,8 +56,24 @@ public sealed class QteBarUI : MonoBehaviour
         float pressRatio = Mathf.Clamp01((float)npc.QtePresses / Mathf.Max(1, npc.QteRequired));
         float timeRatio = Mathf.Clamp01(npc.QteTimeRemaining / Mathf.Max(0.001f, npc.QteDuration));
 
-        if (_title) _title.text = npc.DisplayName + "｜連打 E 捏熄菸蒂";
-        if (_pressText) _pressText.text = npc.QtePresses + " / " + npc.QteRequired;
+        var combo = npc.QteComboLabels;
+        bool hasCombo = combo != null && combo.Count > 0;
+        if (_title)
+        {
+            _title.text = npc.QteJustMissed
+                ? npc.DisplayName + "｜按錯了！重新依序按下"
+                : hasCombo
+                    ? npc.DisplayName + "｜依序按下按鍵掐熄菸頭"
+                    : npc.DisplayName + "｜連打 E 捏熄菸蒂";
+        }
+
+        if (_pressText)
+        {
+            _pressText.gameObject.SetActive(!hasCombo);
+            if (!hasCombo) _pressText.text = npc.QtePresses + " / " + npc.QteRequired;
+        }
+
+        RefreshComboTiles(npc);
         if (_timeText) _timeText.text = "剩餘 " + Mathf.Max(0f, npc.QteTimeRemaining).ToString("F1") + " 秒";
 
         if (_pressFill)
@@ -79,6 +97,105 @@ public sealed class QteBarUI : MonoBehaviour
         if (_timeFill) _timeFill.fillAmount = 0f;
         if (_pressText) _pressText.text = string.Empty;
         if (_timeText) _timeText.text = string.Empty;
+        if (_comboTiles != null)
+        {
+            for (int i = 0; i < _comboTiles.Length; i++)
+            {
+                if (_comboTiles[i]) _comboTiles[i].gameObject.SetActive(false);
+            }
+        }
+    }
+
+    private void EnsureComboTiles()
+    {
+        if (_comboTiles != null || _panel == null) return;
+        const int count = 3;
+        _comboTiles = new Image[count];
+        _comboLabels = new TMP_Text[count];
+        TMP_FontAsset sharedFont = _title != null ? _title.font : (_pressText != null ? _pressText.font : null);
+
+        for (int i = 0; i < count; i++)
+        {
+            GameObject tileGo = new GameObject("ComboTile_" + i, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            tileGo.transform.SetParent(_panel.transform, false);
+            RectTransform rt = tileGo.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = new Vector2((i - 1) * 86f, -6f);
+            rt.sizeDelta = new Vector2(68f, 68f);
+
+            Image bg = tileGo.GetComponent<Image>();
+            bg.color = new Color(0.16f, 0.21f, 0.27f, 0.95f);
+            bg.raycastTarget = false;
+            _comboTiles[i] = bg;
+
+            GameObject textGo = new GameObject("KeyLabel", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+            textGo.transform.SetParent(tileGo.transform, false);
+            RectTransform trt = textGo.GetComponent<RectTransform>();
+            trt.anchorMin = Vector2.zero;
+            trt.anchorMax = Vector2.one;
+            trt.offsetMin = Vector2.zero;
+            trt.offsetMax = Vector2.zero;
+
+            TextMeshProUGUI label = textGo.GetComponent<TextMeshProUGUI>();
+            if (sharedFont != null) label.font = sharedFont;
+            label.alignment = TextAlignmentOptions.Center;
+            label.fontStyle = FontStyles.Bold;
+            label.fontSize = 34f;
+            label.color = Color.white;
+            label.raycastTarget = false;
+            _comboLabels[i] = label;
+
+            tileGo.SetActive(false);
+        }
+    }
+
+    private void RefreshComboTiles(SmokerNPC npc)
+    {
+        EnsureComboTiles();
+        if (_comboTiles == null) return;
+
+        var combo = npc.QteComboLabels;
+        bool hasCombo = combo != null && combo.Count > 0;
+        for (int i = 0; i < _comboTiles.Length; i++)
+        {
+            if (!hasCombo || i >= combo.Count)
+            {
+                _comboTiles[i].gameObject.SetActive(false);
+                continue;
+            }
+
+            _comboTiles[i].gameObject.SetActive(true);
+            _comboTiles[i].transform.SetAsLastSibling();
+
+            bool done = i < npc.QtePresses;
+            bool current = i == npc.QtePresses;
+
+            if (done)
+            {
+                _comboTiles[i].color = new Color(0.20f, 0.72f, 0.40f, 0.98f);
+                _comboTiles[i].rectTransform.localScale = Vector3.one;
+                _comboLabels[i].text = "✓";
+                _comboLabels[i].color = Color.white;
+            }
+            else if (current)
+            {
+                _comboTiles[i].color = npc.QteJustMissed
+                    ? new Color(0.88f, 0.25f, 0.25f, 0.98f)
+                    : new Color(0.95f, 0.76f, 0.20f, 0.98f);
+                _comboTiles[i].rectTransform.localScale = Vector3.one * 1.18f;
+                _comboLabels[i].text = combo[i];
+                _comboLabels[i].color = npc.QteJustMissed ? Color.white : new Color(0.08f, 0.10f, 0.14f, 1f);
+            }
+            else
+            {
+                _comboTiles[i].color = new Color(0.16f, 0.21f, 0.27f, 0.92f);
+                _comboTiles[i].rectTransform.localScale = Vector3.one;
+                _comboLabels[i].text = combo[i];
+                _comboLabels[i].color = new Color(0.75f, 0.80f, 0.86f, 1f);
+            }
+        }
     }
 
     private void OnDisable()
@@ -102,12 +219,12 @@ public sealed class QteBarUI : MonoBehaviour
             RectTransform panelRect = _panel.GetComponent<RectTransform>();
             if (panelRect != null)
             {
-                panelRect.sizeDelta = new Vector2(280f, 300f);
+                panelRect.sizeDelta = new Vector2(360f, 300f);
             }
             Image panelBg = _panel.GetComponent<Image>();
             if (panelBg != null)
             {
-                panelBg.color = new Color(0.08f, 0.1f, 0.14f, 0.72f);
+                panelBg.color = new Color(0.08f, 0.1f, 0.14f, 0.80f);
             }
         }
 
@@ -137,6 +254,8 @@ public sealed class QteBarUI : MonoBehaviour
             _pressText.fontSize = 28f;
             _pressText.transform.SetAsLastSibling();
         }
+
+        EnsureComboTiles();
 
         if (_timeText != null)
         {
