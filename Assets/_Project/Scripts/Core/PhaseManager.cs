@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 /// <summary>
 /// 整局流程的導演：新手教學 → 第一階段 → 三個故事事件（20 秒空檔、拒絕幫忙）→ 寶箱 → BOSS → 結局。
@@ -12,6 +13,8 @@ using UnityEngine;
 /// 【A17】寶箱 → 第三階段；沒有人接登場演出／規則視窗時自動跳過；快照記下背包道具。
 /// 【A24 完成】淨化改故事完成制（每段 +100，只加一次）；菸怪淨化值改由 GameManager 依類別決定；
 ///        空檔 20 秒（_storyGapSeconds），空檔菸怪清完提前結束（B 的生成器呼叫 NotifyEventGapMonstersCleared）。
+/// 【A27 完成】取消規則介紹視窗：登場演出結束（或 B16 還沒接上）→ 直接開戰（OnBossFightStarted 只觸發一次）；
+///        重新挑戰時登場動畫可以「按左鍵跳過」（StartPhase3(isRetry: true)，A19 呼叫）。
 /// </summary>
 public class PhaseManager : MonoBehaviour
 {
@@ -27,8 +30,11 @@ public class PhaseManager : MonoBehaviour
     /// <summary>目前這個故事事件進行到哪裡。</summary>
     private enum EventStage { None, Requested, Refused, InProgress, Completed }
 
-    /// <summary>第三階段 BOSS 戰的開場進行到哪裡（登場演出 → 規則視窗 → 戰鬥）。</summary>
-    private enum BossFlowStage { None, Intro, Rules, Fight }
+    /// <summary>第三階段 BOSS 戰的開場進行到哪裡（3.0：登場演出 → 戰鬥，沒有規則視窗）。</summary>
+    private enum BossFlowStage { None, Intro, Fight }
+
+    /// <summary>跳過登場時鎖住操作一幀用的 key（避免跳過的那一下左鍵變成攻擊）。</summary>
+    private const string BossIntroSkipLockKey = "BossIntroSkip";
 
     // A24：各類菸怪的淨化值搬到 GameManager 的 Inspector（類別制，GameManager.GetMonsterUnits）
 
@@ -75,6 +81,13 @@ public class PhaseManager : MonoBehaviour
     [Tooltip("拿到藏寶圖後的任務提示")]
     [SerializeField] private string _treasureMapHint = "到吸菸室旁的寶箱看看";
 
+    [Header("BOSS 登場跳過（A27，只有重新挑戰時）")]
+    [Tooltip("C 的跳過提示還沒接上（沒有人監聽 OnBossIntroSkipHintChanged）時，用 Toast 暫代顯示的文字")]
+    [SerializeField] private string _bossIntroSkipHint = "按左鍵跳過";
+
+    [Tooltip("暫代用的 Toast 顯示幾秒")]
+    [SerializeField] private float _bossIntroSkipToastSeconds = 4f;
+
     private GamePhase _currentPhase = GamePhase.Opening;
     private int _currentEventIndex = -1;
     private EventStage _eventStage = EventStage.None;
@@ -83,9 +96,16 @@ public class PhaseManager : MonoBehaviour
     private float _eventGapRemaining = 0f;
     private bool _isHelpRefused = false;
     private bool _isWaitingRefusalLine = false;
+    private float _refusalElapsed = 0f;
     private float _fallbackLineRemaining = -1f;
     private bool _hasTreasureMap = false;
     private BossFlowStage _bossFlowStage = BossFlowStage.None;
+    // A27：這次登場能不能按左鍵跳過（只有重新挑戰、而且有登場演出時）
+    private bool _isBossIntroSkippable = false;
+    private bool _isSkipHintShown = false;
+    private bool _wasBossIntroSkipped = false;
+    private bool _isSkipLockHeld = false;
+    private int _skipLockFrame = -1;
     private readonly bool[] _milestoneReached = new bool[MilestonePercents.Length];
     // A24：每段故事是否已經加過「故事完成」的淨化值（每段只加一次）
     private readonly bool[] _storyRewarded = new bool[StoryEventCount];
@@ -143,8 +163,17 @@ public class PhaseManager : MonoBehaviour
     /// <summary>【開發者工具用】是否正在等 NPC 講完拒絕台詞（講完才顯示警告）。</summary>
     public bool IsWaitingRefusalLine => _isWaitingRefusalLine;
 
+    /// <summary>【開發者工具用】A25：這次拒絕已經持續幾秒（中斷、暫停時不算；再拒絕一次不重算；沒有拒絕時 0）。</summary>
+    public float RefusalElapsedSeconds => _refusalElapsed;
+
     /// <summary>是否已經拿到藏寶圖（事件三完成）。</summary>
     public bool HasTreasureMap => _hasTreasureMap;
+
+    /// <summary>
+    /// （A27）現在的 BOSS 登場動畫能不能按左鍵跳過。
+    /// 只有「從第三階段重新挑戰」時、登場動畫播放中才是 true（第一次進入第三階段不能跳過）。
+    /// </summary>
+    public bool IsBossIntroSkippable => _isBossIntroSkippable && _bossFlowStage == BossFlowStage.Intro;
 
     /// <summary>階段改變時觸發。參數：新階段。HUD、小地圖、B 的菸怪生成、BOSS 監聽。</summary>
     public event Action<GamePhase> OnPhaseChanged;
@@ -177,9 +206,24 @@ public class PhaseManager : MonoBehaviour
     /// <summary>要播 BOSS 登場動畫時觸發（進入第三階段時；重新挑戰時也會再觸發）。B 監聽。</summary>
     public event Action OnBossIntroRequested;
 
-    /// <summary>BOSS 登場演出播完、要顯示第三階段規則介紹視窗時觸發。C 的 RulesIntroWindow 監聽。</summary>
-    [Obsolete("3.0 取消規則介紹視窗，BOSS 登場後直接開戰。BOSS 血條請改聽 OnPhaseChanged(Phase3)／OnBossFightStarted。A27 之後刪除。")]
+    /// <summary>（已取消）以前用來顯示第三階段規則介紹視窗。A27 起不會再觸發，只保留名稱讓 C 的舊程式能編譯。</summary>
+    [Obsolete("3.0 取消規則介紹視窗，A27 起不再觸發。BOSS 血條請改聽 OnPhaseChanged(Phase3)；快捷欄聽 OnBossFightStarted。I5 刪除。")]
+#pragma warning disable 67 // A27 起永遠不觸發
     public event Action OnRulesIntroRequested;
+#pragma warning restore 67
+
+    /// <summary>
+    /// （A27）「按左鍵跳過」提示要顯示（true）或隱藏（false）時觸發。只有重新挑戰時的登場動畫會出現。
+    /// C 監聽，在畫面右下角顯示「按左鍵跳過」。沒有人監聽時 A 暫時用 Toast 顯示。
+    /// </summary>
+    public event Action<bool> OnBossIntroSkipHintChanged;
+
+    /// <summary>
+    /// （A27）玩家按左鍵跳過登場動畫時觸發（緊接著就是 OnBossFightStarted）。
+    /// B16 監聽：立刻停止動畫、把 BOSS 和吸菸者放到動畫結束的位置、放開自己的 "Cutscene" 鎖。
+    /// 跳過時 B 不用再呼叫 NotifyBossIntroFinished()（呼叫了也會被忽略）。
+    /// </summary>
+    public event Action OnBossIntroSkipped;
 
     /// <summary>
     /// （3.0）故事狀態改變時觸發。參數：故事編號 0/1/2、新狀態。
@@ -188,7 +232,10 @@ public class PhaseManager : MonoBehaviour
     /// </summary>
     public event Action<int, StoryState> OnStoryStateChanged;
 
-    /// <summary>規則視窗關掉、BOSS 戰正式開始時觸發（接著 BossController.StartFight）。C 的 BOSS 血條顯示。</summary>
+    /// <summary>
+    /// （3.0）BOSS 戰正式開始時觸發，每場只觸發一次：登場動畫結束（或被跳過、或沒有登場動畫）後直接開戰。
+    /// C 的快捷欄從下方滑入、BossHintDirector 開始計時；緊接著 BossController.StartFight()。
+    /// </summary>
     public event Action OnBossFightStarted;
 
     /// <summary>BOSS 被打倒、要播結局動畫時觸發。B 監聽，播完呼叫 NotifyEndingFinished()。</summary>
@@ -264,6 +311,12 @@ public class PhaseManager : MonoBehaviour
 
     private void Update()
     {
+        if (Instance == this)
+        {
+            UpdateBossIntroSkip();
+            UpdateRefusalElapsed();
+        }
+
         if (Instance != this || (!_isInEventGap && _fallbackLineRemaining <= 0f))
         {
             return;
@@ -506,33 +559,32 @@ public class PhaseManager : MonoBehaviour
         }
     }
 
-    /// <summary>【B 的 BOSS 登場演出呼叫】登場動畫播完時 → 觸發 OnRulesIntroRequested（C 顯示規則視窗）。只在第三階段登場中有效。</summary>
+    /// <summary>【B 的 BOSS 登場演出呼叫】登場動畫播完時 → 直接開始 BOSS 戰（3.0 沒有規則視窗）。只在第三階段登場中有效。</summary>
     public void NotifyBossIntroFinished()
     {
+        if (_wasBossIntroSkipped && _bossFlowStage == BossFlowStage.Fight)
+        {
+            // 玩家已經按左鍵跳過、BOSS 戰已經開始：B 的動畫結束回報不用再處理
+            return;
+        }
         if (_currentPhase != GamePhase.Phase3 || _bossFlowStage != BossFlowStage.Intro)
         {
             Debug.LogWarning("[PhaseManager] 不在 BOSS 登場中（階段 " + _currentPhase + "，" + _bossFlowStage + "），NotifyBossIntroFinished 已忽略。", this);
             return;
         }
 
-        RequestRulesIntro();
-    }
-
-    /// <summary>【C 的 RulesIntroWindow 呼叫】玩家點擊關掉規則介紹視窗時 → BOSS 戰開始。只在規則視窗顯示中有效。</summary>
-    [Obsolete("3.0 取消規則介紹視窗（C23 刪除 RulesIntroWindow），A27 之後刪除。")]
-    public void NotifyRulesIntroClosed()
-    {
-        if (_currentPhase != GamePhase.Phase3 || _bossFlowStage != BossFlowStage.Rules)
-        {
-            Debug.LogWarning("[PhaseManager] 規則視窗不在顯示中（階段 " + _currentPhase + "，" + _bossFlowStage + "），NotifyRulesIntroClosed 已忽略。", this);
-            return;
-        }
-
         StartBossFight();
     }
 
+    /// <summary>（已取消）以前由 C 的 RulesIntroWindow 呼叫。A27 起沒有作用，只印一行 Log。</summary>
+    [Obsolete("3.0 取消規則介紹視窗（C23 刪除 RulesIntroWindow），A27 起沒有作用。I5 刪除。")]
+    public void NotifyRulesIntroClosed()
+    {
+        Debug.Log("[PhaseManager] 3.0 已取消規則介紹視窗，NotifyRulesIntroClosed 沒有作用（BOSS 登場後會直接開戰）。", this);
+    }
+
     /// <summary>
-    /// 【只給 A 的 DevTools】跳過登場演出與規則視窗，直接開始 BOSS 戰。只在第三階段、BOSS 戰還沒開始時有效。
+    /// 【只給 A 的 DevTools】跳過登場演出，直接開始 BOSS 戰。只在第三階段、BOSS 登場中（戰鬥還沒開始）時有效。
     /// </summary>
     public void DevStartBossFight()
     {
@@ -541,15 +593,14 @@ public class PhaseManager : MonoBehaviour
         {
             return;
         }
-        if (_currentPhase != GamePhase.Phase3
-            || (_bossFlowStage != BossFlowStage.Intro && _bossFlowStage != BossFlowStage.Rules))
+        if (_currentPhase != GamePhase.Phase3 || _bossFlowStage != BossFlowStage.Intro)
         {
             Debug.Log("[PhaseManager] 開發者開始 BOSS 戰：要先進入第三階段（按 2），而且 BOSS 戰還沒開始（目前 "
                       + _currentPhase + "，" + _bossFlowStage + "）。", this);
             return;
         }
 
-        Debug.Log("[PhaseManager] 開發者開始 BOSS 戰（跳過登場演出與規則視窗）。", this);
+        Debug.Log("[PhaseManager] 開發者開始 BOSS 戰（跳過登場演出）。", this);
         StartBossFight();
     }
 
@@ -646,7 +697,7 @@ public class PhaseManager : MonoBehaviour
 
     /// <summary>
     /// 【只給 A 的 DevTools】直接開始／結束拒絕幫忙狀態（不檢查事件順序）。
-    /// 和真的拒絕一樣：IsHelpRefused、任務提示、OnHelpRefusedChanged、煙霧擴大與無法消除。
+    /// 和真的拒絕一樣：IsHelpRefused、OnHelpRefusedChanged、NPC 台詞與警告、全城暴露值上升、補生成菸怪、菸怪無法消除（A25：煙霧範圍不擴大）。
     /// 只在遊戲進行中、第三階段以前有效。
     /// </summary>
     public void DevSetRefusal(bool refused)
@@ -779,6 +830,23 @@ public class PhaseManager : MonoBehaviour
         EndEventGap();
     }
 
+    /// <summary>A25：拒絕中、遊戲進行中、沒有中斷時，累加拒絕持續秒數（和暴露值的停止條件一致）。</summary>
+    private void UpdateRefusalElapsed()
+    {
+        if (!_isHelpRefused)
+        {
+            return;
+        }
+
+        GameManager gameManager = GameManager.Instance;
+        if (gameManager == null || gameManager.State != GameState.Playing || gameManager.IsTimerPaused)
+        {
+            return;
+        }
+
+        _refusalElapsed += Time.deltaTime;
+    }
+
     private void SetHelpRefused(bool refused)
     {
         if (_isHelpRefused == refused)
@@ -788,8 +856,12 @@ public class PhaseManager : MonoBehaviour
 
         _isHelpRefused = refused;
 
-        // 【A15】拒絕開始：整張地圖的菸怪無法消除（煙霧半徑不擴大，倍率固定 1）；結束：全部恢復可以消除
-        SmokeSource.SetRefusalState(refused, 1f);
+        // 【A15／A25】拒絕開始：整張地圖的菸怪無法消除（煙霧半徑不擴大）；結束：全部恢復可以消除。
+        // 全城暴露值上升由 ExposureSystem 讀 IsHelpRefused 處理。
+        SmokeSource.SetRefusalState(refused);
+
+        // A25：拒絕持續秒數（開發者工具用）。開始時從 0 算，結束時歸零；再拒絕一次不會走到這裡，所以不重算
+        _refusalElapsed = 0f;
 
         if (!refused)
         {
@@ -859,8 +931,11 @@ public class PhaseManager : MonoBehaviour
         OnTreasureMapObtained?.Invoke();
     }
 
-    /// <summary>進入第三階段的共用流程（寶箱、開發者跳關）。</summary>
-    private void StartPhase3()
+    /// <summary>
+    /// 進入第三階段的共用流程（寶箱、開發者跳關；A19 重新挑戰）。
+    /// isRetry = true（【A19】從第三階段重新挑戰時傳入）：照樣播登場動畫，但玩家可以按左鍵跳過。
+    /// </summary>
+    private void StartPhase3(bool isRetry = false)
     {
         GameManager gameManager = GameManager.Instance;
         if (gameManager == null)
@@ -910,6 +985,8 @@ public class PhaseManager : MonoBehaviour
         SetPhase(GamePhase.Phase3);
 
         _bossFlowStage = BossFlowStage.Intro;
+        _wasBossIntroSkipped = false;
+        _isBossIntroSkippable = false;
         BossController boss = BossController.Instance;
         if (boss != null)
         {
@@ -920,40 +997,110 @@ public class PhaseManager : MonoBehaviour
             Debug.LogWarning("[PhaseManager] 場景裡沒有 BossController（Boss.prefab），BOSS 戰無法進行。", this);
         }
 
-        // 沒有人播登場演出（B16 還沒接）→ 直接跳到規則視窗。B 監聽後就會改成等 NotifyBossIntroFinished()
+        // 沒有人播登場演出（B16 還沒接）→ 直接開戰。B 監聽後就會改成等 NotifyBossIntroFinished()
         if (OnBossIntroRequested == null)
         {
-            Debug.Log("[PhaseManager] 沒有 BOSS 登場演出（沒有人監聽 OnBossIntroRequested），跳過。", this);
-            RequestRulesIntro();
+            Debug.Log("[PhaseManager] （BOSS 登場動畫 B16 尚未接上，已跳過）", this);
+            StartBossFight();
             return;
+        }
+
+        // A27：重新挑戰時可以按左鍵跳過登場（第一次進入不能跳過）
+        if (isRetry)
+        {
+            _isBossIntroSkippable = true;
+            SetSkipHintShown(true);
         }
         OnBossIntroRequested.Invoke();
     }
 
     /// <summary>
-    /// 登場演出結束（或沒有演出）→ 顯示規則介紹視窗。
-    /// 沒有人顯示視窗（C 的 RulesIntroWindow 還沒接）時直接開始 BOSS 戰。
+    /// （A27）重新挑戰的登場中：玩家按左鍵 → 跳過登場、直接開戰。
+    /// 另外負責在下一幀放開「跳過那一下」的操作鎖。
     /// </summary>
-    private void RequestRulesIntro()
+    private void UpdateBossIntroSkip()
     {
-        _bossFlowStage = BossFlowStage.Rules;
-#pragma warning disable 618 // 舊規則視窗流程，A27 移除
-        if (OnRulesIntroRequested == null)
+        if (_isSkipLockHeld && Time.frameCount > _skipLockFrame)
         {
-            Debug.Log("[PhaseManager] 沒有規則介紹視窗（沒有人監聽 OnRulesIntroRequested），直接開始 BOSS 戰。", this);
-            StartBossFight();
+            _isSkipLockHeld = false;
+            SetSkipControlLock(false);
+        }
+
+        if (!IsBossIntroSkippable)
+        {
             return;
         }
-        OnRulesIntroRequested.Invoke();
-#pragma warning restore 618
+
+        // 暫停選單開著時不能跳過（登場動畫本身的「暫停計時」不影響）
+        GameManager gameManager = GameManager.Instance;
+        if (gameManager == null || gameManager.State != GameState.Playing)
+        {
+            return;
+        }
+
+        Mouse mouse = Mouse.current;
+        if (mouse == null || !mouse.leftButton.wasPressedThisFrame)
+        {
+            return;
+        }
+
+        Debug.Log("[PhaseManager] 玩家按左鍵跳過 BOSS 登場動畫。", this);
+        _wasBossIntroSkipped = true;
+
+        // 鎖住操作一幀：B 放開 "Cutscene" 鎖後，同一幀的這一下左鍵不會變成攻擊
+        _isSkipLockHeld = true;
+        _skipLockFrame = Time.frameCount;
+        SetSkipControlLock(true);
+
+        OnBossIntroSkipped?.Invoke();
+        StartBossFight();
+    }
+
+    /// <summary>（A27）顯示／隱藏「按左鍵跳過」。C 還沒接上時，顯示改用 Toast 暫代。</summary>
+    private void SetSkipHintShown(bool shown)
+    {
+        if (_isSkipHintShown == shown)
+        {
+            return;
+        }
+        _isSkipHintShown = shown;
+
+        if (OnBossIntroSkipHintChanged == null)
+        {
+            if (shown)
+            {
+                Debug.Log("[PhaseManager] （跳過提示 UI 尚未接上，暫時用 Toast 顯示「" + _bossIntroSkipHint + "」）", this);
+                TaskHint.ShowToast(_bossIntroSkipHint, _bossIntroSkipToastSeconds);
+            }
+            return;
+        }
+        OnBossIntroSkipHintChanged.Invoke(shown);
+    }
+
+    private void SetSkipControlLock(bool locked)
+    {
+        PlayerController player = FindFirstObjectByType<PlayerController>();
+        if (player != null)
+        {
+            player.SetControlLock(BossIntroSkipLockKey, locked);
+        }
     }
 
     /// <summary>
-    /// BOSS 戰正式開始（規則視窗關掉、開發者按鍵）：OnBossFightStarted → BossController.StartFight() → 吸菸 NPC 開始抽菸（A16-2）。
+    /// BOSS 戰正式開始（登場動畫結束、被跳過、沒有登場動畫、開發者按鍵）：
+    /// OnBossFightStarted → BossController.StartFight() → 吸菸 NPC 開始抽菸（A16-2）。每場只會執行一次。
     /// </summary>
     private void StartBossFight()
     {
+        if (_bossFlowStage == BossFlowStage.Fight)
+        {
+            Debug.LogWarning("[PhaseManager] BOSS 戰已經開始了，不會再開始一次。", this);
+            return;
+        }
+
         _bossFlowStage = BossFlowStage.Fight;
+        _isBossIntroSkippable = false;
+        SetSkipHintShown(false);
         Debug.Log("[PhaseManager] BOSS 戰開始。", this);
         OnBossFightStarted?.Invoke();
 

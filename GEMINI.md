@@ -18,14 +18,14 @@
 
 ## 🆕 3.0（第三次檢核）B 要看的介面（A22，2026-12-07）— 先讀這段
 **這段和下面 2.x 的舊說明衝突時，以這段與 INTERFACES 3.0 為準。**
-- **INTERFACES 必看**：第 23 節（中斷狀態與 key）、24（序章：`RouteManager.HasSeenPrologue`／`MarkPrologueSeen()`）、**25（故事步驟序列，A 的提案，B 確認後再實作）**、**26（拒絕機制分工）**、27（`PlayerAttack.OnHitResolved`、`CameraShake.Shake`）、30（環境對話、B 的類別 3.0 變動）、31（三條流程）；參考 4（PhaseManager 3.0 改變）、12（`ItemRewards.Grant(type, onClosed)`）、20（舊介面表）
+- **INTERFACES 必看**：第 23 節（中斷狀態與 key）、24（序章：`RouteManager.HasSeenPrologue`／`MarkPrologueSeen()`）、**25（故事步驟序列，A 的提案，B 確認後再實作）**、**26（拒絕機制分工）**、27（`PlayerAttack.OnHitResolved`、`CameraShake.Shake`；✅A28 已開始觸發，GameScene 不用改）、30（環境對話、B 的類別 3.0 變動）、31（三條流程）；參考 4（PhaseManager 3.0 改變）、12（`ItemRewards.Grant(type, onClosed)`）、20（舊介面表）
 - **B 要和 A 確認的**：① 故事步驟序列（第 25 節的 `StoryEventData`／`StoryStep`／`StoryStepType`／`StoryChoiceOption`）② 拒絕機制分工（第 26 節：生成在 A，「打不動」回饋、淡出外觀、NPC 台詞與跟隨、場景設定在 B）
 - 規則（DECISIONS 3.0）：拒絕只在故事二、三；故事一選項 B 只改台詞（兩個選項都呼叫 `ReportEventAccepted(0)`）；故事二淡入淡出傳送；空檔 20 秒、空檔 2 隻清完呼叫 `PhaseManager.NotifyEventGapMonstersCleared()` 提前（拒絕補生成的不算）；故事一、二沒有菸怪；故事三 3 隻 `MonsterGroup.StoryEvent`（淨化 0）；取消規則介紹視窗
 - 序章、第一幕期間：`GameManager.SetInterrupted("Prologue", true)`、`PlayerController.SetControlLock("Prologue", true)`；看過序章後「重新開始」、接受路線暈倒都直接跳到選擇
 - 🆕A23 中斷狀態（INTERFACES 第 23 節）：過場物件可以掛 `InterruptWhileActive`（啟用就中斷、停用就解除）；傳送這種「協程裡某幾秒」的請直接呼叫 `SetInterrupted("Teleport", true／false)`（**StoryTeleporter 目前還沒申請，請補上**）。環境對話（B25）監聽 `GameManager.OnInterruptChanged(bool)`、讀 `IsInterrupted`。解除沒申請過的 key、同一個 key 中斷超過 60 秒，Console 會跳黃字
 - 選擇、旁白、小遊戲、就診紀錄、道具取得畫面都用 **C 的 UI**（ChoiceUI、NarrationUI、MiniGameHost、MedicalRecordUI；給道具用 `ItemRewards.Grant(type, onClosed)`）。C 的類別還沒合併前不要直接呼叫，先等 C 交空殼或用 INTERFACES 的名稱寫好、等合併後再編譯
 - 🆕A24 **菸怪改類別制（A 已代改 B 的 `SmokeMonster.cs`、`SmokeMonsterSpawner.cs`，經 A 同意，請 B 拉下來確認）**：`SmokeMonster` 有 `MonsterGroup Group`（Inspector 欄位 `group`，預設 `Tutorial` = 0 分），被打倒時呼叫 `GameManager.Instance.AddMonsterPurification(Group)`，**點數由 GameManager 依類別決定**（教學 0、第一階段 40、空檔 25、故事 0、拒絕補生成 0）。生成器只設定 `Group`，不要再寫點數；`PurificationUnits`、`ProgressValue` 已標 Obsolete。空檔：聽 `PhaseManager.OnEventGapStarted(gapIndex)` 生成 2 隻 `EventGap`，這 2 隻都打倒 → `NotifyEventGapMonstersCleared()`（已實作）。故事完成：傳送回街道後呼叫一次 `PhaseManager.ReportEventCompleted(n)`（A 加 100，重複呼叫會被忽略）。B20 請移除故事一、二的菸怪配置（`story1SpawnPoints`、`story2SpawnPoints` 與 Director 的 `SpawnStoryMonsters` 呼叫）；故事三 3 隻用 `StoryEvent`
-- `BossVisualFeedback` 自己跳的階段 Toast 改由 A 的 BossHintDirector 負責（I5 時確認刪除）
+- `BossVisualFeedback` 自己跳的階段 Toast 改由 A 的 BossHintDirector 負責（I5 時確認刪除）。A29 已完成：「大煙怪落地了！」「煙霧來源已切斷！」由 BossHintDirector 送給 C 的 DynamicHintUI；**GameScene 的 GameManager 物件要掛 BossHintDirector**（場景是 B 的，I5 時一起處理）
 - 標記 `[Obsolete]` 的東西（黃色警告）**不要自己刪**，等各自的刪除任務
 
 ## B 必須照著 docs/INTERFACES.md 實作的介面（2.x 舊說明，v3.1，A11 更新：2026-11-25）
@@ -57,7 +57,8 @@
     3. `AffectedByRefusal`：A 的 SmokeSource 看到同物件有 `SmokeMonster` 會自動設成 true，B 可以不設（Awake 設 true 也可以，不衝突）
     4. GameScene：在 GameManager 物件上加 `RefusalMonsterSpawner`，把 `SmokeMonster_Small.prefab` 拖進「菸怪 Prefab」
     5. 跟隨 NPC：監聽 `PhaseManager.OnRefusalNpcLine(事件編號, 台詞)`，讓 NPC 說這句（對話框或頭上文字），**講完一定要呼叫 `PhaseManager.Instance.NotifyRefusalNpcLineFinished()`**，A 才會顯示警告文字
-    6. 不要改 `SmokeSource` 的半徑或倍率來做外觀；煙霧不擴大，**不用**做粒子縮放
+    6. 不要改 `SmokeSource` 的半徑或倍率來做外觀；煙霧不擴大，**不用**做粒子縮放（🆕A25：`SmokeSource.RefusalMultiplier`、`SetRefusalState(bool, float)` 已標 Obsolete，B 本來就沒有用到，不用改）
+    7. 🆕A25：拒絕期間的暴露值規則（全城每秒 +2、不下降；在煙霧裡取煙霧速度與 +2 較大者；中斷時停）**全部在 A 的 ExposureSystem**，B 不用做任何事。「是否拒絕中」請讀 `PhaseManager.IsHelpRefused`／`OnHelpRefusedChanged`
   - 生成時機：監聽 `PhaseManager.OnPhaseChanged(Phase1)`（5 隻）、`OnEventGapStarted`（每次 2 隻）；故事地點 3 隻由故事事件生成
 - **開場**（B7）：`OpeningSequence` 監聽 `RouteManager.Instance.OnRouteChosen`
   - 接受路線：隨機一位路人演出，結束呼叫 `RouteManager.Instance.NotifyOpeningFinished()`（重新載入由 RouteManager 處理，**不要自己 `LoadScene`**）
@@ -78,7 +79,8 @@
   - （A14）**菸炮取消**：天上也吐同一種菸圈。菸圈特效接 `BossAttack.OnSmokeRingFired(起點, 方向)`；`OnCannonFired`／`OnCannonLanded` **A16-1 已刪除**。口嚼錠只清煙霧區、不清菸圈（`ClearableSmoke.OnCleared` 照樣觸發）
   - 🆕（A16-1）天上的菸圈沒打中、落到地面時留下 3 秒煙霧區：A 的 `SmokeZone.prefab` 裡巢狀 **`SmokeZoneVisual.prefab`（B）**，B 只改這個 Visual（暫時是深灰色圓盤，半徑 3 公尺，大小可讀根物件 `BossSmokeZone.Radius`）；落地瞬間的特效、音效接 `BossAttack.OnSmokeZoneSpawned(位置, 半徑, 秒數)`
   - （A14）BOSS 在地面、天上（A16-1）時根物件都會水平轉向玩家（紅色小方塊 `DevNose` 是 A 暫時標示正面用，不用理它，換正式模型後 A 會刪掉）：`BossVisual.prefab` 的模型正面請朝 +Z
-  - 監聽 `PhaseManager.OnBossIntroRequested` 播登場 → `PhaseManager.NotifyBossIntroFinished()`（重新挑戰會再播一次）
+  - 監聽 `PhaseManager.OnBossIntroRequested` 播登場 → `PhaseManager.NotifyBossIntroFinished()`（重新挑戰會再播一次）。（A27）登場後直接開戰，沒有規則視窗
+  - 🆕（A27）重新挑戰時玩家可以**按左鍵跳過**登場（左鍵由 A 讀，B 不要自己讀）：監聽 `PhaseManager.OnBossIntroSkipped` → 立刻停止動畫、把 BOSS 和吸菸者放到動畫結束的位置、放開自己的 `"Cutscene"` 鎖與鏡頭；跳過時**不用**再呼叫 `NotifyBossIntroFinished()`
   - 🆕（A16-2）**吸菸 NPC**：Prefab 在 `Assets/_Project/Prefabs/Smokers/`，4 位各一組：`SmokerNPC_Dad／FriendA／FriendB／Grandpa.prefab`（A）裡巢狀 **`SmokerNPCVisual_○○.prefab`（B，只改這 4 個 Visual）**
     - B13：把 4 個 `SmokerNPC_○○.prefab` 放進 GameScene 的街上（彼此距離 > 4 公尺，煙霧才不會重疊），或在各自 Inspector 的「街上位置」（`_streetPoint`）拖一個空物件。他們第一、二階段會自己藏起來，進入第三階段才出現
     - 動畫、特效：`SmokerNPC.OnBeganSmoking`（BOSS 戰開始時點菸）、`OnSnuffed`（菸被捏熄）
@@ -122,7 +124,7 @@
 | 12/10 | B24 | 拒絕機制新版（故事二、三）：NPC 台詞 → 警告 → 跟隨；菸怪「打不動」回饋、淡出外觀、場景設定。**補生成菸怪由 A 的 RefusalMonsterSpawner 負責**（INTERFACES 第 26 節） | B20、A25 |
 | 12/10 | I6 | 第一波新 Prefab 放進 GameScene | I5 |
 | 12/11 | B25 | AmbientDialogue＋AmbientDialogueManager（`Scripts/Ambient/`，INTERFACES 第 30 節）。**第一個 commit 先交資料類別**，C27 才能建資料 | A23 |
-| 12/11 | B27 | 菸怪受擊表現：閃白 0.1 秒、擊退 0.5 公尺、粒子、消散（監聽 `PlayerAttack.OnHitResolved`） | A28 |
+| 12/11 | B27 | 菸怪受擊表現：**粒子、消散**（監聽 `PlayerAttack.OnHitResolved`，只處理 `!info.IsBoss`）。**閃白與後退改由 A 的 `HitReaction` 做（DECISIONS 3.0-D27～D29），B 不用做**；BOSS 閃紅已由 A 代改停用（`BossVisualFeedback.HandleBossDamaged` 直接 return，程式保留，B 可決定要不要刪）。被擋下（`Blocked`）時 A 不閃白、不後退，B 的「打不動」回饋照舊（`Blocked` 為 true 是「打不動」；噴霧命中 `Source == Spray` 只會是 BOSS；最後一下時 `TargetComponent` 下一幀可能已刪除，先檢查 null）。頓幀、鏡頭震動由 A28 負責，B 不用做；BOSS 落地想震鏡頭可呼叫 `CameraShake.EnsureOnMainCamera()?.Shake(秒, 公尺)`。🆕A28：BOSS 被打中本體會後退、天上會在地圖內到處飛（地面光圈本來就跟著 BOSS 位置，不用改）；**GameScene 的 `PlayAreaWalls`（四面牆）請不要改名稱**，BOSS 用它決定飛行範圍（DECISIONS 3.0-D30～D32） | ✅A28 |
 | 12/11 | B14 | BOSS 正式外觀與模型、地面／天上動作 | — |
 | 12/12 | B26 | 街上配置四類環境 NPC（各至少 2 位） | B25 |
 | 12/12 | SND02 | 劇情音效：咳嗽、AI 短劇、奶奶哼歌（自製旋律）、車庫門、傳送 | — |

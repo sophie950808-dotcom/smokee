@@ -40,7 +40,7 @@ public static class ItemRewards
 
         if (OnItemPresentRequested == null)
         {
-            Debug.LogWarning("[ItemRewards] 沒有道具取得畫面在監聽 OnItemPresentRequested，直接繼續流程。");
+            Debug.Log("[ItemRewards] （道具取得畫面 C19 尚未接上，已跳過）道具：" + type);
             onClosed?.Invoke();
             return;
         }

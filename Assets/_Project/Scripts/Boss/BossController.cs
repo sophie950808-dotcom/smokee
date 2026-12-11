@@ -11,6 +11,10 @@ using UnityEngine;
 /// 【A14 完成】Inactive → Intro → Ground → Defeated。
 /// 【A16-1 完成】開打先在天上、天上 12 秒 ⇄ 地面 8 秒輪流（起飛、降落各 1.5 秒）、高度等級（血量每 25% 一級，回血會升回去）。
 /// 【A16-2 完成】最後一位吸菸 NPC 被捏熄 → Final（立刻降落、永久在地面）。【A19】重新挑戰重設。
+/// 【A28 完成】天上會在移動範圍內（PlayAreaWalls 圍出的範圍、離玩家 25 公尺內）到處飛，撞到建築就換方向（不穿過）；
+/// 平常面向飛行方向，發射菸圈前才轉向玩家。被玩家打中會真的後退（ApplyKnockback）。
+/// 降落（天上時間到、捏熄所有菸蒂進入 Final）時**先照原路飛回原點（開戰位置）再降落**；地面、Final 落地後不走動。
+/// 「地面位置」_groundPosition 現在代表 BOSS 目前的水平位置（高度固定在開戰時的地面高度，假設地面是平的）。
 /// </summary>
 public class BossController : MonoBehaviour
 {
@@ -52,6 +56,42 @@ public class BossController : MonoBehaviour
     [Tooltip("BOSS 戰中（地面、天上）每秒最多轉幾度面向玩家（只轉水平方向）")]
     [SerializeField] private float _turnSpeed = 360f;
 
+    [Header("（A28）移動範圍")]
+    [Tooltip("移動範圍：四面牆的父物件（裡面的碰撞體圍出範圍）。留空 = 自動找場景裡名叫 PlayAreaWalls 的物件")]
+    [SerializeField] private Transform _moveAreaRoot;
+
+    [Tooltip("從牆往內縮幾公尺（含牆的厚度）")]
+    [SerializeField] private float _moveAreaMargin = 5f;
+
+    [Tooltip("找不到牆時，以 BOSS 開戰位置為中心、半徑幾公尺內移動（例如 TestScene_A）")]
+    [SerializeField] private float _fallbackAreaRadius = 12f;
+
+    [Header("（A28）天上飛行")]
+    [Tooltip("天上的水平飛行速度（公尺／秒）【暫定】")]
+    [SerializeField] private float _skyMoveSpeed = 4f;
+
+    [Tooltip("挑下一個目標點時，離玩家最多幾公尺（也一定在移動範圍內）")]
+    [SerializeField] private float _skyTargetRadiusAroundPlayer = 25f;
+
+    [Tooltip("下一個目標點至少離目前位置幾公尺（太近看不出在飛）")]
+    [SerializeField] private float _skyTargetMinDistance = 5f;
+
+    [Tooltip("飛向同一個目標點最多幾秒，超過就換一個（避免卡住）")]
+    [SerializeField] private float _skyRetargetSeconds = 8f;
+
+    [Tooltip("發射菸圈前幾秒開始轉向玩家（其他時間面向飛行方向）")]
+    [SerializeField] private float _faceBeforeFireSeconds = 0.8f;
+
+    [Tooltip("降落前飛回原點的水平速度（公尺／秒）【暫定】")]
+    [SerializeField] private float _returnSpeed = 8f;
+
+    [Header("（A28）障礙物")]
+    [Tooltip("哪些 Layer 會擋住 BOSS（建築物、牆）。Trigger、玩家、菸怪、NPC（有 CharacterController 的）不會擋")]
+    [SerializeField] private LayerMask _obstacleMask = ~0;
+
+    [Tooltip("離地多高以下的東西不算障礙物（公尺），避免被人行道、路緣擋住")]
+    [SerializeField] private float _obstacleIgnoreBelow = 1f;
+
     private const string BossHintSource = "Boss";
     private const int LevelCount = 4;
 
@@ -70,6 +110,29 @@ public class BossController : MonoBehaviour
     private float _currentHeight = 0f;
     private float _targetHeight = 0f;
     private float _verticalSpeed = 0f;
+
+    // A28：移動範圍（長方形 = 牆；圓形 = 找不到牆時）、天上的目標點、面向
+    private bool _hasMoveArea;
+    private bool _moveAreaIsCircle;
+    private Vector2 _moveAreaMin;
+    private Vector2 _moveAreaMax;
+    private Vector3 _moveAreaCenter;
+    private string _moveAreaSource = "（還沒開戰）";
+    private bool _hasSkyTarget;
+    private Vector3 _skyTarget;
+    private float _skyTargetTimer;
+    private Vector3 _moveDirection;
+    private bool _lastMoveBlocked;
+
+    // A28：飛回原點。原點 = 開戰位置；_breadcrumbs = 從原點出發後每段直線的起點（第 0 個是原點），回程照原路走
+    private Vector3 _homePosition;
+    private readonly System.Collections.Generic.List<Vector3> _breadcrumbs = new System.Collections.Generic.List<Vector3>();
+    private const int MaxBreadcrumbs = 64;
+    private bool _isReturningHome;
+    private int _returnWaypoint = -1;
+    private bool _returnForceThrough;
+    private const float ObstacleSkin = 0.1f;
+    private readonly RaycastHit[] _obstacleHits = new RaycastHit[16];
 
     // 碰撞體、發射點的原始大小（體型縮放用）
     private float _baseColliderRadius;
@@ -102,6 +165,17 @@ public class BossController : MonoBehaviour
 
     /// <summary>是否正在起飛、降落或換高度。</summary>
     public bool IsMovingVertically => !Mathf.Approximately(_currentHeight, _targetHeight);
+
+    /// <summary>（A28）是否正在飛回原點（準備降落）。這段期間不揮拳；天上狀態時菸圈照常。</summary>
+    public bool IsReturningHome => _isReturningHome;
+
+    /// <summary>【開發者工具用】（A28）移動範圍的來源、天上的目標點、上一步有沒有撞到。</summary>
+    public string DevMovementText =>
+        "範圍：" + _moveAreaSource
+        + (_isReturningHome
+            ? "　【回原點中】經過點 " + _breadcrumbs.Count + (_returnForceThrough ? "（回不去，直接穿過）" : "")
+            : "　目標點：" + (_hasSkyTarget ? _skyTarget.ToString("F0") : "（無）"))
+        + (_lastMoveBlocked ? "　【剛撞到，換方向】" : "");
 
     /// <summary>BOSS 狀態改變時觸發。參數：新狀態。B 播起飛、降落、最終局面、倒下的動畫。</summary>
     public event Action<BossState> OnStateChanged;
@@ -243,7 +317,7 @@ public class BossController : MonoBehaviour
     }
 
     /// <summary>
-    /// 【只給 PhaseManager】規則視窗關掉後開始戰鬥：移到地面位置、開始冒煙、任務提示「捏熄吸菸者的菸，打倒大煙怪！」，
+    /// 【只給 PhaseManager】登場動畫結束（或被跳過、沒有登場動畫）後開始戰鬥（3.0 沒有規則視窗）：移到地面位置、開始冒煙、任務提示「捏熄吸菸者的菸，打倒大煙怪！」，
     /// 然後從地面起飛到天上（A16：開打先在天上）。只在 Intro 狀態有效。
     /// </summary>
     public void StartFight()
@@ -258,6 +332,9 @@ public class BossController : MonoBehaviour
         _currentHeight = 0f;
         _targetHeight = 0f;
         ApplyHeight();
+        RefreshMoveArea(); // A28：開戰時算一次移動範圍
+        _homePosition = _groundPosition; // A28：降落時要飛回這裡
+        ResetBreadcrumbs();
 
         if (_smokeSource != null)
         {
@@ -286,7 +363,7 @@ public class BossController : MonoBehaviour
         }
         else if (_state == BossState.Sky)
         {
-            EnterGround();
+            BeginLanding(); // A28：先飛回原點再降落
         }
         else
         {
@@ -297,14 +374,16 @@ public class BossController : MonoBehaviour
     /// <summary>進入天上：狀態立刻變成 Sky（近戰打不到），用 _flyDuration 秒飛到目前等級的高度。</summary>
     private void EnterSky()
     {
+        StopSkyMovement(); // A28：起飛後重新挑目標點
         _stateTimeRemaining = _skyDuration;
         MoveToHeight(GetLevelValue(_skyHeights, _sizeLevel, 0f));
         SetState(BossState.Sky);
     }
 
-    /// <summary>進入地面：狀態立刻變成 Ground，用 _flyDuration 秒降到地面。</summary>
+    /// <summary>進入地面：狀態立刻變成 Ground，用 _flyDuration 秒在目前位置降到地面（A28：不飛回原點、不走動）。</summary>
     private void EnterGround()
     {
+        StopSkyMovement();
         _stateTimeRemaining = _groundDuration;
         MoveToHeight(0f);
         SetState(BossState.Ground);
@@ -322,21 +401,54 @@ public class BossController : MonoBehaviour
         }
     }
 
-    /// <summary>天上：轉向玩家；停留時間到就降落。高度等級改變時由 HandleBossHpChanged 換高度。</summary>
+    /// <summary>
+    /// 天上：在範圍內飛（A28）；平常面向飛行方向，發射菸圈前才轉向玩家；停留時間到就降落。
+    /// 高度等級改變時由 HandleBossHpChanged 換高度。
+    /// </summary>
     private void UpdateSky(float deltaTime)
     {
-        FacePlayer(deltaTime);
+        if (_isReturningHome)
+        {
+            UpdateReturnHome(deltaTime); // 時間已到、正在回原點：到了才降落
+        }
+        else
+        {
+            UpdateSkyMovement(deltaTime);
+        }
+
+        bool aboutToFire = _attack != null && _attack.SmokeRingCooldownRemaining <= _faceBeforeFireSeconds;
+        if (aboutToFire || _moveDirection.sqrMagnitude < 0.0001f)
+        {
+            FacePlayer(deltaTime);
+        }
+        else
+        {
+            FaceDirection(_moveDirection, deltaTime);
+        }
+
+        if (_isReturningHome)
+        {
+            return;
+        }
 
         _stateTimeRemaining -= deltaTime;
         if (_stateTimeRemaining <= 0f)
         {
-            EnterGround();
+            BeginLanding();
         }
     }
 
-    /// <summary>最終局面（菸全部捏熄）：永久在地面、轉向玩家。不回血（BossHealth）、物理攻擊（BossAttack）。</summary>
+    /// <summary>
+    /// 最終局面（菸全部捏熄）：先飛回原點（A28），之後永久在地面、轉向玩家。不回血（BossHealth）、物理攻擊（BossAttack）。
+    /// </summary>
     private void UpdateFinal(float deltaTime)
     {
+        if (_isReturningHome)
+        {
+            UpdateReturnHome(deltaTime);
+            FaceDirection(_moveDirection, deltaTime); // Final 不吐菸圈，回程面向飛行方向
+            return;
+        }
         FacePlayer(deltaTime);
     }
 
@@ -363,8 +475,13 @@ public class BossController : MonoBehaviour
     /// </summary>
     private void EnterFinal()
     {
+        StopSkyMovement();
         _stateTimeRemaining = 0f;
-        MoveToHeight(0f);
+        // A28：不在原點就先飛回去（高度維持，到了才降落）；已經在原點就直接降落
+        if (!StartReturnHome())
+        {
+            MoveToHeight(0f);
+        }
         TaskHint.SetTask(BossHintSource, _finalHint);
         SetState(BossState.Final);
     }
@@ -393,28 +510,452 @@ public class BossController : MonoBehaviour
         transform.position = _groundPosition + Vector3.up * _currentHeight;
     }
 
-    /// <summary>水平轉向玩家（最多每秒 _turnSpeed 度）。地面、天上、Final 使用。</summary>
+    /// <summary>水平轉向玩家（最多每秒 _turnSpeed 度）。地面、天上（發射前）、Final 使用。</summary>
     private void FacePlayer(float deltaTime)
     {
-        if (_player == null)
+        Transform player = FindPlayer();
+        if (player == null)
         {
-            PlayerHealth playerHealth = FindFirstObjectByType<PlayerHealth>();
-            if (playerHealth == null)
-            {
-                return;
-            }
-            _player = playerHealth.transform;
+            return;
         }
+        FaceDirection(player.position - transform.position, deltaTime);
+    }
 
-        Vector3 toPlayer = _player.position - transform.position;
-        toPlayer.y = 0f;
-        if (toPlayer.sqrMagnitude < 0.0001f)
+    /// <summary>（A28）水平轉向指定方向（最多每秒 _turnSpeed 度）。</summary>
+    private void FaceDirection(Vector3 direction, float deltaTime)
+    {
+        direction.y = 0f;
+        if (direction.sqrMagnitude < 0.0001f)
         {
             return;
         }
 
-        Quaternion target = Quaternion.LookRotation(toPlayer);
+        Quaternion target = Quaternion.LookRotation(direction);
         transform.rotation = Quaternion.RotateTowards(transform.rotation, target, _turnSpeed * deltaTime);
+    }
+
+    private Transform FindPlayer()
+    {
+        if (_player == null)
+        {
+            PlayerHealth playerHealth = FindFirstObjectByType<PlayerHealth>();
+            if (playerHealth != null)
+            {
+                _player = playerHealth.transform;
+            }
+        }
+        return _player;
+    }
+
+    // ───────── A28：被打中後退 ─────────
+
+    /// <summary>
+    /// （A28）【只給 A 的 HitReaction】BOSS 被打中後退：水平移動 offset（不會穿過建築、不會超出移動範圍），之後停在新位置。
+    /// 只在地面、天上、Final 有效。
+    /// </summary>
+    public void ApplyKnockback(Vector3 offset)
+    {
+        if (_state != BossState.Ground && _state != BossState.Sky && _state != BossState.Final)
+        {
+            return;
+        }
+
+        offset.y = 0f;
+        float distance = offset.magnitude;
+        if (distance < 0.0001f)
+        {
+            return;
+        }
+
+        Vector3 direction = offset / distance;
+        if (CastObstacle(_groundPosition, direction, distance + ObstacleSkin, out float hitDistance))
+        {
+            distance = Mathf.Max(0f, hitDistance - ObstacleSkin);
+        }
+
+        _groundPosition = ClampToMoveArea(_groundPosition + direction * distance);
+        ApplyHeight();
+    }
+
+    // ───────── A28：天上飛行 ─────────
+
+    private void UpdateSkyMovement(float deltaTime)
+    {
+        _skyTargetTimer -= deltaTime;
+        Vector3 toTarget = _skyTarget - _groundPosition;
+        toTarget.y = 0f;
+        if (!_hasSkyTarget || toTarget.magnitude < 0.5f || _skyTargetTimer <= 0f)
+        {
+            if (!PickSkyTarget())
+            {
+                _moveDirection = Vector3.zero;
+                return; // 找不到可以去的點：停在原地，下一幀再找
+            }
+            toTarget = _skyTarget - _groundPosition;
+            toTarget.y = 0f;
+        }
+
+        float distance = toTarget.magnitude;
+        if (distance < 0.0001f)
+        {
+            return;
+        }
+
+        Vector3 direction = toTarget / distance;
+        float step = Mathf.Min(_skyMoveSpeed * deltaTime, distance);
+
+        // 撞到建築：不穿過，換一個方向
+        if (CastObstacle(_groundPosition, direction, step + ObstacleSkin, out _))
+        {
+            _lastMoveBlocked = true;
+            _hasSkyTarget = false;
+            _moveDirection = Vector3.zero;
+            return;
+        }
+
+        _lastMoveBlocked = false;
+        _moveDirection = direction;
+        _groundPosition = ClampToMoveArea(_groundPosition + direction * step);
+        ApplyHeight();
+    }
+
+    private void StopSkyMovement()
+    {
+        _isReturningHome = false;
+        _returnWaypoint = -1;
+        _hasSkyTarget = false;
+        _moveDirection = Vector3.zero;
+        _lastMoveBlocked = false;
+    }
+
+    // ───────── A28：飛回原點 ─────────
+
+    /// <summary>天上時間到（或 G 鍵）：不在原點就先飛回去（維持天上狀態），已經在原點就直接進入地面。</summary>
+    private void BeginLanding()
+    {
+        if (!StartReturnHome())
+        {
+            EnterGround();
+        }
+    }
+
+    /// <summary>開始飛回原點。已經在原點附近時回傳 false（不用飛）。</summary>
+    private bool StartReturnHome()
+    {
+        if (HorizontalDistance(_groundPosition, _homePosition) < 0.5f)
+        {
+            _groundPosition = new Vector3(_homePosition.x, _groundPosition.y, _homePosition.z);
+            ApplyHeight();
+            return false;
+        }
+
+        _hasSkyTarget = false;
+        _isReturningHome = true;
+        _returnWaypoint = -1;
+        _returnForceThrough = false;
+        return true;
+    }
+
+    /// <summary>
+    /// 照原路回原點：從「最接近原點、直線過得去」的經過點開始走，一路走到第 0 個（原點）。
+    /// 完全回不去時那一段直接穿過去，並在 Console 印警告。到了原點：天上 → 進入地面；Final → 降落。
+    /// </summary>
+    private void UpdateReturnHome(float deltaTime)
+    {
+        if (_returnWaypoint < 0 && !SelectReturnWaypoint())
+        {
+            return;
+        }
+
+        Vector3 waypoint = _breadcrumbs[_returnWaypoint];
+        Vector3 toWaypoint = waypoint - _groundPosition;
+        toWaypoint.y = 0f;
+        float distance = toWaypoint.magnitude;
+
+        if (distance > 0.05f)
+        {
+            Vector3 direction = toWaypoint / distance;
+            float step = Mathf.Min(_returnSpeed * deltaTime, distance);
+            if (!_returnForceThrough && CastObstacle(_groundPosition, direction, step + ObstacleSkin, out _))
+            {
+                // 路上被擋（例如被打退偏離原路）：下一幀重新挑經過點
+                _returnWaypoint = -1;
+                _moveDirection = Vector3.zero;
+                return;
+            }
+
+            _moveDirection = direction;
+            _groundPosition += direction * step;
+            ApplyHeight();
+            if (step < distance)
+            {
+                return;
+            }
+        }
+
+        // 到達這個經過點
+        _groundPosition = new Vector3(waypoint.x, _groundPosition.y, waypoint.z);
+        ApplyHeight();
+        if (_returnWaypoint > 0)
+        {
+            // 後面的點已經走過了，刪掉，繼續往原點走
+            _breadcrumbs.RemoveRange(_returnWaypoint, _breadcrumbs.Count - _returnWaypoint);
+            _returnWaypoint = -1;
+            return;
+        }
+
+        FinishReturnHome();
+    }
+
+    /// <summary>挑回程的下一個經過點：索引越小越接近原點，挑第一個直線過得去的。都不行就直接穿過去回原點。</summary>
+    private bool SelectReturnWaypoint()
+    {
+        if (_breadcrumbs.Count == 0)
+        {
+            ResetBreadcrumbs();
+        }
+
+        for (int i = 0; i < _breadcrumbs.Count; i++)
+        {
+            Vector3 toPoint = _breadcrumbs[i] - _groundPosition;
+            toPoint.y = 0f;
+            float distance = toPoint.magnitude;
+            if (distance < 0.05f || !CastObstacle(_groundPosition, toPoint / distance, distance, out _))
+            {
+                _returnWaypoint = i;
+                _returnForceThrough = false;
+                return true;
+            }
+        }
+
+        Debug.LogWarning("[BossController] 回原點的路都被擋住，這一段直接穿過去。", this);
+        _breadcrumbs.RemoveRange(1, _breadcrumbs.Count - 1);
+        _returnWaypoint = 0;
+        _returnForceThrough = true;
+        return true;
+    }
+
+    private void FinishReturnHome()
+    {
+        _isReturningHome = false;
+        _returnWaypoint = -1;
+        _returnForceThrough = false;
+        _moveDirection = Vector3.zero;
+        ResetBreadcrumbs();
+
+        if (_state == BossState.Sky)
+        {
+            EnterGround();
+        }
+        else if (_state == BossState.Final)
+        {
+            MoveToHeight(0f);
+        }
+    }
+
+    /// <summary>經過點只剩原點。</summary>
+    private void ResetBreadcrumbs()
+    {
+        _breadcrumbs.Clear();
+        _breadcrumbs.Add(_homePosition);
+    }
+
+    /// <summary>記下一段新直線的起點（天上換方向時）。太多時刪掉最舊的（原點保留）。</summary>
+    private void AddBreadcrumb(Vector3 position)
+    {
+        if (_breadcrumbs.Count > 0 && HorizontalDistance(_breadcrumbs[_breadcrumbs.Count - 1], position) < 0.5f)
+        {
+            return;
+        }
+        if (_breadcrumbs.Count >= MaxBreadcrumbs)
+        {
+            _breadcrumbs.RemoveAt(1);
+        }
+        _breadcrumbs.Add(position);
+    }
+
+    private static float HorizontalDistance(Vector3 a, Vector3 b)
+    {
+        a.y = 0f;
+        b.y = 0f;
+        return Vector3.Distance(a, b);
+    }
+
+    /// <summary>在移動範圍內、離玩家 _skyTargetRadiusAroundPlayer 公尺內，挑一個路上沒有建築擋住的點。</summary>
+    private bool PickSkyTarget()
+    {
+        if (!_hasMoveArea)
+        {
+            RefreshMoveArea();
+        }
+
+        Transform player = FindPlayer();
+        Vector3 center = player != null ? player.position : _groundPosition;
+        Vector3 blockedDirection = _lastMoveBlocked ? transform.forward : Vector3.zero;
+
+        for (int attempt = 0; attempt < 16; attempt++)
+        {
+            Vector2 random = UnityEngine.Random.insideUnitCircle * _skyTargetRadiusAroundPlayer;
+            Vector3 candidate = ClampToMoveArea(new Vector3(center.x + random.x, _groundPosition.y, center.z + random.y));
+
+            Vector3 toCandidate = candidate - _groundPosition;
+            toCandidate.y = 0f;
+            float distance = toCandidate.magnitude;
+            // 前半的嘗試要求夠遠；都找不到時放寬
+            if (distance < (attempt < 8 ? _skyTargetMinDistance : 1f))
+            {
+                continue;
+            }
+
+            Vector3 direction = toCandidate / distance;
+            // 剛撞到：前半的嘗試避開原本的方向
+            if (attempt < 8 && blockedDirection != Vector3.zero && Vector3.Dot(direction, blockedDirection) > 0.5f)
+            {
+                continue;
+            }
+            if (CastObstacle(_groundPosition, direction, distance, out _))
+            {
+                continue;
+            }
+
+            _skyTarget = candidate;
+            _hasSkyTarget = true;
+            _skyTargetTimer = _skyRetargetSeconds;
+            AddBreadcrumb(_groundPosition); // A28：這段直線的起點，回程照原路走
+            return true;
+        }
+
+        _hasSkyTarget = false;
+        return false;
+    }
+
+    // ───────── A28：移動範圍 ─────────
+
+    /// <summary>算移動範圍：PlayAreaWalls（或 Inspector 指定）裡所有碰撞體圍出的長方形往內縮；找不到就用開戰位置周圍的圓。</summary>
+    private void RefreshMoveArea()
+    {
+        Transform root = _moveAreaRoot;
+        if (root == null)
+        {
+            GameObject found = GameObject.Find("PlayAreaWalls");
+            root = found != null ? found.transform : null;
+        }
+
+        if (root != null)
+        {
+            Collider[] colliders = root.GetComponentsInChildren<Collider>();
+            if (colliders.Length > 0)
+            {
+                Bounds bounds = colliders[0].bounds;
+                for (int i = 1; i < colliders.Length; i++)
+                {
+                    bounds.Encapsulate(colliders[i].bounds);
+                }
+
+                _moveAreaMin = new Vector2(bounds.min.x + _moveAreaMargin, bounds.min.z + _moveAreaMargin);
+                _moveAreaMax = new Vector2(bounds.max.x - _moveAreaMargin, bounds.max.z - _moveAreaMargin);
+                if (_moveAreaMin.x < _moveAreaMax.x && _moveAreaMin.y < _moveAreaMax.y)
+                {
+                    _hasMoveArea = true;
+                    _moveAreaIsCircle = false;
+                    _moveAreaSource = root.name + "（X " + _moveAreaMin.x.ToString("F0") + "～" + _moveAreaMax.x.ToString("F0")
+                                      + "，Z " + _moveAreaMin.y.ToString("F0") + "～" + _moveAreaMax.y.ToString("F0") + "）";
+                    return;
+                }
+                Debug.LogWarning("[BossController] " + root.name + " 往內縮 " + _moveAreaMargin + " 公尺後沒有空間，改用半徑 " + _fallbackAreaRadius + " 公尺。", this);
+            }
+        }
+
+        _hasMoveArea = true;
+        _moveAreaIsCircle = true;
+        _moveAreaCenter = _groundPosition;
+        _moveAreaSource = "找不到 PlayAreaWalls，用開戰位置半徑 " + _fallbackAreaRadius.ToString("F0") + " 公尺";
+    }
+
+    /// <summary>把水平位置限制在移動範圍內（高度不變）。</summary>
+    private Vector3 ClampToMoveArea(Vector3 position)
+    {
+        if (!_hasMoveArea)
+        {
+            RefreshMoveArea();
+        }
+
+        if (_moveAreaIsCircle)
+        {
+            Vector3 offset = position - _moveAreaCenter;
+            offset.y = 0f;
+            if (offset.magnitude > _fallbackAreaRadius)
+            {
+                offset = offset.normalized * _fallbackAreaRadius;
+            }
+            return new Vector3(_moveAreaCenter.x + offset.x, position.y, _moveAreaCenter.z + offset.z);
+        }
+
+        return new Vector3(
+            Mathf.Clamp(position.x, _moveAreaMin.x, _moveAreaMax.x),
+            position.y,
+            Mathf.Clamp(position.z, _moveAreaMin.y, _moveAreaMax.y));
+    }
+
+    // ───────── A28：障礙物 ─────────
+
+    /// <summary>
+    /// 從 groundPosition 往 direction 移動 distance 會不會撞到建築。
+    /// 用一根「從離地 _obstacleIgnoreBelow 公尺到 BOSS 頭頂」的膠囊去掃，所以 BOSS 不會從建築上方飛過去，降落的地方一定是空地。
+    /// </summary>
+    private bool CastObstacle(Vector3 groundPosition, Vector3 direction, float distance, out float hitDistance)
+    {
+        hitDistance = distance;
+        GetObstacleCapsule(groundPosition, out Vector3 bottom, out Vector3 top, out float radius);
+
+        int count = Physics.CapsuleCastNonAlloc(bottom, top, radius, direction, _obstacleHits, distance,
+                                                _obstacleMask, QueryTriggerInteraction.Ignore);
+        bool blocked = false;
+        for (int i = 0; i < count; i++)
+        {
+            RaycastHit hit = _obstacleHits[i];
+            // distance 0 = 一開始就重疊（例如被推進去）：不算，免得永遠卡住
+            if (hit.distance <= 0f || IsIgnoredObstacle(hit.collider))
+            {
+                continue;
+            }
+            if (hit.distance < hitDistance)
+            {
+                hitDistance = hit.distance;
+                blocked = true;
+            }
+        }
+        return blocked;
+    }
+
+    /// <summary>障礙物膠囊：半徑 = BOSS 碰撞體半徑；底部離地 _obstacleIgnoreBelow 公尺，頂部到 BOSS 碰撞體頂端。</summary>
+    private void GetObstacleCapsule(Vector3 groundPosition, out Vector3 bottom, out Vector3 top, out float radius)
+    {
+        radius = 1.5f;
+        float topHeight = _currentHeight + 4f;
+        if (_collider != null)
+        {
+            radius = Mathf.Max(0.1f, _collider.radius);
+            topHeight = _currentHeight + _collider.center.y + _collider.height * 0.5f;
+        }
+
+        float bottomCenter = _obstacleIgnoreBelow + radius;
+        float topCenter = Mathf.Max(bottomCenter, topHeight - radius);
+        bottom = groundPosition + Vector3.up * bottomCenter;
+        top = groundPosition + Vector3.up * topCenter;
+    }
+
+    /// <summary>自己、玩家、菸怪、NPC（有 CharacterController 的）、吸菸 NPC 都不算障礙物。</summary>
+    private bool IsIgnoredObstacle(Collider other)
+    {
+        if (other == null || other.transform.IsChildOf(transform))
+        {
+            return true;
+        }
+        return other.GetComponentInParent<CharacterController>() != null
+               || other.GetComponentInParent<PlayerHealth>() != null
+               || other.GetComponentInParent<SmokerNPC>() != null
+               || other.GetComponentInParent<IHittable>() != null;
     }
 
     /// <summary>血量改變（受傷、回血）→ 重新算體型等級。</summary>
@@ -520,6 +1061,7 @@ public class BossController : MonoBehaviour
         TaskHint.ClearTask(BossHintSource);
         _stateTimeRemaining = 0f;
         _targetHeight = _currentHeight; // 停在原地（倒下的演出由 B 的結局處理）
+        StopSkyMovement(); // A28：回原點途中被打倒也停下
         SetState(BossState.Defeated);
 
         if (GameManager.Instance != null)
@@ -604,6 +1146,15 @@ public class BossController : MonoBehaviour
         _skyDuration = Mathf.Max(0.1f, _skyDuration);
         _flyDuration = Mathf.Max(0.01f, _flyDuration);
         _turnSpeed = Mathf.Max(0f, _turnSpeed);
+        _moveAreaMargin = Mathf.Max(0f, _moveAreaMargin);
+        _fallbackAreaRadius = Mathf.Max(1f, _fallbackAreaRadius);
+        _skyMoveSpeed = Mathf.Max(0f, _skyMoveSpeed);
+        _skyTargetRadiusAroundPlayer = Mathf.Max(1f, _skyTargetRadiusAroundPlayer);
+        _skyTargetMinDistance = Mathf.Max(0f, _skyTargetMinDistance);
+        _skyRetargetSeconds = Mathf.Max(0.5f, _skyRetargetSeconds);
+        _faceBeforeFireSeconds = Mathf.Max(0f, _faceBeforeFireSeconds);
+        _returnSpeed = Mathf.Max(0.1f, _returnSpeed);
+        _obstacleIgnoreBelow = Mathf.Max(0f, _obstacleIgnoreBelow);
         if (_skyHeights == null || _skyHeights.Length != LevelCount || _sizeScales == null || _sizeScales.Length != LevelCount)
         {
             Debug.LogWarning("[BossController] 天上高度與體型都要剛好 4 級。", this);

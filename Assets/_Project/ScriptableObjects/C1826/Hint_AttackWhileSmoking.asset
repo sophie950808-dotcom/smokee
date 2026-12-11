@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aee27b5580eba41a28abb4fc14a21f30, type: 3}
+  m_Name: Hint_AttackWhileSmoking
+  m_EditorClassIdentifier: 
+  Id: 1
+  Text: "\u7159\u9727\u9084\u5728\u4F9B\u8840\uFF0C\u5148\u53BB\u7184\u6EC5 NPC \u624B\u4E0A\u7684\u83F8\uFF01"
+  Style: 2
+  Seconds: 3
+  FlashSlot: 0

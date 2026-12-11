@@ -44,13 +44,12 @@ public class PlayerAttack : MonoBehaviour
     /// <summary>命中目標時觸發。參數：被打中的目標、命中位置（世界座標）。B 可以接命中音效、特效。</summary>
     public event Action<IHittable, Vector3> OnHit;
 
-#pragma warning disable 67 // A28 才會觸發
     /// <summary>
-    /// （3.0）一次近戰命中處理完成後觸發，帶完整的命中資料（傷害、是不是 BOSS、有沒有被擋下）。
-    /// A 的 HitFeedback、C 的傷害數字監聽。【A28 完成】目前不會觸發。
+    /// （3.0，A28）一次命中處理完成後觸發，帶完整的命中資料（來源、傷害、是不是 BOSS、有沒有被擋下）。
+    /// 近戰打到東西時觸發（揮空不觸發；被擋下也會觸發，Blocked = true）；噴霧打中 BOSS 時也會觸發（Source = Spray）。
+    /// A 的 HitFeedback（頓幀、震動）、B 的菸怪受擊表現（B27）監聽。
     /// </summary>
     public event Action<HitInfo> OnHitResolved;
-#pragma warning restore 67
 
     private const float GizmoFlashSeconds = 0.2f;
 
@@ -69,6 +68,28 @@ public class PlayerAttack : MonoBehaviour
     private void Awake()
     {
         _playerController = GetComponent<PlayerController>();
+
+        // A28：Player 身上沒有 HitFeedback 時自動加上（不用改場景；想調數值再手動掛到 Player）
+        if (GetComponent<HitFeedback>() == null)
+        {
+            gameObject.AddComponent<HitFeedback>();
+        }
+
+        // A28：被打中的目標閃白、後退（HitReaction）；同樣沒掛時自動加上
+        if (GetComponent<HitReaction>() == null)
+        {
+            gameObject.AddComponent<HitReaction>();
+        }
+    }
+
+    /// <summary>
+    /// （A28）【只給 PlayerEffects 使用】噴霧打中 BOSS 時呼叫，讓噴霧命中也經由 OnHitResolved 發出。
+    /// 會自動把 Source 設成 DamageSource.Spray。
+    /// </summary>
+    public void ReportSprayHit(HitInfo info)
+    {
+        info.Source = DamageSource.Spray;
+        OnHitResolved?.Invoke(info);
     }
 
     private void Update()
@@ -123,9 +144,55 @@ public class PlayerAttack : MonoBehaviour
         _lastSwingHit = true;
         _lastHitPoint = hitPoint;
 
+        // A28：TakeHit 之前先算好命中資料（打完之後 BOSS 狀態、菸怪可能就變了）
+        HitInfo info = BuildMeleeHitInfo(target, hitPoint);
+
         // v3.1 每次命中固定算 1 下（吸入劑已刪除）
         target.TakeHit(1);
         OnHit?.Invoke(target, hitPoint);
+        OnHitResolved?.Invoke(info);
+    }
+
+    /// <summary>（A28）整理一次近戰命中的資料：是不是 BOSS、有沒有被擋下、傷害、方向。</summary>
+    private HitInfo BuildMeleeHitInfo(IHittable target, Vector3 hitPoint)
+    {
+        Component component = target as Component;
+        bool isBoss = false;
+        bool blocked = false;
+        float damage = 1f;
+
+        if (target is BossHealth boss)
+        {
+            isBoss = true;
+            blocked = !boss.CanTakeMeleeHit; // 天上、還沒開戰、已打倒
+            damage = boss.MeleeDamage;
+        }
+        else if (component != null)
+        {
+            // 菸怪「無法消除」（拒絕中）
+            SmokeSource source = component.GetComponent<SmokeSource>();
+            blocked = source != null && source.IsIndestructible;
+        }
+
+        Vector3 direction = component != null ? component.transform.position - transform.position : transform.forward;
+        direction.y = 0f;
+        if (direction.sqrMagnitude < 0.0001f)
+        {
+            direction = transform.forward;
+            direction.y = 0f;
+        }
+
+        return new HitInfo
+        {
+            Source = DamageSource.PlayerMelee,
+            Target = target,
+            TargetComponent = component,
+            Point = hitPoint,
+            Direction = direction.normalized,
+            Damage = blocked ? 0f : damage,
+            IsBoss = isBoss,
+            Blocked = blocked,
+        };
     }
 
     private void OnDisable()

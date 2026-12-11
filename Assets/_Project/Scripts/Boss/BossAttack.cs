@@ -27,8 +27,10 @@ public class BossAttack : MonoBehaviour
     [SerializeField] private LayerMask _ringObstacleMask = ~0;
 
     [Header("小菸圈（地面、天上共用同一組）")]
-    [Tooltip("每隔幾秒吐一個")]
+    [Tooltip("地面：每隔幾秒吐一個")]
     [SerializeField] private float _smokeRingInterval = 2.6f;
+    [Tooltip("（A28）天上：每隔幾秒吐一個【暫定】。比地面慢，因為 BOSS 平常面向飛行方向、發射前才轉向玩家")]
+    [SerializeField] private float _skyRingInterval = 4f;
     [Tooltip("命中玩家扣多少 HP")]
     [SerializeField] private float _smokeRingDamage = 6f;
     [Tooltip("飛行速度（公尺／秒）【暫定】")]
@@ -147,7 +149,7 @@ public class BossAttack : MonoBehaviour
         {
             // 剛進入會吐菸圈的狀態：重新計時（第一個菸圈在一個間隔之後）
             _lastState = state;
-            _ringCooldown = _smokeRingInterval;
+            _ringCooldown = GetRingInterval(state);
             _isWindingUp = false;
             _windupRemaining = 0f;
             _meleeCooldown = 0f; // 進入 Final 降落完成後，玩家一靠近就開始第一次預備動作
@@ -164,7 +166,7 @@ public class BossAttack : MonoBehaviour
             _ringCooldown -= Time.deltaTime;
             if (_ringCooldown <= 0f)
             {
-                _ringCooldown += _smokeRingInterval;
+                _ringCooldown += GetRingInterval(state);
                 FireSmokeRing(state == BossState.Sky);
             }
         }
@@ -271,9 +273,9 @@ public class BossAttack : MonoBehaviour
     /// </summary>
     private void UpdateMelee(float deltaTime)
     {
-        if (_controller.IsMovingVertically)
+        if (_controller.IsMovingVertically || _controller.IsReturningHome)
         {
-            return; // 還在降落
+            return; // 還在飛回原點（A28）或降落
         }
 
         if (_isWindingUp)
@@ -369,6 +371,12 @@ public class BossAttack : MonoBehaviour
         return ClearableSmoke.ClearInRadius(center, radius);
     }
 
+    /// <summary>（A28）目前狀態的菸圈間隔：天上 _skyRingInterval，其他 _smokeRingInterval。</summary>
+    private float GetRingInterval(BossState state)
+    {
+        return state == BossState.Sky ? _skyRingInterval : _smokeRingInterval;
+    }
+
     private void FireSmokeRing(bool fromSky)
     {
         if (_smokeRingPrefab == null)
@@ -453,6 +461,7 @@ public class BossAttack : MonoBehaviour
     {
         _aimHeight = Mathf.Max(0f, _aimHeight);
         _smokeRingInterval = Mathf.Max(0.1f, _smokeRingInterval);
+        _skyRingInterval = Mathf.Max(0.1f, _skyRingInterval);
         _smokeRingDamage = Mathf.Max(0f, _smokeRingDamage);
         _smokeRingSpeed = Mathf.Max(0f, _smokeRingSpeed);
         _smokeRingLifetime = Mathf.Max(0.1f, _smokeRingLifetime);

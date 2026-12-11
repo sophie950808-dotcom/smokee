@@ -26,8 +26,8 @@ public sealed class BossHealthBar : MonoBehaviour
         bool visible = _boss && !_boss.IsDefeated && controller && controller.State != BossState.Inactive
             && controller.State != BossState.Defeated && _phase && _phase.CurrentPhase == GamePhase.Phase3
             && (!_manager || _manager.State == GameState.Playing || _manager.State == GameState.Paused);
-        // Intro 期間等登場完成（規則窗要求）；戰鬥中重啟 UI 仍能恢復。
-        if (controller && controller.State != BossState.Intro && _panel) _panel.SetActive(visible);
+        // 3.0：進入第三階段即顯示，包含登場動畫。
+        if (_panel) _panel.SetActive(visible);
         if (!visible && _panel) _panel.SetActive(false);
         if (_boss) SetHealth(_boss.CurrentHp, _boss.MaxHp);
         if (_regenText && _boss) _regenText.text = "剩餘菸源 " + SmokerNPC.SmokingCount + " 位｜回血 " + _boss.RegenPerSecond.ToString("0.#") + " HP／秒";
@@ -42,9 +42,9 @@ public sealed class BossHealthBar : MonoBehaviour
         }
         if (_phase != PhaseManager.Instance)
         {
-            if (_phase) { _phase.OnRulesIntroRequested -= Show; _phase.OnBossFightStarted -= Show; }
+            if (_phase) { _phase.OnPhaseChanged -= PhaseChanged; }
             _phase = PhaseManager.Instance;
-            if (_phase) { _phase.OnRulesIntroRequested += Show; _phase.OnBossFightStarted += Show; }
+            if (_phase) { _phase.OnPhaseChanged += PhaseChanged; }
         }
         if (_manager != GameManager.Instance)
         {
@@ -53,6 +53,7 @@ public sealed class BossHealthBar : MonoBehaviour
             if (_manager) _manager.OnPhase3Retry += Hide;
         }
     }
+    private void PhaseChanged(GamePhase phase) { if (phase == GamePhase.Phase3) Show(); else Hide(); }
     private void Show() { if (_panel && _boss && !_boss.IsDefeated) _panel.SetActive(true); }
     private void Hide() { if (_panel) _panel.SetActive(false); }
     private void SetHealth(float current, float maximum)
@@ -63,7 +64,7 @@ public sealed class BossHealthBar : MonoBehaviour
     private void OnDisable()
     {
         if (_boss) { _boss.OnBossHpChanged -= SetHealth; _boss.OnBossDefeated -= Hide; }
-        if (_phase) { _phase.OnRulesIntroRequested -= Show; _phase.OnBossFightStarted -= Show; }
+        if (_phase) { _phase.OnPhaseChanged -= PhaseChanged; }
         if (_manager) _manager.OnPhase3Retry -= Hide;
         _boss = null; _phase = null; _manager = null; Hide();
     }

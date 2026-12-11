@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bfd15bca6314e45f5b85bd22c95bee76, type: 3}
+  m_Name: Opening_Act1
+  m_EditorClassIdentifier: 
+  Lines:
+  - Speaker: "\u670B\u53CB"
+    Text: "\u4F60\u7D42\u65BC\u4F86\u4E86\u3002"
+    Portrait: {fileID: 0}
+  - Speaker: "\u670B\u53CB"
+    Text: "\u9019\u79AE\u62DC\u7B2C\u4E94\u9593\u4E86\uFF0C\u53C8\u8AAA\u300E\u518D\u901A\u77E5\u300F\u3002\u518D\u901A\u77E5\u500B\u982D\u5566\u3002"
+    Portrait: {fileID: 0}
+  - Speaker: "\u670B\u53CB"
+    Text: "\u6211\u6700\u8FD1\u624D\u958B\u59CB\u62BD\u7684\u2026\u2026\u8AAA\u4E5F\u5947\u602A\uFF0C\u62BD\u4E00\u53E3\uFF0C\u8166\u888B\u5C31\u5B89\u975C\u4E00\u9EDE\u3002"
+    Portrait: {fileID: 0}
+  - Speaker: "\u670B\u53CB"
+    Text: "\u6211\u5011\u5F9E\u570B\u4E2D\u5C31\u5728\u9019\u500B\u8ECA\u5EAB\u6DF7\u4E86\uFF0C\u4F60\u6700\u61C2\u6211\u3002"
+    Portrait: {fileID: 0}
+  - Speaker: "\u670B\u53CB"
+    Text: "\u58D3\u529B\u5927\u5566\u3002\u4F86\u4E00\u6839\uFF1F\u5C31\u4E00\u6839\u3002"
+    Portrait: {fileID: 0}

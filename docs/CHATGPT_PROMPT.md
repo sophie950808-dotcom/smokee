@@ -25,11 +25,14 @@
 我的程式必須使用 INTERFACES.md（3.0／第三次檢核，2026-12-07）定義的類別、方法與事件名稱。3.0 我主要看第 12、23、27、28、29、30、31 節，其次是第 0、3、4、6、8、14、15、20、22、32 節。INTERFACES 舊段落和「🆕3.0」段落衝突時以 3.0 為準。
 3.0 重點：
 - 道具取得畫面：監聽 ItemRewards.OnItemPresentRequested(type, onClosed)，玩家用滑鼠點擊關閉後一定要呼叫 onClosed（不然流程會卡住）
-- 數字鍵 1／2／3：背包監聽 PlayerEffects.OnItemHotkeyPressed(type) → 數量 0 不做事，否則呼叫 TryUseItem(type)，回傳 Consumed 才減 1；快捷欄半透明看 PlayerEffects.IsItemUsable(type)；[2] 微亮看 ClearableSmoke.CountInRadius(玩家位置, PlayerEffects.GumClearRadius) > 0（煙霧區）
-- 快捷欄在 PhaseManager.OnBossFightStarted 滑入；動態提示監聽 BossHintDirector.OnHintRequested(BossHintId)，提示文字放在我的資料（DynamicHintData），重新挑戰時全部重播；「[E] 連打熄菸」監聽 BossHintDirector.OnNearbySmokerChanged
+- （A26 已完成，等我接上）數字鍵 1／2／3 只有 A 的 PlayerEffects 讀，我不要自己讀數字鍵。我的 Inventory 要監聽 PlayerEffects.OnItemHotkeyPressed(type)（在 Start 找到 _effects 後 +=，OnDisable 時 -=）→ 數量 0 不做事；否則選中那一格，呼叫和右鍵同一個 TryUseSelected()（裡面呼叫 TryUseItem，回傳 Consumed 才減 1），不要另外寫第二套扣數量。我沒接上前數字鍵沒有效果（A 會印黃色警告）
+- 快捷欄資料：數量 Inventory.GetCount／OnInventoryChanged；半透明看 PlayerEffects.IsItemUsable(type)；[2] 微亮看 PlayerEffects.NearbySmokeZoneCount > 0（15 公尺內的煙霧區，不是菸圈）；[1] 綠光看 PlayerHealth.CurrentHp / MaxHp < 60%（門檻放我的 Inspector）；[3] 冷卻看 SprayCooldownRemaining / SprayCooldown；用成功／沒用成功聽 OnItemUsed／OnItemUseRejected(道具, 結果, 原因文字)。「此道具將於第三階段使用」由 A 自動顯示 Toast，我不用再顯示
+- 快捷欄在 PhaseManager.OnBossFightStarted 滑入；動態提示監聽 BossHintDirector.OnHintRequested(BossHintId)，提示文字放在我的資料（DynamicHintData），重新挑戰時全部重播；「[E] 連打熄菸」監聽 BossHintDirector.OnNearbySmokerChanged（A29 已完成：「攻擊時還有人抽菸」每場最多 3 次（間隔 5 秒），其他每種每場最多 1 次，QTE／中斷／暫停時 A 不會送；排隊只在我的 DynamicHintUI，A 不排隊；QTE 進行中 OnNearbySmokerChanged 會送 null）
 - BOSS 血條改聽 PhaseManager.OnPhaseChanged(GamePhase.Phase3) 顯示；不要再聽 OnRulesIntroRequested
+- （A27）重新挑戰時 BOSS 登場可以跳過：監聽 PhaseManager.OnBossIntroSkipHintChanged(bool)，true 在畫面右下角顯示「按左鍵跳過」、false 隱藏。只顯示文字，不要自己讀左鍵（A 的 PhaseManager 讀）
 - 飄字：GameManager.OnPurificationAdded(units, source)；傷害數字：BossHealth.OnBossDamaged、位置 BossHealth.DamageNumberPoint
-- 設定介面：只讀寫 GameSettings.CameraShakeIntensity、MasterVolume（不要自己另存）
+- 設定介面：只讀寫 GameSettings.CameraShakeIntensity、MasterVolume（不要自己另存）。✅A28 已完成：`GameSettings.CameraShakeIntensity = 滑桿值`（0–1，0 = 關閉震動）會自動存檔並立刻套用；震動 0 只關鏡頭震動，頓幀照常（DECISIONS 3.0-D24）
+- 玩家受擊時的 HP 條震動：監聽 `HitFeedback.Instance.OnPlayerHitFeedback(傷害, 來源)`（只有 BOSS 的菸圈與物理攻擊會觸發）。玩家受擊**不閃紅**（DECISIONS 3.0-D25），C 不用做畫面閃紅
 - 我的 UI 打開時用自己的 key 呼叫 GameManager.SetInterrupted(key, true)（和 SetTimerPaused 相同）與 PlayerController.SetControlLock(key, true)；key 名稱見 INTERFACES 第 23 節
 - （A23）面板開著的期間就是中斷期間時，可以改成在面板根物件掛 InterruptWhileActive（啟用就中斷、停用就解除，不用自己呼叫），但還是要自己呼叫 SetControlLock；同一個面板不要「掛元件」又「自己呼叫」。解除沒申請過的 key、同一個 key 中斷超過 60 秒，Console 會跳黃字
 - MiniGameHost 負責宣告中斷；小遊戲只用滑鼠，不要讀 E；找不到 Prefab 時立刻呼叫 onFinished
@@ -46,7 +49,7 @@
 - （3.0 已取消，C23 刪除）RulesIntroWindow：監聽 PhaseManager.OnRulesIntroRequested，點擊後呼叫 PhaseManager.NotifyRulesIntroClosed()（A14 已串接：關掉後 BOSS 戰開始）。（A17：還沒有人監聽時 A 會自動跳過視窗；一旦監聽就一定要在關掉時呼叫 NotifyRulesIntroClosed()，否則 BOSS 戰不會開始）規則視窗內容提醒：菸炮已取消，BOSS 在地面和天上都吐菸圈（天上的菸圈落地會留下煙霧區），口嚼錠可清除 15 公尺內的煙霧區（不能清除菸圈）。（A16-1）BOSS 開打先在天上，天上 12 秒、地面 8 秒輪流；BOSS 在天上時近戰打不到，只能用噴霧
 - QteBarUI：監聽 SmokerNPC.OnQteStarted／OnQteProgress(NPC, 已按幾下, 總共幾下)／OnQteEnded(NPC, 是否成功)（A16-2 完成），剩餘時間每幀讀 SmokerNPC.ActiveQte 的 QteTimeRemaining、QteDuration（沒有每幀的事件）。QTE 失敗（超時、離開範圍）後玩家可以馬上重試，會再觸發一次 OnQteStarted
 - BossHealthBar：（3.0 改成 PhaseManager.OnPhaseChanged(Phase3) 顯示）BossHealth.OnBossHpChanged(目前, 最大) 更新、BossHealth.OnBossDefeated 隱藏（A14 已完成，BOSS 最大血量 150；回血也會觸發 OnBossHpChanged；A16-1 起 BOSS 每 1 秒自動回血一次，血條會往回漲）
-- 背包：監聽 ItemRewards.OnItemGranted 加道具；右鍵前檢查 PlayerController.IsActionAllowed(PlayerAction.UseItem)，滾輪切換也要先檢查同一個條件（新手教學期間會自動鎖住）；呼叫 PlayerEffects.TryUseItem(type)，回傳 Consumed 才減 1（噴霧回傳 UsedNotConsumed，永遠不扣）；噴霧冷卻讀 SprayCooldownRemaining ／ SprayCooldown。「第三階段才能使用」由 A 自動用 TaskHint.ShowToast 顯示，背包不用再顯示；想做音效或圖示抖動可以聽 PlayerEffects.OnItemUseRejected(道具, 結果, 原因文字)。ItemType 只剩 NicotinePatch、NicotineGum、NicotineSpray。背包要提供 GetCount(ItemType)；重新挑戰的背包快照由 A 的 Phase3Checkpoint 保存，背包不用自己記（SetCount 等介面待 A 確認，見第 22 節）
+- 背包：監聽 ItemRewards.OnItemGranted 加道具；右鍵前檢查 PlayerController.IsActionAllowed(PlayerAction.UseItem)，滾輪切換也要先檢查同一個條件（新手教學期間會自動鎖住）；呼叫 PlayerEffects.TryUseItem(type)，回傳 Consumed 才減 1（噴霧回傳 UsedNotConsumed，永遠不扣）；噴霧冷卻讀 SprayCooldownRemaining ／ SprayCooldown。「此道具將於第三階段使用」（A26 改文字）由 A 自動用 TaskHint.ShowToast 顯示，背包不用再顯示；想做音效或圖示抖動可以聽 PlayerEffects.OnItemUseRejected(道具, 結果, 原因文字)。ItemType 只剩 NicotinePatch、NicotineGum、NicotineSpray。背包要提供 GetCount(ItemType)；重新挑戰的背包快照由 A 的 Phase3Checkpoint 保存，背包不用自己記（SetCount 等介面待 A 確認，見第 22 節）
 - （A12 新手教學已完成）任務提示請用 TaskHint.CurrentTask／OnTaskChanged 顯示，HUD 沒顯示的話玩家看不到教學步驟（C10）；教學期間 UseItem 會被鎖住
 - 小地圖：SmokeMonster.All、TreasureChest.Instance.IsRevealed／PhaseManager.OnTreasureMapObtained、SmokerNPC.All（A16-2：只顯示 IsVisible 為 true 的，第一、二階段吸菸 NPC 是藏起來的；IsSmoking false = 熄滅）
 - （A17 寶箱已完成）寶箱給噴霧是透過 ItemRewards.Grant，A 進入第三階段時用背包的 GetCount 存快照，背包的名稱與方法不要改。淨化不足時的「路上好像還有還沒消除的煙怪」是 TaskHint.ShowToast，HUD 要監聽 TaskHint.OnToast 才看得到（C10）
@@ -105,7 +108,7 @@
 | 12/12 | C28 | CreditUI；主選單加入 Credit | — |
 | 12/12 | SND03 | 背景音樂與 UI 音效 | — |
 | 12/13 | C15 | 注音、台語用字、「♪」顯示；道具取得畫面與動態提示文案 | — |
-| 12/13 | C29 | 設定介面：鏡頭震動強度、音量（只讀寫 A 的 `GameSettings`） | A28 |
+| 12/13 | C29 | 設定介面：鏡頭震動強度、音量（只讀寫 A 的 `GameSettings`） | ✅A28 |
 | 12/14 | C17 | 衛教資訊頁與道具真實用途，對照國民健康署資料（含環境對話衛教台詞） | — |
 | 12/16 | F9 | 檢核 3 展示說明與流程；備援影片 | F7 |
 

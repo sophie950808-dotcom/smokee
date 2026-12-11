@@ -23,14 +23,15 @@ public class DevHotkeys : MonoBehaviour
         "J 擊敗一隻空檔菸怪（+25；沒有 B 的生成器時用假菸怪模擬）\n" +
         "F11 空檔剩餘設為 3 秒\n" +
         "F9 扣 20 HP　F10 回 10 HP\n" +
-        "1 淨化設為 60%　2 進入第三階段\n" +
-        "3 直接打倒 BOSS（沒有 BOSS 時模擬）　4 模擬結局播完\n" +
+        "Shift+1 淨化設為 60%　Shift+2 進入第三階段\n" +
+        "Shift+3 直接打倒 BOSS（沒有 BOSS 時模擬）　4 模擬結局播完\n" +
+        "（A26：沒按 Shift 的 1／2／3 是遊戲的道具鍵）\n" +
         "── 道具（A13）──\n" +
         "5 給予三種道具（ItemRewards.Grant）\n" +
-        "6 用貼片　7 用口嚼錠　8 用噴霧（瞄準鏡頭中央）\n" +
+        "6／7／8 模擬按數字鍵 1／2／3（走背包，數量會扣；A26）\n" +
         "── BOSS（A14）──\n" +
-        "9 開始 BOSS 戰（只在停在登場／規則視窗時需要）　0 BOSS 扣 30 血\n" +
-        "- 玩家無敵 開／關　G 強制切換 BOSS 地面／天上（A16）\n" +
+        "9 開始 BOSS 戰（只在停在登場動畫時需要）　0 BOSS 扣 30 血\n" +
+        "- 玩家無敵 開／關　G 強制切換 BOSS 地面／天上（A16；A28 天上→地面會先飛回原點）\n" +
         "K 捏熄最近的一位吸菸 NPC　L 捏熄全部（→ 最終局面）\n" +
         "── 拒絕幫忙（A15）──\n" +
         "[ 開始拒絕效果　] 結束拒絕效果\n" +
@@ -39,6 +40,10 @@ public class DevHotkeys : MonoBehaviour
         "O 直接打開寶箱　P 淨化設為 59.9%（599）\n" +
         "── 中斷狀態（A23）──\n" +
         "I 測試中斷 A 開／關　U 測試中斷 B 開／關（任何狀態都可以按）\n" +
+        "── 打擊回饋（A28）──\n" +
+        "H 震動強度 1 → 0.5 → 0 循環（會存進玩家設定，任何狀態都可以按）\n" +
+        "── 動態提示（A29）──\n" +
+        "Y 清除提示紀錄（次數、冷卻歸零，模擬開新遊戲；任何狀態都可以按）\n" +
         "= 重新開始（重新載入場景，和暫停選單的「重新開始」相同）";
 
     [Tooltip("F9 每次扣多少 HP")]
@@ -260,6 +265,26 @@ public class DevHotkeys : MonoBehaviour
             ToggleDevInterrupt(gameManager, DevInterruptKeyB);
         }
 
+        // A28：H 切換震動強度 1 → 0.5 → 0 → 1（任何狀態都可以，寫進 PlayerPrefs）
+        if (keyboard.hKey.wasPressedThisFrame)
+        {
+            CycleShakeIntensity();
+        }
+
+        // A29：Y 清除動態提示紀錄（任何狀態都可以），模擬開新遊戲，讓每種提示可以再出現
+        if (keyboard.yKey.wasPressedThisFrame)
+        {
+            BossHintDirector director = BossHintDirector.Instance;
+            if (director != null)
+            {
+                director.DevClearRecord();
+            }
+            else
+            {
+                Debug.LogWarning("[DevHotkeys] 場景裡沒有 BossHintDirector，Y 沒有作用。", this);
+            }
+        }
+
         if (gameManager.State == GameState.Opening)
         {
             HandleOpeningKeys(keyboard);
@@ -268,6 +293,15 @@ public class DevHotkeys : MonoBehaviour
         {
             HandlePlayingKeys(gameManager, keyboard);
         }
+    }
+
+    /// <summary>A28：震動強度 1 → 0.5 → 0 → 1 循環。</summary>
+    private void CycleShakeIntensity()
+    {
+        float current = GameSettings.CameraShakeIntensity;
+        float next = current > 0.75f ? 0.5f : current > 0.25f ? 0f : 1f;
+        GameSettings.CameraShakeIntensity = next;
+        Debug.Log("[DevHotkeys] 鏡頭震動強度：" + current.ToString("0.##") + " → " + next.ToString("0.##"), this);
     }
 
     private void HandleOpeningKeys(Keyboard keyboard)
@@ -314,12 +348,15 @@ public class DevHotkeys : MonoBehaviour
             }
             return;
         }
-        if (keyboard.digit1Key.wasPressedThisFrame)
+        // A26：1／2／3 是遊戲的道具鍵，開發者鍵改成 Shift + 1／2／3（DECISIONS 3.0-D6）
+        bool shiftHeld = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
+
+        if (shiftHeld && keyboard.digit1Key.wasPressedThisFrame)
         {
             gameManager.DevSetPurification(GameManager.Phase3PurificationUnits);
             return;
         }
-        if (keyboard.digit3Key.wasPressedThisFrame)
+        if (shiftHeld && keyboard.digit3Key.wasPressedThisFrame)
         {
             BossHealth bossHealth = BossHealth.Instance;
             if (bossHealth != null)
@@ -406,7 +443,7 @@ public class DevHotkeys : MonoBehaviour
                 || keyboard.f3Key.wasPressedThisFrame || keyboard.f4Key.wasPressedThisFrame
                 || keyboard.f8Key.wasPressedThisFrame || keyboard.f11Key.wasPressedThisFrame
                 || keyboard.jKey.wasPressedThisFrame
-                || keyboard.digit2Key.wasPressedThisFrame || keyboard.digit4Key.wasPressedThisFrame
+                || (shiftHeld && keyboard.digit2Key.wasPressedThisFrame) || keyboard.digit4Key.wasPressedThisFrame
                 || keyboard.digit9Key.wasPressedThisFrame
                 || keyboard.leftBracketKey.wasPressedThisFrame || keyboard.rightBracketKey.wasPressedThisFrame)
             {
@@ -449,7 +486,7 @@ public class DevHotkeys : MonoBehaviour
         {
             phaseManager.DevSetEventGapRemaining(_gapSkipSeconds);
         }
-        else if (keyboard.digit2Key.wasPressedThisFrame)
+        else if (shiftHeld && keyboard.digit2Key.wasPressedThisFrame)
         {
             phaseManager.DevJumpToPhase3();
         }
@@ -537,7 +574,8 @@ public class DevHotkeys : MonoBehaviour
     }
 
     /// <summary>
-    /// A13 道具按鍵：5 給予三種道具；6／7／8 直接使用（模擬 C 的背包按右鍵，背包完成前用來測試）。
+    /// A13 道具按鍵：5 給予三種道具；6／7／8 模擬按數字鍵 1／2／3
+    /// （A26 改：走 PlayerEffects 的數字鍵流程 → C 的背包檢查數量 → TryUseItem，數量和真的按 1／2／3 一樣同步扣）。
     /// 有按下其中一個鍵時回傳 true。
     /// </summary>
     private bool HandleItemKeys(Keyboard keyboard)
@@ -573,14 +611,14 @@ public class DevHotkeys : MonoBehaviour
         PlayerEffects playerEffects = GetPlayerEffects();
         if (playerEffects != null)
         {
-            ItemUseResult result = playerEffects.TryUseItem(type.Value);
-            Debug.Log("[DevHotkeys] 使用 " + type.Value + " → " + result
-                      + (result == ItemUseResult.Consumed ? "（背包應該減 1）" : "（背包不扣）"), this);
+            playerEffects.DevPressHotkey(type.Value);
+            Debug.Log("[DevHotkeys] 模擬按數字鍵：" + type.Value + " → " + playerEffects.LastHotkeyText
+                      + "；結果：" + playerEffects.LastUseText, this);
         }
         return true;
     }
 
-    /// <summary>A15：在玩家前方生成一隻菸怪（測試「拒絕期間新出現的菸怪也套用目前倍率」）。</summary>
+    /// <summary>A15：在玩家前方生成一隻菸怪（測試「拒絕期間新出現的菸怪一出生就無法消除、半徑不變大」）。</summary>
     private void SpawnDevMonster()
     {
         if (_devMonsterPrefab == null)

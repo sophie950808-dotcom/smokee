@@ -15,6 +15,7 @@ public sealed class Inventory : MonoBehaviour
     private readonly int[] _counts = new int[3];
     private int _selected = -1;
     private bool _usingItem;
+    private PlayerEffects _subscribedEffects;
 
     /// <summary>場景唯一背包。</summary>
     public static Inventory Instance { get; private set; }
@@ -48,10 +49,12 @@ public sealed class Inventory : MonoBehaviour
     {
         if (!_player) _player = FindFirstObjectByType<PlayerController>();
         if (_player && !_effects) _effects = _player.GetComponent<PlayerEffects>();
+        BindHotkeys();
     }
 
     private void Update()
     {
+        BindHotkeys();
         if (!CanReadInput() || Mouse.current == null) return;
         float scroll = Mouse.current.scroll.ReadValue().y;
         if (scroll != 0) SelectNext(scroll > 0 ? 1 : -1);
@@ -123,7 +126,35 @@ public sealed class Inventory : MonoBehaviour
         finally { _usingItem = false; }
     }
 
-    private void OnDisable() => ItemRewards.OnItemGranted -= ReceiveItem;
+    private void BindHotkeys()
+    {
+        if (_subscribedEffects == _effects) return;
+        if (_subscribedEffects) _subscribedEffects.OnItemHotkeyPressed -= UseHotkey;
+        _subscribedEffects = _effects;
+        if (_subscribedEffects) _subscribedEffects.OnItemHotkeyPressed += UseHotkey;
+    }
+    private void UseHotkey(ItemType type)
+    {
+        if (!CanReadInput() || GetCount(type) <= 0) return;
+        _selected = Array.IndexOf(Order, type);
+        OnInventoryChanged?.Invoke();
+        TryUseSelected();
+    }
+    /// <summary>由第三階段快照恢復數量；不發道具取得事件。</summary>
+    public void SetCount(ItemType type, int count)
+    {
+        int index = Array.IndexOf(Order, type);
+        if (index < 0) return;
+        _counts[index] = Mathf.Max(0, count);
+        if (_selected < 0 || _counts[_selected] == 0) _selected = FindOwned(-1, 1);
+        OnInventoryChanged?.Invoke();
+    }
+    private void OnDisable()
+    {
+        ItemRewards.OnItemGranted -= ReceiveItem;
+        if (_subscribedEffects) _subscribedEffects.OnItemHotkeyPressed -= UseHotkey;
+        _subscribedEffects = null;
+    }
     private void OnDestroy()
     {
         if (Instance == this) Instance = null;

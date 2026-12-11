@@ -1,6 +1,6 @@
 # INTERFACES.md — 共用介面規格（3.0／第三次檢核）
 
-> 更新日期：**2026-12-07（A22）**。依據 **`docs/GDD_3.0.pdf`**（舊的 GDD_v3.1 已作廢，移到 `docs/archive/`）與 `docs/DECISIONS.md`。
+> 更新日期：**2026-12-11（A28：打擊回饋 HitFeedback／CameraShake、OnHitResolved 開始觸發、HitInfo.Source）**；2026-12-09（A26：數字鍵 1／2／3 使用道具；A27：BOSS 登場流程改版、重新挑戰可跳過登場）；3.0 版本 2026-12-07（A22）。依據 **`docs/GDD_3.0.pdf`**（舊的 GDD_v3.1 已作廢，移到 `docs/archive/`）與 `docs/DECISIONS.md`。
 > 三人（以及三種 AI 工具）都必須照這份的名稱與參數寫程式。
 > **要改這份文件，先在群組講，由 A 更新並合併進 develop。**
 > C 使用 ChatGPT 時，每次請把這份文件（或相關段落）上傳／貼給 ChatGPT。
@@ -26,12 +26,13 @@
 | `Core/RouteManager.cs` | `HasSeenPrologue`、`MarkPrologueSeen()`、`ClearPrologueSeen()` | ✅ 可用 |
 | `Core/ItemRewards.cs` | `Grant(type, onClosed)`、`OnItemPresentRequested` | ✅ 可用 |
 | 🆕 `Core/GameSettings.cs` | `CameraShakeIntensity`、`MasterVolume`、`OnSettingsChanged` | ✅ 可用 |
-| `Player/PlayerEffects.cs` | `IsItemUsable(type)`、`OnItemHotkeyPressed` | `IsItemUsable` ✅；數字鍵 A26 |
-| `Combat/PlayerAttack.cs` | `OnHitResolved(HitInfo)` | 宣告好了，A28 起觸發 |
-| 🆕 `Combat/HitFeedback.cs`、`Combat/CameraShake.cs` | 見第 27 節 | 空殼（A28） |
+| `Player/PlayerEffects.cs` | `IsItemUsable(type)`、`OnItemHotkeyPressed`；🆕A26 `NearbySmokeZoneCount`、`HasHotkeyListener` | ✅ 可用（數字鍵 ✅A26；**C 的 Inventory 要監聽 `OnItemHotkeyPressed` 才有效果**） |
+| `Combat/PlayerAttack.cs` | `OnHitResolved(HitInfo)`；🆕A28 `ReportSprayHit(HitInfo)`（只給 PlayerEffects） | ✅A28 開始觸發（近戰＋噴霧打中 BOSS） |
+| 🆕 `Combat/HitFeedback.cs`、`Combat/CameraShake.cs`、🆕A28 `Combat/HitReaction.cs` | 見第 27 節 | ✅A28 可用 |
 | `Boss/BossHealth.cs` | `MeleeDamage`、`CanTakeMeleeHit`、`DamageNumberPoint` | ✅ 可用 |
 | `Boss/ClearableSmoke.cs` | `CountInRadius(center, radius)` | ✅ 可用 |
-| 🆕 `Boss/BossHintDirector.cs` | 見第 28 節 | 空殼（A29） |
+| 🆕 `Boss/BossHintDirector.cs` | 見第 28 節 | ✅A29 可用 |
+| `Boss/SmokerNPC.cs` | 🆕A29 `SnuffDistance`（捏熄距離，唯讀） | ✅ 可用 |
 
 ### 誰要看哪幾節
 | 組員 | 一定要看 | 參考 |
@@ -76,7 +77,7 @@ public enum ItemType { NicotineGum = 0, NicotinePatch = 1, NicotineSpray = 3 }
 public enum ItemUseResult {
     Consumed,      // 用掉了 → 背包要減 1（貼片、口嚼錠）
     UsedNotConsumed, // 有效果但不消耗（噴霧）
-    NotYet,        // 第三階段前 → 已自動顯示「第三階段才能使用」，不消耗
+    NotYet,        // 第三階段前 → 已自動顯示「此道具將於第三階段使用」，不消耗
     OnCooldown,    // 噴霧冷卻中，不消耗
     Locked,        // 操作被鎖（新手教學、對話中），不消耗
     Failed         // 其他原因（例如沒有 PlayerEffects），不消耗
@@ -137,13 +138,14 @@ public enum PurificationSource { Monster, StoryCompleted, Dev }
 // 🆕3.0 NPC 頭上的圖示（C24 的 NpcStatusIcon.SetState；B 在故事流程中設定）
 public enum NpcIconState { None, NeedsHelp, HasReward }
 
-// 🆕3.0 一次近戰命中的完整資訊（PlayerAttack.OnHitResolved）
+// 🆕3.0 一次命中的完整資訊（PlayerAttack.OnHitResolved）：近戰命中，以及（🆕A28）噴霧打中 BOSS
 public struct HitInfo {
+    public DamageSource Source;     // 🆕A28 PlayerMelee（近戰）或 Spray（噴霧，只會打到 BOSS）
     public IHittable Target;        // 打到誰
     public Component TargetComponent; // 同一個物件的 Component（拿 transform、GetComponent 用）
     public Vector3 Point;           // 命中位置（目標碰撞體上最靠近玩家的點）
     public Vector3 Direction;       // 揮擊方向（水平、已正規化）→ B 的擊退方向
-    public float Damage;            // 菸怪：1（一下）；BOSS：BossHealth.MeleeDamage；Blocked 時 0
+    public float Damage;            // 菸怪：1（一下）；BOSS 近戰：BossHealth.MeleeDamage；噴霧：實際扣到的血；Blocked 時 0
     public bool IsBoss;             // 打到的是 BOSS
     public bool Blocked;            // 沒有效果：菸怪「無法消除」（拒絕中）、BOSS 在天上或還沒開戰
 }
@@ -327,7 +329,9 @@ public interface IQteInteractable : IInteractable {
 - **故事完成制（A24）**：`ReportEventCompleted(n)` → `GameManager.AddPurification(100, StoryCompleted)`（Inspector `_storyCompletedUnits` = 100）→ 再開始空檔或給藏寶圖。
 - 淨化總和檢查改成：第一階段 5 × 40 ＋ 空檔 4 × 25 ＋ 故事 3 × 100 = **600**。`GetMonsterUnits(StoryEvent, …)` 一律回傳 **0**（故事三阿公身旁 3 隻）；🆕3.0 `GetMonsterUnits(Refusal, …)` = 0。
 - **空檔 20 秒**（`_eventGapSeconds` 40 → 20）；**清完提前**：`NotifyEventGapMonstersCleared()`（已存在，B 的 SmokeMonsterSpawner 在「這次空檔生成的 2 隻都被打倒」時呼叫）→ 立刻結束空檔、下一位 NPC 求救。空檔外呼叫會被忽略。
-- **取消規則介紹視窗（A27）**：登場演出結束 → 直接開戰。`OnRulesIntroRequested` 不再觸發；`NotifyRulesIntroClosed()` 沒有作用（見舊介面表）。
+- **取消規則介紹視窗（✅A27）**：登場演出結束 → 直接開戰。`OnRulesIntroRequested` 不再觸發；`NotifyRulesIntroClosed()` 沒有作用，只印一行 Log（見舊介面表）。`OnBossFightStarted` **每場只觸發一次**（重複回報會被忽略）。
+- **缺少的部分自動跳過（✅A27）**：沒有人監聽 `OnBossIntroRequested`（B16 接上前）→ Console 印「（BOSS 登場動畫 B16 尚未接上，已跳過）」並直接開戰；沒有人監聽 `ItemRewards.OnItemPresentRequested`（C19 接上前）→ 印「（道具取得畫面 C19 尚未接上，已跳過）」並直接往下。
+- **重新挑戰時登場可以跳過（✅A27，DECISIONS 3.0-D17）**：重新挑戰照樣播登場動畫，但右下角顯示「按左鍵跳過」；第一次進入第三階段不能跳過。A 的 PhaseManager 讀左鍵（暫停選單開著時不算），跳過後鎖住操作一幀（key `"BossIntroSkip"`），避免這一下左鍵變成攻擊。A19 進入第三階段時呼叫 `StartPhase3(isRetry: true)`（private，A19 在 PhaseManager 內呼叫）。
 - 拒絕只在故事二、三（index 1、2）：`ReportHelpRefused(0)` 照舊忽略。故事一的選項 B **B 不要呼叫** `ReportHelpRefused`（DECISIONS 3.0-R2）。
 
 #### 新增成員
@@ -340,6 +344,9 @@ public interface IQteInteractable : IInteractable {
 | 🆕3.0 `event Action<int, StoryState> OnStoryStateChanged` | 任何一段故事狀態改變時。參數：編號、新狀態 → 環境對話重篩台詞 |
 | 🆕3.0 `int StoryCompletedUnits { get; }` | 一段故事完成給幾點（100） |
 | `NotifyEventGapMonstersCleared()` | 已存在，寫進文件：**只給 B 的 SmokeMonsterSpawner** |
+| 🆕A27 `bool IsBossIntroSkippable { get; }` | 現在的登場動畫能不能按左鍵跳過（只有重新挑戰、登場播放中才是 true） |
+| 🆕A27 `event Action<bool> OnBossIntroSkipHintChanged` | true 顯示／false 隱藏「按左鍵跳過」。**C 監聽，顯示在畫面右下角**。沒有人監聽時 A 暫時用 `TaskHint` 的 Toast 顯示（位置不在右下角） |
+| 🆕A27 `event Action OnBossIntroSkipped` | 玩家按左鍵跳過登場（緊接著就是 `OnBossFightStarted`）。**B16 監聽**：立刻停止動畫、把 BOSS 和吸菸者放到動畫結束的位置、放開自己的 `"Cutscene"` 鎖與鏡頭。跳過時**不用**再呼叫 `NotifyBossIntroFinished()`（呼叫了也會被忽略） |
 
 #### 給 B、C 的事件（改變處）
 | 事件 | 3.0 |
@@ -347,12 +354,13 @@ public interface IQteInteractable : IInteractable {
 | `OnStoryEventRequested(int)` | 不變：B 的 Director 開始第 n 段故事的步驟序列 |
 | `OnEventGapStarted(int)`／`OnEventGapEnded(int)` | 不變（20 秒；提前清完時 `OnEventGapEnded` 一樣會觸發） |
 | `OnHelpRefusedChanged(bool)`、`OnRefusalNpcLine(int, string)` | 不變（第 26 節） |
-| `OnBossIntroRequested` | 不變：B16 登場動畫，**一監聽就一定要呼叫 `NotifyBossIntroFinished()`** |
+| `OnBossIntroRequested` | 不變：B16 登場動畫，**一監聽就一定要呼叫 `NotifyBossIntroFinished()`**（被玩家跳過時除外）。重新挑戰也會發出（可跳過） |
+| 🆕A27 `OnBossIntroSkipped`、`OnBossIntroSkipHintChanged(bool)` | 見上方「新增成員」：B16 聽跳過、C 顯示「按左鍵跳過」 |
 | `OnBossFightStarted` | 🆕3.0 意思改成「登場動畫結束、**直接開戰**」。**C 的 HotbarUI 滑入**、BossHintDirector 開始計時 |
 | ⚠️Obsolete `OnRulesIntroRequested` | 不再觸發 |
 | `OnPhaseChanged(Phase3)` | 🆕3.0 **C 的 BOSS 血條改聽這個顯示**（GDD 8.2：登場動畫第 1 步就亮出血條）。不要聽 `OnBossIntroRequested`（一聽就要負責回報） |
 
-> A22 狀態：新增成員已可用。✅A24：故事完成 +100、空檔 20 秒＋清完提前、類別制已生效。取消規則視窗在 A27。
+> A22 狀態：新增成員已可用。✅A24：故事完成 +100、空檔 20 秒＋清完提前、類別制已生效。✅A27：取消規則視窗、缺少的步驟自動跳過、重新挑戰可跳過登場（A19 接上重新挑戰後才會出現）。
 >
 > 🆕A24 補充：
 > - 空檔秒數的欄位改名為 **`_storyGapSeconds`**（預設 20）。舊欄位 `_eventGapSeconds` 在場景存的 40 會被忽略，不用改場景。
@@ -381,6 +389,7 @@ public interface IQteInteractable : IInteractable {
 | `bool IsHelpRefused { get; }` | 玩家目前是否拒絕幫忙中 |
 | `float RefusalSmokeMultiplier { get; }` | **A15 決定煙霧不擴大，固定 1**（保留名稱） |
 | 🆕A15 `bool IsWaitingRefusalLine { get; }` | 【開發者工具用】正在等 NPC 講完拒絕台詞 |
+| 🆕A25 `float RefusalElapsedSeconds { get; }` | 【開發者工具用】這次拒絕已持續幾秒（中斷、暫停時不算；再拒絕不重算；沒拒絕時 0） |
 | `bool HasTreasureMap { get; }` | 拿到藏寶圖了沒 |
 | `int GetMonsterUnits(MonsterGroup group, int indexInGroup)` | **B 的生成器呼叫**：這隻菸怪要給多少淨化值（見第 21 節） |
 
@@ -421,17 +430,17 @@ public interface IQteInteractable : IInteractable {
 - 40 秒空檔（Inspector 可調）在暫停選單、「暫停計時」期間都會停。
 - 拒絕：`IsHelpRefused`、`OnHelpRefusedChanged`。🆕A15 **沒有任務提示**（原本的「煙霧好像越來越濃了……」刪除，source `Refusal` 不再使用）。
 - 🆕A15 拒絕幫忙（**全部由 A 處理，B12 不用寫計時**）：
-  - `ReportHelpRefused(n)` → `SmokeSource.SetRefusalState(true, 1)`：整張地圖的菸怪立刻無法消除。**煙霧半徑不擴大**（倍率固定 1）
-  - **暴露值**（ExposureSystem）：拒絕期間不管在不在煙霧裡，**整個場景統一每秒 +2**（Inspector `_refusalRiseRate`）。約 40 秒到 80（警示）、50 秒到 100（開始扣血）
+  - `ReportHelpRefused(n)` → `SmokeSource.SetRefusalState(true)`（A25）：整張地圖的菸怪立刻無法消除。**煙霧半徑不擴大**
+  - **暴露值**（ExposureSystem）：拒絕期間不管在不在煙霧裡，**全城每秒至少 +2、不會下降**（Inspector `_refusalRiseRate`）；在煙霧裡取煙霧速度與 +2 較大者（A25）。約 40 秒到 80（警示）、50 秒到 100（開始扣血）
   - **補生成菸怪**（🆕 `RefusalMonsterSpawner`，掛在 GameManager 物件上）：每 3 秒在玩家周圍 2–10 公尺生成 1 隻，最多 15 隻；用**透明度淡入**（0.8 秒）。數值都是 Inspector 參數
   - **台詞**：拒絕當下 ⇒ `OnRefusalNpcLine`（NPC 說「再這樣下去，整個城市都要被二手菸淹沒了啦……」）→ B 呼叫 `NotifyRefusalNpcLineFinished()` → `TaskHint.ShowToast("因為無情地拒絕幫忙，城市煙霧瀰漫……再這樣下去會有生命危險！", 4)`。文字是 PhaseManager 的 Inspector 欄位
   - 暫停選單、任何「暫停計時」（對話、「要幫忙嗎？」視窗、傳送…）期間：暴露值、補生成、台詞的備用計時都停
   - **再拒絕一次（對跟隨的 NPC 按 E 又按拒絕）**：暴露值、補生成繼續（不重新開始），**台詞與警告再出現一次**
-  - `ReportEventAccepted(n)`、進入第三階段 → `SetRefusalState(false, 1)`：所有菸怪可以消除；補生成的菸怪**停止冒煙、不能被打，淡出後刪除**；暴露值恢復一般規則
+  - `ReportEventAccepted(n)`、進入第三階段 → `SetRefusalState(false)`：所有菸怪可以消除；補生成的菸怪**停止冒煙、不能被打，淡出後刪除**；暴露值恢復一般規則
   - PhaseManager 的 `Awake`、`OnDestroy` 呼叫 `SmokeSource.ResetRefusalState()`：重新開始、重新挑戰、回主選單後不會殘留
 - 事件三完成 → `HasTreasureMap = true`、`OnTreasureMapObtained`、任務提示「到吸菸室旁的寶箱看看」。
 - 進入第三階段（`EnterPhase3`）：教學與三個事件視為完成 → `GameManager.LockPurificationForPhase3()`（60%）→ **第一次進入時存下快照**（第 22 節）→ 清掉 `Phase` 任務提示 → `OnPhaseChanged(Phase3)` → `BossController.BeginIntro()` → `OnBossIntroRequested`。
-- BOSS 戰開場順序固定：登場（等 B 的 `NotifyBossIntroFinished`）→ 規則視窗（等 C 的 `NotifyRulesIntroClosed`）→ 戰鬥。🆕A17 **沒有人監聽的那一步自動跳過**：沒有登場演出就直接到規則視窗、沒有規則視窗就直接開打（在同一幀完成）。有人監聽但沒有回報時仍會停在那一步（開發者按 9）。
+- BOSS 戰開場順序固定：登場（等 B 的 `NotifyBossIntroFinished`）→ 戰鬥。🆕A27 **3.0 沒有規則視窗**；沒有人監聽登場時自動跳過、直接開打（在同一幀完成）。有人監聽但沒有回報時仍會停在登場（開發者按 9）。
 - BOSS 被打倒（`GameManager.NotifyBossDefeated()` → 淨化 100%）→ `OnPurificationMilestone(100)` → `OnPhaseChanged(Ending)` → `OnEndingRequested` → B 呼叫 `NotifyEndingFinished()` → 勝利結算。🆕A14 沒有人監聽 `OnEndingRequested` 時，直接勝利結算（之後 B17 加上結局動畫，**GameManager 與 PhaseManager 都不用改**）。
 
 ---
@@ -478,7 +487,7 @@ public static class TaskHint {
     public static void SetTask(string source, string text);  // source：誰設的，例如 "Tutorial"、"Phase"、"StoryEvent"、"Boss"
     public static void ClearTask(string source);
 
-    // 短暫提示（幾秒後自動消失），例如「第三階段才能使用」
+    // 短暫提示（幾秒後自動消失），例如「此道具將於第三階段使用」
     public static event Action<string, float> OnToast;       // 參數：文字、顯示秒數
     public static void ShowToast(string text, float seconds = 2.5f);
 }
@@ -557,10 +566,15 @@ public static class TaskHint {
 | `Exposure` / `VisualExposure` / `IsWarning` / `IsMaxed` / `SmokeSeconds` / 三個事件 | 不變（`VisualExposure` 現在永遠等於 `Exposure`） |
 | 🆕 `void ResetExposure()` | 【只給 GameManager】教學結束、重新挑戰 |
 | ~~`RiseMultiplier`、`IsVisualSuppressed`~~ | ✅A13 已刪除 |
-| 🆕A15 `float RefusalRiseRate { get; }` / `bool IsRefusalRising { get; }` | 拒絕幫忙期間全場統一的每秒上升量（預設 2）／現在是否正在用它（開發者工具用） |
+| 🆕A15 `float RefusalRiseRate { get; }` / `bool IsRefusalRising { get; }` | 拒絕幫忙期間全城的每秒上升量（Inspector `_refusalRiseRate`，預設 2）／現在是否拒絕中（開發者工具用） |
+| 🆕A25 `float CurrentRate { get; }` / `bool IsInSmoke { get; }` | 【開發者工具用】上一次計算時的每秒變化量（停止計算時 0）／玩家是否在正在冒煙的煙霧範圍內 |
 
-- 「暫停計時」期間暴露值不變。
-- 🆕A15 拒絕幫忙期間（`PhaseManager.IsHelpRefused`）：不管在不在煙霧裡，**統一每秒 +2**（取代範圍內上升與範圍外下降）。`SmokeSeconds` 仍然只算真的在煙霧範圍內的秒數。
+- 「暫停計時」（中斷狀態）與 Esc 暫停期間暴露值不變。
+- 🆕A15／A25 拒絕幫忙期間（**只看 `PhaseManager.IsHelpRefused`，ExposureSystem 自己不判斷**）：
+  - 不在煙霧裡：**全城每秒 +2**，不會自然下降（約 40 秒到 80 警示、50 秒到 100 開始扣血）
+  - 在煙霧裡：取「煙霧上升速度」和「+2」**比較大的那個**（不加總，和多個來源取最大一致；A25，2026-12-10 A 決定）
+  - 再拒絕一次：繼續累積；接受幫忙：從目前數值照一般規則變化（不歸零）
+- `SmokeSeconds` 仍然只算真的在煙霧範圍內的秒數。
 
 ---
 
@@ -571,21 +585,23 @@ public static class TaskHint {
 | 成員 | 說明 |
 |---|---|
 | `static IReadOnlyList<SmokeSource> All` | 不變 |
-| `float Radius { get; set; }` | **讀取 = 實際半徑** = `BaseRadius` × `RadiusMultiplier` × 所有 key 倍率相乘 ×（`AffectedByRefusal` 而且拒絕中時）`RefusalMultiplier`。**ExposureSystem、Gizmos 都用這個**；設定 = 設基本半徑（相容舊程式） |
+| `float Radius { get; set; }` | **讀取 = 實際半徑** = `BaseRadius` × `RadiusMultiplier` × 所有 key 倍率相乘（拒絕倍率 A25 起永遠 1，拒絕時**不會變大**）。**ExposureSystem、Gizmos 都用這個**；設定 = 設基本半徑（相容舊程式） |
 | `float BaseRadius { get; set; }` | Inspector 的基本半徑。小菸怪、吸菸 NPC 4；BOSS 7 |
 | `float RadiusMultiplier { get; set; }` | Inspector 上這個來源自己的倍率，預設 1。**程式要改倍率請用下面的 key 版**，避免互相覆蓋 |
 | 🆕A15 `void SetRadiusModifier(string key, float multiplier)` / `void RemoveRadiusModifier(string key)` | 用自己的 key 加倍率（和 `PlayerController.SetSpeedModifier` 一樣），多個 key **相乘**、不會互相覆蓋。會影響暴露值，**加新的 key 前先問 A** |
 | 🆕A15 `event Action<float> OnRadiusChanged` | 這個來源的**實際半徑**改變時（參數：新的實際半徑）。**B 用「實際半徑 ÷ `BaseRadius`」縮放煙霧粒子**。剛出生時不觸發（請在 Start 讀一次 `Radius`）；停用期間變了的話，重新啟用時補發 |
 | `bool AffectedByRefusal { get; set; }` | **菸怪是 true**。🆕A15 同一個物件上有 `SmokeMonster` 時，SmokeSource 的 Awake **自動設成 true**（B 自己設也可以）；開場朋友、吸菸 NPC、BOSS、煙霧區是 false（預設） |
 | `bool IsIndestructible { get; }` | 拒絕幫忙中而且 `AffectedByRefusal` → true。**B 的 SmokeMonster.TakeHit 看到 true 就不算這一下** |
-| `static float RefusalMultiplier { get; }` / `static bool RefusalActive { get; }` | 拒絕倍率（沒有拒絕時 1）／是否拒絕中 |
+| `static bool RefusalActive { get; }` | 是否拒絕中（PhaseManager 同步過來的副本，菸怪判斷「無法消除」用） |
+| ~~`static float RefusalMultiplier { get; }`~~ | ⚠️A25 Obsolete：永遠 1。I7 刪除 |
 | `static event Action<bool> OnRefusalStateChanged` | 開始（true）／結束（false）拒絕時。B 換「打不掉」的外觀用。**static 事件：OnDisable 一定要取消監聽** |
-| `static void SetRefusalState(bool active, float multiplier)` | 【只給 PhaseManager】受影響的來源各自觸發 `OnRadiusChanged`，再觸發 `OnRefusalStateChanged`（狀態有變時） |
+| 🆕A25 `static void SetRefusalState(bool active)` | 【只給 PhaseManager】開始／結束「全圖菸怪無法消除」，狀態有變時觸發 `OnRefusalStateChanged`。煙霧半徑不變 |
+| ~~`static void SetRefusalState(bool active, float multiplier)`~~ | ⚠️A25 Obsolete：`multiplier` 被忽略，效果同上。I7 刪除 |
 | 🆕A15 `static void ResetRefusalState()` | 【只給 PhaseManager】換場景時清回初始值，**不觸發事件** |
 | `bool IsEmitting { get; set; }` | 不變 |
 
 - 掛在：開場朋友、每一隻菸怪、吸菸 NPC、BOSS、天上菸圈落地的煙霧區。
-- 🆕A15 **「無法消除」只影響菸怪**（`AffectedByRefusal`）。拒絕中才生成的菸怪，一出生就無法消除（每次讀取時才算，不用另外處理）。拒絕時煙霧半徑不擴大（`RefusalMultiplier` 固定 1）；key 倍率與 `OnRadiusChanged` 保留給之後的機制。
+- 🆕A15 **「無法消除」只影響菸怪**（`AffectedByRefusal`）。拒絕中才生成的菸怪，一出生就無法消除（每次讀取時才算，不用另外處理）。拒絕時煙霧半徑不擴大（A25：倍率在程式裡固定 1，舊介面 Obsolete）；key 倍率與 `OnRadiusChanged` 保留給之後的機制。
 
 ### 🆕A15 `RefusalMonsterSpawner` `Scripts/Core/RefusalMonsterSpawner.cs`（擁有者：A）
 | 成員 | 說明 |
@@ -605,7 +621,7 @@ public static class TaskHint {
 
 | 成員 | 說明 |
 |---|---|
-| `ItemUseResult TryUseItem(ItemType type)` | **C 的背包按右鍵時呼叫**。回傳 `Consumed` 時背包減 1；其他結果不要扣（噴霧回傳 `UsedNotConsumed`） |
+| `ItemUseResult TryUseItem(ItemType type)` | **只有 C 的背包呼叫**（右鍵、🆕A26 數字鍵都走這裡）。回傳 `Consumed` 時背包減 1；其他結果不要扣（噴霧回傳 `UsedNotConsumed`） |
 | `float SprayCooldown { get; }` / `float SprayCooldownRemaining { get; }` | C 的背包顯示噴霧冷卻（剩餘 ÷ 總秒數） |
 | 🆕A13 `bool IsPhase3ItemAvailable { get; }` | 貼片、口嚼錠現在能不能用（= 第三階段）。C 可以把圖示變灰 |
 | 🆕A13 `float GumClearRadius { get; }` | 口嚼錠清除半徑 |
@@ -627,8 +643,8 @@ public static class TaskHint {
 
 | 情況 | 回傳 | 畫面提示 | 背包 |
 |---|---|---|---|
-| 操作被鎖（教學、對話、暫停）、「暫停計時」中、遊戲結束 | `Locked` | 無 | 不扣 |
-| 第三階段前用貼片／口嚼錠 | `NotYet` | **PlayerEffects 自己** `TaskHint.ShowToast("第三階段才能使用")`（C 不用另外顯示） | 不扣 |
+| 操作被鎖（教學、對話、暫停）、「暫停計時」中、🆕A26 不是 Playing（遊戲結束、開場） | `Locked` | 無 | 不扣 |
+| 第三階段前用貼片／口嚼錠 | `NotYet` | **PlayerEffects 自己** `TaskHint.ShowToast("此道具將於第三階段使用")`（🆕A26 改文字；C 不用另外顯示） | 不扣 |
 | 噴霧冷卻中 | `OnCooldown` | 無（背包 UI 顯示冷卻） | 不扣 |
 | 滿血時用貼片 | `Failed` | **PlayerEffects 自己** `TaskHint.ShowToast("HP 已經是滿的")` | 不扣 |
 | 其他失敗（例如找不到攝影機） | `Failed` | 無 | 不扣 |
@@ -648,15 +664,36 @@ public static class ItemRewards {
 
 ### 🆕3.0 數字鍵、道具取得畫面
 
-#### `PlayerEffects`（擁有者：A，A26）新增
+#### `PlayerEffects`（擁有者：A，✅A26 完成）新增
 | 成員 | 說明 |
 |---|---|
-| 🆕3.0 數字鍵 1／2／3 | **PlayerEffects 讀**（1 貼片、2 口嚼錠、3 噴霧）。條件和右鍵相同：`IsActionAllowed(UseItem)`、沒有中斷、Playing。開發者鍵改 Shift + 數字（DECISIONS 3.0-D6），按住 Shift 時數字鍵不算道具 |
-| 🆕3.0 `event Action<ItemType> OnItemHotkeyPressed` | **按下 1／2／3 時**。⚠️ **C 的 Inventory 監聽**：數量 0 → 不做事；否則選中那一格並呼叫 `TryUseItem(type)`，回傳 `Consumed` 才減 1（和右鍵同一套）。這樣 A 不用依賴 C 還沒寫好的方法，也不會有兩個地方扣數量 |
+| 🆕3.0 數字鍵 1／2／3 | **只有 PlayerEffects 讀**（1 貼片、2 口嚼錠、3 噴霧；GDD 附錄 B.1）。條件和右鍵相同：`State == Playing`、`Time.timeScale > 0`、`IsActionAllowed(UseItem)`、沒有中斷。條件不成立 → 沒有效果、不跳提示。🆕A26 **只有開發者模式（GameManager 勾 devMode）按住 Shift 時**數字鍵才不算道具（Shift + 1／2／3 是開發者鍵，DECISIONS 3.0-D6）；一般遊玩時邊按左 Shift 奔跑邊按數字鍵照樣能用 |
+| 🆕3.0 `event Action<ItemType> OnItemHotkeyPressed` | **按下 1／2／3、而且上一列條件成立時**。⚠️ **C 的 Inventory 監聽**：數量 0 → 不做事（GDD 7.4）；否則選中那一格並呼叫 `TryUseSelected()`（內部呼叫 `TryUseItem(type)`，回傳 `Consumed` 才減 1，和右鍵同一個函式）。這樣 A 不用依賴 C 的類別，也不會有兩個地方扣數量。沒有人監聽時 A 印一次黃色警告，數字鍵沒有效果 |
 | 🆕3.0 `bool IsItemUsable(ItemType type)` | **不看數量**，現在按下去會不會成功（階段、鎖、冷卻、貼片滿血）→ HotbarUI 決定半透明 |
-| 提示文字 | 第三階段前：「第三階段才能使用」→ 🆕3.0「**此道具將於第三階段使用**」（Inspector） |
+| 🆕A26 `int NearbySmokeZoneCount { get; }` | 玩家 `GumClearRadius`（15 公尺）內的煙霧區數量（= `ClearableSmoke.CountInRadius(玩家位置, GumClearRadius)`）→ HotbarUI [2] `> 0` 時微亮（DECISIONS 3.0-D1：看**煙霧區**、不看菸圈） |
+| 🆕A26 `bool HasHotkeyListener { get; }` | 有沒有人監聽 `OnItemHotkeyPressed`（DevOverlay 顯示 C 接上了沒有） |
+| 🆕A26 `void DevPressHotkey(ItemType)`、`string LastHotkeyText` | 【只給 A 的 DevTools】開發者鍵 6／7／8 模擬按 1／2／3（走同一條路，背包會扣） |
+| 提示文字 | 第三階段前：「第三階段才能使用」→ 🆕3.0「**此道具將於第三階段使用**」（Inspector；🆕A26 欄位改名 `_phase3OnlyMessage`，Prefab 裡的舊文字自動忽略） |
 
-> A22 狀態：`IsItemUsable` 已可用；數字鍵讀取與 `OnItemHotkeyPressed` 在 A26 才觸發。
+**🆕A26 單一使用路徑**（數字鍵和滾輪＋右鍵扣的是同一個數量）：
+```
+數字鍵 1／2／3 ─[A PlayerEffects 檢查條件]⇒ OnItemHotkeyPressed(type) ─[C Inventory：數量 > 0？選中那一格]─┐
+滾輪切換 ＋ 右鍵 ─[C Inventory 檢查條件]──────────────────────────────────────────────┤
+                                                                               ↓
+                                     C Inventory.TryUseSelected() → A PlayerEffects.TryUseItem(type)
+                                       （檢查 → 套用效果 → 回傳結果）⇒ OnItemUsed／OnItemUseRejected(原因文字)
+                                     回傳 Consumed → Inventory 減 1 ⇒ OnInventoryChanged（UI 更新）
+```
+
+**🆕A26 C23 快捷欄的資料來源一覽**（都不另存副本）：
+| 要顯示的 | 讀哪裡 |
+|---|---|
+| 各道具數量 | `Inventory.GetCount(type)`、`OnInventoryChanged`（C） |
+| 現在能不能用（半透明） | `PlayerEffects.IsItemUsable(type)`（每幀讀） |
+| 噴霧冷卻轉圈 | `PlayerEffects.SprayCooldownRemaining / SprayCooldown` |
+| [2] 附近有煙霧區 → 微亮 | `PlayerEffects.NearbySmokeZoneCount > 0` |
+| [1] HP < 60% → 綠光 | `PlayerHealth.CurrentHp / MaxHp`、`OnHpChanged`（60% 放 HotbarUI 的 Inspector） |
+| 用成功／沒用成功（附原因文字） | `PlayerEffects.OnItemUsed(type)`／`OnItemUseRejected(type, result, reason)` |
 
 #### `ItemRewards`（擁有者：A）新增
 ```csharp
@@ -689,7 +726,7 @@ TreasureChest.prefab（A）              TreasureChest
 - 建立方式：A 的選單 `Tools/Smokee/A - A17 建立寶箱 Prefab`。**B 的 Visual Prefab 已經存在時不會被覆蓋**。
 - **B 換外觀只打開 `TreasureChestVisual.prefab`**；B13／I4 把 `TreasureChest.prefab` 放到 GameScene 吸菸室旁。場景裡只能有一個寶箱。
 - Visual 在拿到藏寶圖前是停用的：Visual 上的腳本請用 `GetComponentInParent<TreasureChest>()` 取得寶箱，在 **OnEnable** 監聽事件、OnDisable 取消，並讀 `IsOpened`（true = 直接顯示打開的樣子）。
-- 打開寶箱後**同一幀**進入第三階段（沒有登場演出與規則視窗時 BOSS 戰立刻開始），開箱動畫會和它重疊。
+- 🆕A27 打開寶箱 → 噴霧加進背包 → **道具取得畫面（C19）關掉後**才進入第三階段；C19 還沒接上時同一幀進入（沒有登場演出時 BOSS 戰立刻開始），開箱動畫會和它重疊。
 
 | 成員 | 說明 |
 |---|---|
@@ -700,7 +737,7 @@ TreasureChest.prefab（A）              TreasureChest
 | `event Action OnChestOpened` | **玩家打開寶箱時**（B 開箱動畫、音效）。開發者跳關、重新挑戰不會觸發 |
 | `event Action OnChestLocked` | 淨化不足、按 E 被擋時 |
 | `CanInteract` | 拿到藏寶圖、而且還沒開過 |
-| `Interact()` | 淨化 `PurificationUnits < 600`（整數判斷）→ `TaskHint.ShowToast("路上好像還有還沒消除的煙怪")`，之後可以再試；≥ 600 → 標記已打開 → `OnChestOpened` → `ItemRewards.Grant(NicotineSpray)` → `PhaseManager.EnterPhase3()`（**順序固定**，快照裡才有噴霧）。只能打開一次 |
+| `Interact()` | 淨化 `PurificationUnits < 600`（整數判斷）→ `TaskHint.ShowToast("路上好像還有還沒消除的煙怪")`，之後可以再試；≥ 600 → 標記已打開 → `OnChestOpened` → 🆕A27 `ItemRewards.Grant(NicotineSpray, 關掉後 →)` `PhaseManager.EnterPhase3()`（**順序固定**：噴霧先進背包，快照裡才有噴霧；畫面關掉時已經不在第二階段就不再進入）。只能打開一次 |
 
 - **拿到藏寶圖之前寶箱不存在**：Inspector 的 `_visualRoot`（寶箱模型與碰撞體，放在子物件）一開始隱藏，看不到、碰不到、也不能按 E；`OnTreasureMapObtained` 時才顯示。腳本本身掛在根物件、一直啟用（這樣 `Instance` 一直找得到）。
 - 🆕A17 第三階段不是從寶箱進入時（開發者跳關、重新挑戰），寶箱直接 `IsRevealed`、`IsOpened` 都是 true，不能互動。
@@ -739,10 +776,15 @@ SmokeRing.prefab（A）         BossSmokeRing（沒有碰撞體，用程式判�
 | 🆕A16 `void DevToggleSkyGround()` | 【只給 A 的 DevTools】立刻切換地面／天上（需要 devMode） |
 | `float StateTimeRemaining { get; }` | 地面、天上還剩幾秒切換（B 可做預告特效）；其他狀態 0 |
 | `void BeginIntro()` | 【只給 PhaseManager】進入第三階段時：Inactive → Intro |
-| `void StartFight()` | 【只給 PhaseManager】規則視窗關掉後：移到 `_groundPoint`（有設定的話）、開始冒煙、任務提示「捏熄吸菸者的菸，打倒大煙怪！」→ 🆕A16 **Sky**（從地面起飛）。只在 Intro 有效 |
+| `void StartFight()` | 【只給 PhaseManager】🆕A27 登場動畫結束（或被跳過、沒有登場）後：移到 `_groundPoint`（有設定的話）、開始冒煙、任務提示「捏熄吸菸者的菸，打倒大煙怪！」→ 🆕A16 **Sky**（從地面起飛）。只在 Intro 有效 |
 
 - **Inactive、Intro：不攻擊、不受傷、不冒煙**（SmokeSource.IsEmitting = false）。
-- 🆕A16 開打先在天上；**天上 12 秒 ⇄ 地面 8 秒**輪流。狀態在**開始移動時**就切換（起飛瞬間近戰就打不到），起飛、降落、天上換高度都用 1.5 秒【暫定，`_flyDuration`】平滑移動；停留時間包含移動時間。天上的位置 = 地面點正上方 `_skyHeights[等級]` 公尺。
+- 🆕A16 開打先在天上；**天上 12 秒 ⇄ 地面 8 秒**輪流。狀態在**開始移動時**就切換（起飛瞬間近戰就打不到），起飛、降落、天上換高度都用 1.5 秒【暫定，`_flyDuration`】平滑移動；停留時間包含移動時間。天上的位置 = 目前水平位置正上方 `_skyHeights[等級]` 公尺。
+- 🆕A28 **天上會到處飛**（DECISIONS 3.0-D30～D32）：在移動範圍內、離玩家 25 公尺內隨機挑目標點，以 4 公尺／秒水平飛過去；路線被建築擋住就不挑，飛行中撞到就換方向（**不穿過建築，也不從建築上方飛過**，所以降落處一定是空地）。平常面向飛行方向，**發射菸圈前 0.8 秒轉向玩家**；天上菸圈間隔改 4 秒（BossAttack `_skyRingInterval`，地面仍 2.6 秒）。**降落前先飛回原點**（原點 = 開戰位置，也就是 `_groundPoint`）：天上時間到時維持 **Sky** 狀態，以 8 公尺／秒照原路飛回原點（記錄天上每段直線的起點，回程從最接近原點、直線過得去的點走；完全回不去才穿過去並印警告），到了才降落並切換成 Ground（地面 8 秒從這時起算，所以天上時間會多出回程秒數）；捏熄所有菸蒂時立刻進入 **Final**，一樣先飛回原點再降落，回程中不揮拳。**落地後不走動**（被打退就停在新位置，下次降落再回原點）。
+- 🆕A28 **移動範圍**：自動找場景裡名叫 **`PlayAreaWalls`** 的物件（B 的 GameScene 四面牆），用它所有碰撞體圍出的長方形往內縮 5 公尺；Inspector `_moveAreaRoot` 可手動指定；都找不到時用開戰位置半徑 12 公尺（TestScene_A）。地面高度固定在開戰時的高度（假設地面是平的）。
+- 🆕A28 `void ApplyKnockback(Vector3 offset)`：【只給 A 的 HitReaction】BOSS 被打中後退（不穿過建築、不超出範圍、不彈回）。
+- 🆕A28 `bool IsReturningHome`：正在飛回原點（BossAttack 這段期間不揮拳；B 想做回程特效可以讀）。
+- 🆕A28 `string DevMovementText`：開發者工具顯示移動範圍、目標點、是否撞到、回原點中。開發者鍵 **G**（天上 → 地面）改成「開始飛回原點，到了才降落」。
 - 🆕A16 BOSS 在天上時，自己的 7 公尺煙霧（`SmokeSource`，3D 距離）**碰不到地面上的玩家**；天上的威脅是菸圈與煙霧區（A 決定，維持現狀）。
 - 🆕A16 被打倒時停在當下的高度（倒下演出由 B 的結局處理）。
 - 在地面、🆕A16 天上時根物件**水平轉向玩家**（Inspector `_turnSpeed`，預設每秒 360 度）；開打前、被打倒後、暫停中不轉。B 的模型跟著根物件轉，模型的正面請朝 +Z。
@@ -952,7 +994,7 @@ public static class ScoreCalculator {
 
 ### BOSS 外觀、登場與結局（擁有者：B，B13、B15–B17）
 - 🆕A14 **B 只改 `Prefabs/Boss/BossVisual.prefab`、`SmokeRingVisual.prefab`**（第 14 節 Prefab 結構）；B13 把 `Boss.prefab` 放進 GameScene、設定 `_groundPoint`。
-- 監聽 `PhaseManager.OnBossIntroRequested` → 播登場（BOSS 衝上天、吸菸者從吸菸室散開）→ `PhaseManager.NotifyBossIntroFinished()`。重新挑戰會再播一次。
+- 監聽 `PhaseManager.OnBossIntroRequested` → 播登場（BOSS 衝上天、吸菸者從吸菸室散開）→ `PhaseManager.NotifyBossIntroFinished()`。重新挑戰會再播一次。🆕A27 **登場後直接開戰（沒有規則視窗）**；重新挑戰時玩家可以按左鍵跳過：監聽 `PhaseManager.OnBossIntroSkipped` → 立刻停止動畫、BOSS 與吸菸者放到結束位置、放開 `"Cutscene"` 鎖與鏡頭，**不用**再呼叫 `NotifyBossIntroFinished()`。
 - 監聽 `BossController.OnStateChanged`、`OnSizeLevelChanged`（🆕A16 **B 縮放 BossVisual 成 `SizeScale`**）、`BossHealth.OnBossDamaged`（依 `DamageSource` 分近戰／噴霧）、`BossAttack.OnSmokeRingFired`、🆕A16 `OnSmokeZoneSpawned` → 播動畫、特效。菸炮已取消（A16 已刪除菸炮事件）。
 - 🆕A16 B 也負責 `SmokeZoneVisual.prefab`（煙霧區外觀，半徑讀根物件 `BossSmokeZone.Radius`）。
 - 監聽 `PhaseManager.OnEndingRequested` → BOSS 遺言（`DialogueUI`）→ 綠色城市 → `PhaseManager.NotifyEndingFinished()`。⚠️A14 **一監聽就一定要在播完時呼叫 `NotifyEndingFinished()`**，不然遊戲會停在結局、不會結算（沒有人監聽時 PhaseManager 會直接結算）。
@@ -977,8 +1019,8 @@ public static class ScoreCalculator {
 - 顯示期間 `SetControlLock("HelpPrompt", true)`、`SetTimerPaused("HelpPrompt", true)`。
 - 「按 E」提示：監聽 `PlayerInteractor.OnFocusChanged`，顯示 `InteractPrompt`（現在 HUD 已有，C9 可以搬過來或沿用）。
 
-### 🆕 `RulesIntroWindow`（擁有者：C，C12）
-- 監聽 `PhaseManager.OnRulesIntroRequested` → 顯示（道具用途、E 鍵捏熄與 QTE、如何攻擊 BOSS；不寫真實用途）→ 點擊 → `PhaseManager.NotifyRulesIntroClosed()`。
+### 🆕 `RulesIntroWindow`（擁有者：C，C12）— ⚠️3.0 取消，C23 刪除；A27 起不會再收到事件
+- （舊）監聽 `PhaseManager.OnRulesIntroRequested` → 顯示（道具用途、E 鍵捏熄與 QTE、如何攻擊 BOSS；不寫真實用途）→ 點擊 → `PhaseManager.NotifyRulesIntroClosed()`。
 - 顯示期間 `SetControlLock("RulesIntro", true)`、`SetTimerPaused("RulesIntro", true)`。
 
 ### 🆕 `QteBarUI`（擁有者：C，C12）
@@ -997,7 +1039,7 @@ public static class ScoreCalculator {
 - `Inventory`：`static Instance`、`int GetCount(ItemType)`、`ItemType? SelectedItem`、`event Action OnInventoryChanged`。
 - 監聽 `ItemRewards.OnItemGranted` 加道具。
 - 滾輪切換、右鍵使用（C 讀；**兩個都要**先檢查 `PlayerController.IsActionAllowed(PlayerAction.UseItem)`，新手教學期間會被鎖）→ `PlayerEffects.TryUseItem(type)` → 回傳 `Consumed` 才減 1（結果表見第 12 節）。
-- 噴霧冷卻：`SprayCooldownRemaining ÷ SprayCooldown`；「第三階段才能使用」A 已自動顯示 Toast，背包不用再顯示（要做音效可聽 `OnItemUseRejected`）。
+- 噴霧冷卻：`SprayCooldownRemaining ÷ SprayCooldown`；「此道具將於第三階段使用」A 已自動顯示 Toast（A26），背包不用再顯示（要做音效可聽 `OnItemUseRejected`）。
 - 背包只放 3 種道具（`ItemType` A13 起只剩這 3 個）；藏寶圖不放進背包。
 - 重新挑戰（**A11 改**）：背包快照改由 A 的 `Phase3Checkpoint` 保存，**C 不用自己記**。C 需要提供 `GetCount(ItemType)` 與 🆕【待 C 確認】`void SetCount(ItemType type, int count)`，見第 22 節。
 - `HealthItemData` 欄位至少：`ItemType Type`、`string DisplayName`、`Sprite Icon`、`string InfoText`。
@@ -1042,19 +1084,20 @@ public static class ScoreCalculator {
     ⇒ OnEventGapEnded(0) ⇒ OnStoryEventRequested(1)
 [B] Director：女孩跑來 → 求救對話 → HelpPromptUI.Show
     └ 拒絕 → PhaseManager.ReportHelpRefused(1)
-        [A] SmokeSource.SetRefusalState(true, 1) ⇒ SmokeSource.OnRefusalStateChanged(true)（B：打不掉的外觀）
+        [A] SmokeSource.SetRefusalState(true) ⇒ SmokeSource.OnRefusalStateChanged(true)（B：打不掉的外觀）
             ⇒ OnHelpRefusedChanged(true)（B：女孩跟著玩家）
             ⇒ OnRefusalNpcLine(1, 台詞)（B：女孩說話 → NotifyRefusalNpcLineFinished()）→ Toast 警告
             暴露值全場每秒 +2；RefusalMonsterSpawner 每 3 秒在玩家附近淡入 1 隻菸怪（最多 15）
         [B] 玩家對女孩按 E → 再跳 HelpPromptUI（再拒絕 → ReportHelpRefused(1) → 台詞與警告再一次）
     └ 幫忙 → PhaseManager.ReportEventAccepted(1)
-        [A] SmokeSource.SetRefusalState(false, 1) ⇒ OnHelpRefusedChanged(false)；補生成的菸怪淡出刪除；暴露值恢復一般規則
+        [A] SmokeSource.SetRefusalState(false) ⇒ OnHelpRefusedChanged(false)；補生成的菸怪淡出刪除；暴露值恢復一般規則
         [B] 傳送 → …（同事件一）→ Grant(NicotineGum) → ReportEventCompleted(1)
 [A] ⇒ OnEventGapStarted(1) … 40 秒 ⇒ OnStoryEventRequested(2)
 [B] 老奶奶事件（流程同事件二）→ ReportEventCompleted(2)
 ```
 
 ### b. 藏寶圖 → 寶箱 → BOSS 登場 → 規則視窗 → BOSS 戰
+> ⚠️ 這是 2.x 的流程，**3.0 以第 31 節 c 為準**（A27：沒有規則視窗、道具取得畫面關掉才進第三階段、重新挑戰可跳過登場）。
 ```
 [A] PhaseManager：ReportEventCompleted(2) → HasTreasureMap = true
     ⇒ OnTreasureMapObtained（C 小地圖顯示寶箱）；TaskHint「到吸菸室旁的寶箱看看」
@@ -1104,7 +1147,7 @@ public static class ScoreCalculator {
     第三階段失敗 → result.CanRetryFromPhase3 = true
 [C] 按「從第三階段重新挑戰」→ GameManager.RetryFromPhase3()
 [A]（A19）記下用時 → 重新載入 GameScene → 直接從第三階段起點開始（第 22 節）
-    HP、背包還原成第一次的快照、用時接續 ⇒ OnPhase3Retry ⇒ OnBossIntroRequested（重播登場）⇒ … ⇒ OnRulesIntroRequested（重播規則視窗）
+    HP、背包還原成第一次的快照、用時接續 ⇒ OnPhase3Retry ⇒ OnBossIntroRequested（重播登場，🆕A27 可按左鍵跳過）⇒ OnBossFightStarted（3.0 沒有規則視窗）
 ```
 
 ---
@@ -1123,7 +1166,7 @@ public static class ScoreCalculator {
 | 拒絕的警告（NPC 講完台詞後） | A PhaseManager | Toast | 因為無情地拒絕幫忙，城市煙霧瀰漫……再這樣下去會有生命危險！ |
 | 拿到藏寶圖 | A PhaseManager | `Phase` | 到吸菸室旁的寶箱看看 |
 | BOSS 戰 | A BossController | `Boss` | 捏熄吸菸者的菸，打倒大煙怪！／（Final）打倒大煙怪！ |
-| 短暫提示 | A PlayerEffects／TreasureChest | Toast | 第三階段才能使用／路上好像還有還沒消除的煙怪 |
+| 短暫提示 | A PlayerEffects／TreasureChest | Toast | 此道具將於第三階段使用／路上好像還有還沒消除的煙怪 |
 
 ---
 
@@ -1133,7 +1176,7 @@ public static class ScoreCalculator {
 
 | 舊介面 | 處理 | 誰、哪個任務 |
 |---|---|---|
-| A15「拒絕時煙霧範圍擴大」 | 早就沒有做（A15 改成全城 +2＋補生成）。`PhaseManager.RefusalSmokeMultiplier`（固定 1）**⚠️Obsolete**；`SmokeSource` 的 key 倍率、`OnRadiusChanged` **保留**（之後可能用） | A22 標記；I7 刪除 |
+| A15「拒絕時煙霧範圍擴大」 | 早就沒有做（A15 改成全城 +2＋補生成）。`PhaseManager.RefusalSmokeMultiplier`（固定 1）、🆕A25 `SmokeSource.RefusalMultiplier`、`SmokeSource.SetRefusalState(bool, float)` **⚠️Obsolete**（改用 `SetRefusalState(bool)`）；`SmokeSource` 的 key 倍率、`OnRadiusChanged` **保留**（之後可能用） | A22、A25 標記；I7 刪除 |
 | 空檔 40 秒 | ✅A24 改 20 秒＋清完提前。欄位改名 `_storyGapSeconds`，場景舊值自動忽略，**不用改場景**（C 的 C10HUDTest、C13MiniMapTest 裡的欄位名稱字串已由 A 代改）| A24 |
 | `PhaseManager.OnRulesIntroRequested`、`NotifyRulesIntroClosed()` | **⚠️Obsolete**：A27 起不觸發／沒有作用 | A22 標記；C23 刪除 RulesIntroWindow 與 C13MiniMapTest、BossHealthBar 裡的引用之後，A 在 I5 刪除 |
 | `RulesIntroWindow`（C） | 刪除 | C23（Unity Project 視窗） |
@@ -1150,7 +1193,7 @@ public static class ScoreCalculator {
 | QTE 5 次 | 8 次（程式預設已是 8；4 個 Prefab 的 Inspector 值要確認）| A20 確認 |
 | `PlayerAttack.OnHit(IHittable, Vector3)` | 保留（新程式用 `OnHitResolved`）| — |
 | `SetTimerPaused` 等 | 保留、不 Obsolete（DECISIONS 3.0-D8）| — |
-| `TaskHint` 的「第三階段才能使用」 | 文字改「此道具將於第三階段使用」 | A26 |
+| `TaskHint` 的「第三階段才能使用」 | 文字改「此道具將於第三階段使用」 | ✅A26 |
 | B `BossVisualFeedback` 的階段 Toast | 改由 BossHintDirector | B（I5 時確認）|
 | 開發者鍵 1／2／3 | 改 Shift + 1／2／3 | A26 |
 | 第二次檢核留下的 ⚠️Obsolete（`RemainingTime`、`AddPurificationProgress`、`NotifyPlayerLeftAlley`、`AlleyExitTrigger`、`MonsterSize.Large`） | 先確認沒有人用，再刪 | A 在 I5 檢查 |
@@ -1276,7 +1319,7 @@ public static class Phase3Checkpoint {
 3. 場景載入後，PhaseManager **等一個 frame**（讓所有物件的 Start 都跑完、監聽都接好）
 4. 跳過開場、教學、第一、二階段：GameManager 進入 Playing、用時 = `CarriedElapsedTime`、HP = 快照、暴露值 0、淨化 600 並鎖住
 5. ⇒ `GameManager.OnPhase3Retry`（**意思：已經從第三階段起點開始了**。C 還原背包；B 把玩家放到第三階段起點）
-6. → `Phase = Phase3` ⇒ `OnBossIntroRequested`（重播登場）→ 規則視窗 → BOSS 戰
+6. → PhaseManager `StartPhase3(isRetry: true)`（✅A27 已預留）→ `Phase = Phase3` ⇒ `OnBossIntroRequested`（重播登場；右下角「按左鍵跳過」⇒ `OnBossIntroSkipHintChanged(true)`）→ 播完或跳過 ⇒ `OnBossFightStarted` → BOSS 戰（3.0 沒有規則視窗）
 
 選重新載入的原因：場景內要重設的東西太多（BOSS、吸菸 NPC、菸圈、故事 NPC、菸怪、寶箱、特效、UI），容易漏；重新載入後每個物件都是全新的。缺點是開場相關的系統要判斷「這次要跳過」。
 
@@ -1334,7 +1377,7 @@ public static class Phase3Checkpoint {
 | 拒絕機制：全城每秒 +2、補生成菸怪計時、台詞備用計時 | 停 | ✅ 已有 |
 | 空檔 20 秒倒數 | 停 | ✅ 已有 |
 | BOSS（狀態計時、菸圈、回血）、QTE 倒數 | 停 | ✅ 已有 |
-| E 互動、使用道具、數字鍵 | 沒反應 | ✅ 已有（數字鍵 A26 照同一個條件） |
+| E 互動、使用道具、數字鍵 | 沒反應 | ✅ 已有（數字鍵 ✅A26 照同一個條件） |
 | 環境對話 | 不觸發、已顯示的淡出 | 🆕3.0 B25 讀 `IsInterrupted`、監聽 `OnInterruptChanged` |
 | 動態提示的冷卻 | 停 | 🆕3.0 A29 |
 
@@ -1350,6 +1393,7 @@ public static class Phase3Checkpoint {
 | 🆕3.0 `"MedicalRecord"` | C MedicalRecordUI | 就診紀錄 |
 | `"Teleport"` | B StoryTeleporter | 淡入淡出傳送（🆕A23 檢查：StoryTeleporter 目前**還沒**申請，請 B 補上） |
 | `"Cutscene"` | B | 過場（BOSS 登場、結局、故事中的演出） |
+| 🆕A27 `"BossIntroSkip"` | A PhaseManager | 按左鍵跳過登場後鎖住操作一幀（只用 `SetControlLock`，不暫停計時） |
 | 🆕3.0 `"Prologue"` | B PrologueSequence | 序章、第一幕（Opening 狀態本來就不計時，這個 key 讓環境對話也停） |
 | `"BossDefeated"` | A GameManager | 打倒 BOSS 後（結局期間） |
 | 🆕A23 `"DevTestA"`、`"DevTestB"` | A DevHotkeys（I、U 鍵） | 開發者測試用 |
@@ -1464,7 +1508,7 @@ public enum StoryChoiceOutcome { Continue, Accept, Refuse }
 |---|---|
 | 「現在是不是拒絕中」 | **`PhaseManager.IsHelpRefused`**＋`OnHelpRefusedChanged(bool)`（A）。`SmokeSource.RefusalActive` 只是 PhaseManager 同步過去的副本，給菸怪判斷「無法消除」用，**只有 PhaseManager 能設定** |
 | 開始／結束 | B 呼叫 `ReportHelpRefused(n)`／`ReportEventAccepted(n)`；進入第三階段時 A 自動結束 |
-| 全城暴露值每秒 +2 | A `ExposureSystem`（看 `IsHelpRefused`，中斷時停）— 已完成，A25 檢查 |
+| 全城暴露值每秒 +2 | A `ExposureSystem`（只看 `IsHelpRefused`，中斷、暫停時停；在煙霧裡取煙霧速度與 +2 較大者）— ✅A25 |
 | 每 3 秒補生成菸怪、最多 15、淡入；接受後淡出刪除 | A `RefusalMonsterSpawner`（已完成；🆕3.0 生成時設 `Group = Refusal`、淨化 0）|
 | 菸怪「無法消除」與「打不動」回饋 | B `SmokeMonster.TakeHit`：`SmokeSource.IsIndestructible` 為 true → 播回饋、不算次數、return（B24）。A 的 `HitInfo.Blocked` 也會是 true，B27 可以用 |
 | 打不掉的外觀、淡出 | B（監聽 `SmokeSource.OnRefusalStateChanged`；淡出由 A 的 spawner 調透明度，B 可加粒子） |
@@ -1483,10 +1527,12 @@ public enum StoryChoiceOutcome { Continue, Accept, Refuse }
 | 成員 | 說明 |
 |---|---|
 | `event Action<IHittable, Vector3> OnHit` | 不變（保留相容；現在沒有人監聽） |
-| 🆕3.0 `event Action<HitInfo> OnHitResolved` | **每次命中**（打到東西才觸發，揮空不觸發；`Blocked` 也會觸發）。**B27 菸怪閃白、擊退、粒子聽這個**（`!info.IsBoss`）；C26 不用聽 |
+| 🆕3.0 `event Action<HitInfo> OnHitResolved` | ✅A28 **每次命中**（打到東西才觸發，揮空不觸發；`Blocked` 也會觸發）。🆕A28 噴霧打中 BOSS 也會觸發（`Source == Spray`、`IsBoss == true`）。**B27 菸怪粒子、消散聽這個**（`!info.IsBoss`；🆕A28 閃白與後退改由 A 的 HitReaction 做，B 不用做）；C26 不用聽 |
+| 🆕A28 `void ReportSprayHit(HitInfo info)` | **只給 A 的 PlayerEffects 呼叫**：噴霧打中 BOSS 時經由 OnHitResolved 發出（自動設 `Source = Spray`）。B、C 不要呼叫 |
 | `event Action OnAttack` | 不變：每次揮擊（揮空音效、動畫） |
 
-- `Damage`：菸怪 1；BOSS = 🆕3.0 `BossHealth.MeleeDamage`（Inspector 近戰傷害）。`Blocked`：菸怪 `SmokeSource.IsIndestructible`、BOSS 🆕3.0 `BossHealth.CanTakeMeleeHit == false`（天上、還沒開戰、已打倒）。
+- `Damage`：菸怪 1；BOSS 近戰 = 🆕3.0 `BossHealth.MeleeDamage`（Inspector 近戰傷害）；🆕A28 噴霧 = 實際扣到的血。`Blocked`：菸怪 `SmokeSource.IsIndestructible`、BOSS 近戰 🆕3.0 `BossHealth.CanTakeMeleeHit == false`（天上、還沒開戰、已打倒）；🆕A28 噴霧沒扣到血（還沒開戰、已打倒、中斷）。
+- 🆕A28 近戰的 `Blocked`、`Damage` 是在 `TakeHit` **之前**算的；事件在 `TakeHit` **之後**發出。菸怪最後一下被打倒時 `TargetComponent` 這一幀還在，下一幀可能已刪除，B27 用之前請先檢查 null。
 
 ### `BossHealth` 新增
 | 成員 | 說明 |
@@ -1496,21 +1542,35 @@ public enum StoryChoiceOutcome { Continue, Accept, Refuse }
 | 🆕3.0 `Vector3 DamageNumberPoint { get; }` | 傷害數字要冒出來的位置（碰撞體上方，跟著體型）→ C26 |
 | `OnBossDamaged(實際傷害, 來源)` | 不變 → **C26 傷害數字**（近戰 −3、噴霧 −7.5）；B 閃白 |
 
-### 🆕3.0 `HitFeedback` `Scripts/Combat/HitFeedback.cs`（A，掛在 Player 上）
+### 🆕3.0 `HitFeedback` `Scripts/Combat/HitFeedback.cs`（A，掛在 Player 上；✅A28）
+> 🆕A28：Player 身上沒掛時，`PlayerAttack` 會在執行時自動加上（用預設值），**GameScene 不用改**。想調數值再手動掛到 Player。
 | 成員 | 說明 |
 |---|---|
 | `static HitFeedback Instance` | |
 | `event Action<float, DamageSource> OnPlayerHitFeedback` | 玩家被 BOSS 的菸圈、物理攻擊打中時（DECISIONS 3.0-D10；暴露值扣血不觸發）→ **C 的 HP 條震動** |
 | `bool IsHitStopping { get; }` | 頓幀中（開發者工具） |
+| 🆕A28 `string LastHitText { get; }` | 最近一次命中的目標與位置（開發者工具） |
 
-- 打到菸怪（`!IsBoss && !Blocked`）：頓幀 0.05 秒（`Time.timeScale` 暫時降到 Inspector `_hitStopTimeScale`，用真實時間計時；**暫停選單打開時不碰 timeScale**）＋ `CameraShake.Shake(0.1 秒, 小)`。打到 BOSS：不震、不頓（DECISIONS 3.0-D9）。
-- 玩家受擊（`PlayerHealth.OnDamaged` 來源 `SmokeRing`／`BossMelee`）：畫面邊緣閃紅 0.2 秒（A 自己畫在最上層的全螢幕 UI）＋較大的震動＋`OnPlayerHitFeedback`。
+- 打到菸怪（`!IsBoss && !Blocked`）：頓幀 0.05 秒（`Time.timeScale` 暫時降到 Inspector `_hitStopTimeScale`，用真實時間計時；**暫停選單打開時不碰 timeScale**）＋ `CameraShake.Shake(0.1 秒, 小)`。打到 BOSS（近戰或噴霧）：不震、不頓（DECISIONS 3.0-D9）。
+- 🆕A28 頓幀的安全規則：只在 `GameManager.State == Playing`、沒有中斷、`timeScale == 1` 時開始；連續命中只延後結束時間、不疊加；頓幀中被暫停 → 放棄頓幀、不碰 timeScale；結束時只有 timeScale 還是頓幀值才改回 1（不會把暫停中的遊戲恢復）；遊戲結束時恢復 1。
+- 🆕A28 用時不受頓幀影響：`GameManager` 的用時改用真實時間累加（DECISIONS 3.0-D23）。
+- 玩家受擊（`PlayerHealth.OnDamaged` 來源 `SmokeRing`／`BossMelee`）：🆕A28 **不閃紅**（DECISIONS 3.0-D25），只有比命中菸怪大的震動（0.2 秒／0.15 公尺）＋`OnPlayerHitFeedback`。
+- 🆕A28 震動強度設為 0 時：**只關鏡頭震動**，頓幀、目標閃白照常（DECISIONS 3.0-D24）。
 
-### 🆕3.0 `CameraShake` `Scripts/Combat/CameraShake.cs`（A，自動掛到 Main Camera）
+### 🆕A28 `HitReaction` `Scripts/Combat/HitReaction.cs`（A，掛在 Player 上；沒掛時 PlayerAttack 執行時自動加上）
+被打中的目標的反應（監聽 `OnHitResolved`，沒有公開成員給別人呼叫）：
+- **閃白**：菸怪（近戰）、BOSS（近戰或噴霧）被打中時全身閃白 0.1 秒（打開材質自發光 `_EMISSION`；材質沒有自發光就直接換成白色）。粒子、線、拖尾不閃。取代 B 的 BossVisualFeedback 閃紅（A28 代改停用）與 B27 的菸怪閃白（DECISIONS 3.0-D27）。
+- **後退**：菸怪用 CharacterController 往打擊方向推開 0.3 公尺（0.1 秒，不穿牆，之後自己走回遊走範圍）；🆕A28 修正：BOSS **本體真的後退** 0.3 公尺（0.1 秒，`BossController.ApplyKnockback`，不穿過建築、不超出移動範圍、**不彈回**），之後停在新位置（DECISIONS 3.0-D28）。之後加受擊動畫時可把距離設 0 關掉。
+- **被擋下**（`Blocked`：拒絕期間打不動的菸怪、在天上被近戰打到的 BOSS）→ **不閃白、不後退**（DECISIONS 3.0-D29）。B 的 SmokeMonster 原本的「放大 1.15 倍」受擊效果保留。
+
+### 🆕3.0 `CameraShake` `Scripts/Combat/CameraShake.cs`（A，自動掛到 Main Camera；✅A28）
+> 🆕A28 做法：排在 PlayerController 之後執行（`DefaultExecutionOrder(10000)`），在鏡頭位置上另外加一層隨機位移；下一幀 PlayerController 會重新放好鏡頭，所以結束後一定回到正確位置。B 的過場鏡頭（`SetCameraOverride`）也可以震。
 | 成員 | 說明 |
 |---|---|
 | `static CameraShake Instance` | |
-| `void Shake(float duration, float amplitude)` | 任何人都可以呼叫（B 的 BOSS 落地也可以）。實際幅度 × `GameSettings.CameraShakeIntensity`；強度 0 時不震；暫停中不震 |
+| `void Shake(float duration, float amplitude)` | 任何人都可以呼叫（B 的 BOSS 落地也可以）。實際幅度 × `GameSettings.CameraShakeIntensity`；強度 0 時不震；暫停中不震。duration 是真實秒數；正在震時只有更強的才會取代（不疊加） |
+| 🆕A28 `static CameraShake EnsureOnMainCamera()` | 確保 Main Camera 上有 CameraShake 並回傳（找不到 Main Camera 回傳 null）。呼叫範例：`CameraShake.EnsureOnMainCamera()?.Shake(0.3f, 0.2f);` 也可以先檢查 `CameraShake.Instance != null` |
+| 🆕A28 `bool IsShaking { get; }` | 震動中（開發者工具） |
 
 ### 🆕3.0 `GameSettings` `Scripts/Core/GameSettings.cs`（A，static class；DECISIONS 3.0-D11）
 ```csharp
@@ -1521,8 +1581,10 @@ public static class GameSettings {
 }
 ```
 - **C29 的設定介面只讀寫這裡**，不要另外存一份；主選單、暫停選單都可以用（static，換場景還在）。
+- 🆕A28 C29 範例：滑桿 `slider.value = GameSettings.CameraShakeIntensity;`，改變時 `GameSettings.CameraShakeIntensity = slider.value;`（自動存檔並觸發 `OnSettingsChanged`，CameraShake 會立刻套用）。0 = 關閉。
+- 🆕A28 開發者鍵 **H**：震動強度 1 → 0.5 → 0 循環（會真的寫進 PlayerPrefs）。
 
-> A22 狀態：`BossHealth` 新成員、`GameSettings` 已可用；`HitFeedback`、`CameraShake` 是空殼（A28 完成），`OnHitResolved` A28 起觸發。
+> A28 狀態（2026-12-11）：`HitFeedback`、`CameraShake` 已完成，`OnHitResolved` 已開始觸發（近戰＋噴霧打中 BOSS）。
 
 ---
 
@@ -1531,26 +1593,32 @@ public static class GameSettings {
 | 成員 | 說明 |
 |---|---|
 | `static BossHintDirector Instance` | |
-| `event Action<BossHintId> OnHintRequested` | **C 的 DynamicHintUI 監聽** → 依 C 的提示資料顯示（一次一則、後到排隊，排隊在 C）|
-| `event Action<SmokerNPC> OnNearbySmokerChanged` | 玩家 2 公尺內（水平，和捏熄判定距離一致）最近的**還在抽菸**的 NPC；離開時 null → **C24 在 NPC 頭上顯示「[E] 連打熄菸」** |
+| `event Action<BossHintId> OnHintRequested` | **C 的 DynamicHintUI 監聽** → 依 C 的提示資料顯示（一次一則、後到排隊，**排隊只在 C**；A 只決定要不要送出）|
+| `event Action<SmokerNPC> OnNearbySmokerChanged` | 玩家 2 公尺內（水平，讀 `SmokerNPC.SnuffDistance`，和捏熄判定距離一致）最近的**還在抽菸**的 NPC；離開時 null → **C24 在 NPC 頭上顯示「[E] 連打熄菸」**。🆕A29 QTE 進行中、中斷、暫停、BOSS 戰以外都送 null |
+| 🆕A29 `bool IsFightActive` | BOSS 戰進行中（開戰之後、BOSS 被打倒或遊戲結束之前） |
 | `bool HasShown(BossHintId id)` | 這場 BOSS 戰顯示過了沒（開發者工具） |
-| `void DevRequest(BossHintId id)` | 【只給 DevTools】強制發一次 |
+| 🆕A29 `int GetShownCount(id)`／`int GetMaxCount(id)`／`float GetCooldownRemaining(id)` | 【開發者工具】已顯示次數、一場最多幾次（0 = 不限）、冷卻剩餘秒數 |
+| `void DevRequest(BossHintId id)` | 【只給 DevTools】強制發一次（不管次數與冷卻，但會算一次） |
+| 🆕A29 `void DevClearRecord()` | 【只給 DevTools】清除次數與冷卻（開發者鍵 **Y**） |
 
-| 提示 | 監聽 | 次數與冷卻（Inspector） |
+| 提示 | 監聽 | 次數與冷卻（Inspector，✅A29，DECISIONS 3.0-D29） |
 |---|---|---|
-| BattleStart | `PhaseManager.OnBossFightStarted` → 1 秒後 | 每場開戰 1 次 |
-| AttackWhileSmoking | `BossHealth.OnBossDamaged`（來源 PlayerMelee／Spray）且 `SmokerNPC.SmokingCount > 0` | 第一次必出；之後冷卻 5 秒 |
-| BossLanded | `BossController.OnStateChanged(Ground)` | 第一次降落 1 次（Final 不算） |
-| HitBySmokeRing | `PlayerHealth.OnDamaged`（來源 SmokeRing／SmokeCannon） | 第一次必出；之後冷卻 5 秒 |
-| SmokeZonesDense | 每 0.25 秒檢查 `ClearableSmoke.CountInRadius(玩家, 15) >= 3`，而且背包有口嚼錠（`Inventory.GetCount`） | 整場最多 1 次；用完口嚼錠就不再提示 |
-| LowHp | `PlayerHealth.OnHpChanged` < 50%，而且背包有貼片 | 整場最多 1 次；用完就不再提示 |
-| AllSnuffed | `BossController.OnStateChanged(Final)` | 1 次 |
+| BattleStart | `PhaseManager.OnBossFightStarted` → 1 秒後（中斷、暫停時不計時） | 每場 1 次 |
+| AttackWhileSmoking | `BossHealth.OnBossDamaged`（來源 PlayerMelee／Spray）且 `SmokerNPC.SmokingCount > 0` | **每場最多 3 次，每次間隔冷卻 5 秒** |
+| BossLanded | `BossController.OnStateChanged(Ground)` | 每場 1 次（Final 不算） |
+| HitBySmokeRing | `PlayerHealth.OnDamaged`（來源 SmokeRing／SmokeCannon；**BossMelee 不算**） | **每場 1 次**（冷卻欄位 5 秒保留） |
+| SmokeZonesDense | 每 0.25 秒檢查 `ClearableSmoke.CountInRadius(玩家, 15) >= 3`，而且背包有口嚼錠（`Inventory.GetCount`） | 每場 1 次；沒有口嚼錠就不提示 |
+| LowHp | 每 0.25 秒檢查 HP < 50%，而且背包有貼片 | 每場 1 次；沒有貼片就不提示 |
+| AllSnuffed | 🆕A29 `SmokerNPC.OnAnySnuffed` 且 `SmokingCount == 0`（最後一位被捏熄的瞬間） | 每場 1 次 |
 
-- 只在 BOSS 戰中（`OnBossFightStarted` 之後、BOSS 被打倒前）運作；冷卻在中斷、暫停時停。
-- **重新挑戰時全部重播**（DECISIONS 3.0-D12）：重新載入場景後紀錄自然清空，不存進 `Phase3Checkpoint`。
-- 提示文字、顯示位置、秒數、要閃哪一格**放在 C 的資料**（第 29 節 DynamicHintData）；次數、冷卻、門檻放在 A 的 Inspector。
+- 只在 BOSS 戰中（`OnBossFightStarted` 之後、`OnBossDefeated`／`OnGameEnded` 之前）運作。
+- 🆕A29 **不送新提示的時候**：中斷（`IsInterrupted`）、Esc 暫停、**QTE 進行中**（`SmokerNPC.ActiveQte != null`）、遊戲結束。冷卻與開戰延遲在中斷、暫停時停（QTE 期間照常計時）。
+- 🆕A29 **不補顯示**：一次性事件（被打中、攻擊 BOSS、降落、最終局面）在不能送的期間發生就丟掉；持續狀態（低血量、煙霧區密集）每 0.25 秒檢查，恢復後條件還成立就會出現。
+- **重新挑戰時全部重播**（DECISIONS 3.0-D12）：重新載入場景後紀錄自然清空，不存進 `Phase3Checkpoint`。A19 不用呼叫任何清除方法。
+- 提示文字、顯示位置、秒數、要閃哪一格**放在 C 的資料**（第 29 節 DynamicHintData，C 已建立 7 個 `Hint_*.asset`）；次數、冷卻、門檻放在 A 的 Inspector。
+- 🆕A29 Inspector：`_rules`（每列：提示編號、最多次數、冷卻秒數；列表沒有的提示當作「1 次、沒有冷卻」）、`_battleStartDelay` 1、`_denseRadius` 15、`_denseCount` 3、`_lowHpRatio` 0.5、`_stateCheckInterval` 0.25、`_playerHealth`（沒拖會自動找）。
 
-> A22 狀態：空殼。只有開發者工具的 `DevRequest` 會發出提示，其他時機 A29 才完成。
+> A29 狀態（2026-12-11）：✅ 完成。**場景要掛**：BossHintDirector 掛在 GameManager 物件上；C 的 DynamicHintUI、NearbySmokerUI 也要在場景裡（GameScene 由 B 掛）。
 
 ---
 
@@ -1605,6 +1673,11 @@ public static class GameSettings {
 - 🆕3.0 `DynamicHintData`（ScriptableObject，C）：每個 `BossHintId` 一筆：`string Text`、`HintStyle Style`（`TopBanner`／`Short`／`CenterBubble`／`CenterAlert`）、`float Seconds`、`int FlashSlot`（0 不閃，1／2／3 閃快捷欄那一格）。**提示文字只放這裡，不寫死在程式**。
 - 收到 `GameManager.OnPhase3Retry` 清空排隊。
 
+### 🆕A27 「按左鍵跳過」提示（C）
+- 監聽 `PhaseManager.OnBossIntroSkipHintChanged(bool)`：true → 畫面**右下角**顯示「按左鍵跳過」；false → 隱藏。只有重新挑戰時的 BOSS 登場會出現。
+- **只顯示文字，不要自己讀左鍵**（左鍵由 A 的 PhaseManager 讀）。放在哪個 UI（例如 HUD 或 DynamicHintUI）由 C 決定。
+- C 接上前 A 會用 Toast 暫代。
+
 ### 🆕3.0 `HotbarUI`（C，C23）— 資料來源
 | 要顯示的 | 讀哪裡 |
 |---|---|
@@ -1612,11 +1685,11 @@ public static class GameSettings {
 | 各道具數量 | `Inventory.GetCount(type)`、`OnInventoryChanged` |
 | 能不能用（半透明） | `PlayerEffects.IsItemUsable(type)` |
 | [1] HP 低於 60% 綠光 | `PlayerHealth.CurrentHp / MaxHp`、`OnHpChanged`（60% 放 HotbarUI 的 Inspector）|
-| [2] 附近有煙霧區時微亮 | `ClearableSmoke.CountInRadius(玩家位置, PlayerEffects.GumClearRadius) > 0`（DECISIONS 3.0-D1：看煙霧區）|
+| [2] 附近有煙霧區時微亮 | 🆕A26 `PlayerEffects.NearbySmokeZoneCount > 0`（= `ClearableSmoke.CountInRadius(玩家位置, GumClearRadius)`）（DECISIONS 3.0-D1：看煙霧區）|
 | [3] ∞、冷卻轉圈 | `PlayerEffects.SprayCooldownRemaining / SprayCooldown` |
 | 用完變灰打叉 | 數量 0 |
 | 閃光 | DynamicHintUI 依 `FlashSlot` 通知（C 內部） |
-- 按 1／2／3：**C 的 Inventory 監聽 `PlayerEffects.OnItemHotkeyPressed`**（第 12 節），HotbarUI 只負責顯示。
+- 按 1／2／3：**C 的 Inventory 監聽 `PlayerEffects.OnItemHotkeyPressed`**（第 12 節），數量 > 0 時選中那一格並呼叫 `TryUseSelected()`（和右鍵同一個函式），HotbarUI 只負責顯示。⚠️ A26 已完成，**C 接上前數字鍵沒有效果**。
 
 ### 🆕3.0 NPC 頭上圖示 `NpcStatusIcon`（C，C24）
 - C 做 Prefab＋元件；**B 掛到三位求救 NPC**，故事流程中呼叫 `void SetState(NpcIconState state)`（求救 → `NeedsHelp`；交付前 → `HasReward`；其他 → `None`）。
@@ -1727,26 +1800,29 @@ public static class GameSettings {
     ├ 淨化 < 600 → Toast「路上好像還有還沒消除的煙怪」⇒ OnChestLocked
     └ ≥ 600 → ⇒ OnChestOpened（B 開箱動畫）
         → ItemRewards.Grant(NicotineSpray, onClosed) ⇒ C 道具取得畫面 → 玩家點擊關掉
-        → PhaseManager.EnterPhase3()
+          （C19 還沒接上：印「（道具取得畫面 C19 尚未接上，已跳過）」直接往下）
+        → PhaseManager.EnterPhase3()（✅A27：畫面關掉之前不會進入第三階段）
 [A] 淨化鎖 60% → 快照（第一次）→ 吸菸 NPC 出現 ⇒ OnPhaseChanged(Phase3)（🆕3.0 C 血條顯示）
     → BossController.BeginIntro() ⇒ OnBossIntroRequested
 [B] 登場動畫（"Cutscene"）：衝出吸菸室、吸菸者散開 → NotifyBossIntroFinished()
-    （沒有人監聽時 A 直接往下）
-[A] （🆕3.0 不再有規則視窗）⇒ OnBossFightStarted
+    （沒有人監聽時 A 印「（BOSS 登場動畫 B16 尚未接上，已跳過）」直接往下）
+    🆕A27 重新挑戰時：⇒ OnBossIntroSkipHintChanged(true)（C 右下角「按左鍵跳過」）
+        └ 玩家按左鍵 ⇒ OnBossIntroSkipped（B 立刻結束動畫）⇒ OnBossIntroSkipHintChanged(false)
+[A] （🆕3.0 不再有規則視窗）⇒ OnBossFightStarted（每場只一次）
     ├ [C] HotbarUI 從下方滑入
     ├ [A] BossController.StartFight()（先在天上）、SmokerNPC 開始抽菸
     └ [A] BossHintDirector 開始：1 秒後 ⇒ OnHintRequested(BattleStart) → [C] DynamicHintUI 頂端橫幅＋快捷欄閃光
 戰鬥中：
     BossController ⇒ OnStateChanged(Ground)（第一次）→ ⇒ OnHintRequested(BossLanded)
-    PlayerHealth ⇒ OnDamaged(SmokeRing) → HitBySmokeRing（冷卻 5 秒）；HitFeedback 閃紅、震動 ⇒ OnPlayerHitFeedback（C HP 條震動）
-    BossHealth ⇒ OnBossDamaged 且還有人抽菸 → AttackWhileSmoking（冷卻 5 秒）；C26 傷害數字
+    PlayerHealth ⇒ OnDamaged(SmokeRing) → HitBySmokeRing（每場 1 次）；HitFeedback 震動（🆕A28 不閃紅）⇒ OnPlayerHitFeedback（C HP 條震動）
+    BossHealth ⇒ OnBossDamaged 且還有人抽菸 → AttackWhileSmoking（每場最多 3 次，冷卻 5 秒）；C26 傷害數字
     煙霧區 ≥ 3（15 公尺內）且有口嚼錠 → SmokeZonesDense（1 次，[2] 閃光）
     HP < 50% 且有貼片 → LowHp（1 次，[1] 閃光）
     靠近抽菸 NPC 2 公尺 ⇒ OnNearbySmokerChanged(npc) → C24 頭上「[E] 連打熄菸」→ QTE（8 下）
-    最後一位熄滅 ⇒ OnStateChanged(Final) → AllSnuffed（中央紅字）
+    最後一位熄滅 ⇒ SmokerNPC.OnAnySnuffed（抽菸人數 0）→ AllSnuffed（中央紅字）；同一幀 BossController ⇒ OnStateChanged(Final)
     按 1／2／3 ⇒ PlayerEffects.OnItemHotkeyPressed → [C] Inventory → TryUseItem → 回傳 Consumed 才減 1
 （打倒 BOSS → 結局 → 結算：不變）
-重新挑戰：重新載入 → 提示紀錄清空 → 所有提示重播（DECISIONS 3.0-D12）
+重新挑戰：重新載入 → 重播登場（可按左鍵跳過，DECISIONS 3.0-D17）→ 提示紀錄清空 → 所有提示重播（DECISIONS 3.0-D12）
 ```
 
 ---
@@ -1762,14 +1838,21 @@ public static class GameSettings {
 | 拒絕：全城每秒上升 | 2 | ExposureSystem（不變） |
 | 拒絕：間隔／上限／距離／淡入淡出 | 3 秒／15／2–10 公尺／0.8 秒 | RefusalMonsterSpawner（不變） |
 | QTE：時間／次數／距離／角度 | 2／**8**／2／90 | SmokerNPC |
-| 頓幀：秒數／時間倍率 | 0.05／0.05【暫定】 | HitFeedback |
-| 命中菸怪震動：秒數／幅度 | 0.1／0.05 公尺【暫定】 | HitFeedback |
-| 玩家受擊：閃紅秒數／震動秒數／幅度 | 0.2／0.2／0.15 公尺【暫定，比命中大】 | HitFeedback |
-| 菸怪閃白／擊退 | 0.1 秒／0.5 公尺 | SmokeMonster（B27） |
+| 頓幀：秒數／時間倍率 | 0.05／0.05【暫定】 | HitFeedback `_hitStopSeconds`／`_hitStopTimeScale` |
+| 命中菸怪震動：秒數／幅度 | 0.1／0.05 公尺【暫定】 | HitFeedback `_hitShakeSeconds`／`_hitShakeAmplitude` |
+| 玩家受擊：震動秒數／幅度（🆕A28 不閃紅） | 0.2／0.15 公尺【暫定，比命中大】 | HitFeedback `_hurtShakeSeconds`／`_hurtShakeAmplitude` |
+| 🆕A28 目標閃白：秒數／自發光強度 | 0.1／2 | HitReaction `_flashSeconds`／`_flashEmissionIntensity` |
+| 🆕A28 菸怪後退：距離／秒數 | 0.3 公尺／0.1 | HitReaction `_monsterKnockbackDistance`／`_monsterKnockbackSeconds`（取代 B27 的 0.5 公尺） |
+| 🆕A28 BOSS 後退：距離／秒數 | 0.3 公尺／0.1 | HitReaction `_bossKnockbackDistance`／`_bossKnockbackSeconds` |
+| 🆕A28 BOSS 天上飛行：速度／離玩家半徑／最短目標距離／換目標秒數／發射前轉向 | 4 公尺／秒、25 公尺、5 公尺、8 秒、0.8 秒【暫定】 | BossController `_skyMoveSpeed`／`_skyTargetRadiusAroundPlayer`／`_skyTargetMinDistance`／`_skyRetargetSeconds`／`_faceBeforeFireSeconds` |
+| 🆕A28 BOSS 降落前飛回原點的速度 | 8 公尺／秒【暫定】 | BossController `_returnSpeed` |
+| 🆕A28 BOSS 移動範圍：往內縮／找不到牆的半徑／障礙物忽略高度 | 5 公尺、12 公尺、1 公尺 | BossController `_moveAreaMargin`／`_fallbackAreaRadius`／`_obstacleIgnoreBelow` |
+| 🆕A28 天上菸圈間隔（地面不變 2.6） | 4 秒【暫定】 | BossAttack `_skyRingInterval` |
 | 飄字淡出／傷害數字淡出 | 1／0.8 秒 | C26 的 UI |
 | 鏡頭震動強度、音量 | 1、1 | GameSettings（玩家設定）|
 | 開戰橫幅延遲 | 1 秒 | BossHintDirector |
-| 提示冷卻（攻擊、被擊中） | 5 秒 | BossHintDirector |
+| 提示次數 | 攻擊時還有人抽菸：每場 3 次；其他每場 1 次（🆕A29，3.0-D29） | BossHintDirector `_rules` |
+| 提示冷卻（攻擊、被擊中） | 5 秒（被擊中只有 1 次，冷卻用不到） | BossHintDirector `_rules` |
 | 煙霧區密集：半徑／數量 | 15 公尺／3 個 | BossHintDirector |
 | 低血量提示 | 50% | BossHintDirector |
 | 靠近吸菸 NPC 提示距離 | 2 公尺（讀 SmokerNPC 的互動距離） | BossHintDirector |
