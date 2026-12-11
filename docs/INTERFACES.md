@@ -1,6 +1,6 @@
 # INTERFACES.md — 共用介面規格（3.0／第三次檢核）
 
-> 更新日期：**2026-12-11（A28：打擊回饋 HitFeedback／CameraShake、OnHitResolved 開始觸發、HitInfo.Source）**；2026-12-09（A26：數字鍵 1／2／3 使用道具；A27：BOSS 登場流程改版、重新挑戰可跳過登場）；3.0 版本 2026-12-07（A22）。依據 **`docs/GDD_3.0.pdf`**（舊的 GDD_v3.1 已作廢，移到 `docs/archive/`）與 `docs/DECISIONS.md`。
+> 更新日期：**2026-12-12（I5：第 25 節依 B 的實作定案、故事三取消菸怪、刪除 `MonsterSize.Large`）**；2026-12-11（A28：打擊回饋 HitFeedback／CameraShake、OnHitResolved 開始觸發、HitInfo.Source）**；2026-12-09（A26：數字鍵 1／2／3 使用道具；A27：BOSS 登場流程改版、重新挑戰可跳過登場）；3.0 版本 2026-12-07（A22）。依據 **`docs/GDD_3.0.pdf`**（舊的 GDD_v3.1 已作廢，移到 `docs/archive/`）與 `docs/DECISIONS.md`。
 > 三人（以及三種 AI 工具）都必須照這份的名稱與參數寫程式。
 > **要改這份文件，先在群組講，由 A 更新並合併進 develop。**
 > C 使用 ChatGPT 時，每次請把這份文件（或相關段落）上傳／貼給 ChatGPT。
@@ -37,7 +37,7 @@
 ### 誰要看哪幾節
 | 組員 | 一定要看 | 參考 |
 |---|---|---|
-| B | 第 23 節（中斷 key）、24（序章）、**25（故事步驟序列，待 B 確認）**、**26（拒絕分工）**、27（OnHitResolved、CameraShake）、30（環境對話、B 的類別）、31（流程） | 4（PhaseManager 改變）、12（道具取得畫面）、20（舊介面表） |
+| B | 第 23 節（中斷 key）、24（序章）、**25（故事步驟序列，I5 定案）**、**26（拒絕分工）**、27（OnHitResolved、CameraShake）、30（環境對話、B 的類別）、31（流程） | 4（PhaseManager 改變）、12（道具取得畫面）、20（舊介面表） |
 | C | 第 12 節（數字鍵、道具取得畫面）、23（中斷 key）、27（GameSettings、傷害數字）、28（動態提示）、**29（C 的 UI）**、30（環境對話資料）、31（流程） | 4（BOSS 血條改聽 OnPhaseChanged）、20（舊介面表）、32（數值） |
 
 ---
@@ -47,7 +47,7 @@
 ```csharp
 public enum GameState    { Opening, Playing, Paused, Ended }      // 不變
 public enum OpeningRoute { None, AcceptSmoke, RefuseSmoke }        // 不變
-public enum MonsterSize  { Small, [Obsolete] Large }               // 一般遊戲不再有大型菸怪
+public enum MonsterSize  { Small }                                 // I5 已刪除 Large（一般遊戲不再有大型菸怪）
 
 // 🆕 遊戲階段（PhaseManager.CurrentPhase）
 public enum GamePhase    { Opening, Tutorial, Phase1, Phase2, Phase3, Ending }
@@ -327,7 +327,7 @@ public interface IQteInteractable : IInteractable {
 
 #### 規則改變
 - **故事完成制（A24）**：`ReportEventCompleted(n)` → `GameManager.AddPurification(100, StoryCompleted)`（Inspector `_storyCompletedUnits` = 100）→ 再開始空檔或給藏寶圖。
-- 淨化總和檢查改成：第一階段 5 × 40 ＋ 空檔 4 × 25 ＋ 故事 3 × 100 = **600**。`GetMonsterUnits(StoryEvent, …)` 一律回傳 **0**（故事三阿公身旁 3 隻）；🆕3.0 `GetMonsterUnits(Refusal, …)` = 0。
+- 淨化總和檢查改成：第一階段 5 × 40 ＋ 空檔 4 × 25 ＋ 故事 3 × 100 = **600**。`GetMonsterUnits(StoryEvent, …)` 一律回傳 **0**（🆕I5：故事三阿公身旁的菸怪也取消，三段故事都沒有菸怪，DECISIONS 3.0-D33）；🆕3.0 `GetMonsterUnits(Refusal, …)` = 0。
 - **空檔 20 秒**（`_eventGapSeconds` 40 → 20）；**清完提前**：`NotifyEventGapMonstersCleared()`（已存在，B 的 SmokeMonsterSpawner 在「這次空檔生成的 2 隻都被打倒」時呼叫）→ 立刻結束空檔、下一位 NPC 求救。空檔外呼叫會被忽略。
 - **取消規則介紹視窗（✅A27）**：登場演出結束 → 直接開戰。`OnRulesIntroRequested` 不再觸發；`NotifyRulesIntroClosed()` 沒有作用，只印一行 Log（見舊介面表）。`OnBossFightStarted` **每場只觸發一次**（重複回報會被忽略）。
 - **缺少的部分自動跳過（✅A27）**：沒有人監聽 `OnBossIntroRequested`（B16 接上前）→ Console 印「（BOSS 登場動畫 B16 尚未接上，已跳過）」並直接開戰；沒有人監聽 `ItemRewards.OnItemPresentRequested`（C19 接上前）→ 印「（道具取得畫面 C19 尚未接上，已跳過）」並直接往下。
@@ -1196,7 +1196,7 @@ public static class ScoreCalculator {
 | `TaskHint` 的「第三階段才能使用」 | 文字改「此道具將於第三階段使用」 | ✅A26 |
 | B `BossVisualFeedback` 的階段 Toast | 改由 BossHintDirector | B（I5 時確認）|
 | 開發者鍵 1／2／3 | 改 Shift + 1／2／3 | A26 |
-| 第二次檢核留下的 ⚠️Obsolete（`RemainingTime`、`AddPurificationProgress`、`NotifyPlayerLeftAlley`、`AlleyExitTrigger`、`MonsterSize.Large`） | 先確認沒有人用，再刪 | A 在 I5 檢查 |
+| 第二次檢核留下的 ⚠️Obsolete（`RemainingTime`、`AddPurificationProgress`、`NotifyPlayerLeftAlley`、`AlleyExitTrigger`、`MonsterSize.Large`） | 先確認沒有人用，再刪 | ✅I5 已檢查：`MonsterSize.Large` 已刪；其他沒有人用（`NotifyPlayerLeftAlley` 只剩 A 的 `AlleyExitTrigger`，GameScene 沒掛），I7 刪 |
 
 ### 2.x（第二次檢核）
 
@@ -1208,7 +1208,7 @@ public static class ScoreCalculator {
 | `ScoreCalculator.Calculate`（6 個參數）、`ScoreResult.RemainingSeconds` | ✅ A11 已刪除 | — |
 | `RouteManager.NotifyPlayerLeftAlley()`、`AlleyExitTrigger` | ⚠️Obsolete（A11 起不做任何事；GameScene 還掛著元件） | B 從 GameScene 移除元件；A 在 I3 刪檔 |
 | `GameManager` Inspector `autoStartRound` | ✅ A11 改成 `devAutoStart`（Off／Tutorial／Phase1） | — |
-| `MonsterSize.Large` | ⚠️Obsolete | B10 停用大型菸怪 Prefab 後，A 在 I3 刪除 |
+| `MonsterSize.Large` | ✅I5 已刪除 | — |
 | `ItemType.NicotineInhaler`、`Champix`、`Bupropion` | ✅A13 已刪除（沒有人在用；其他道具編號不變） | — |
 | `PlayerAttack.HitCount` | ✅A13 已刪除 | — |
 | `ExposureSystem.RiseMultiplier`、`IsVisualSuppressed` | ✅A13 已刪除（`VisualExposure` 保留，永遠等於 `Exposure`） | — |
@@ -1429,9 +1429,9 @@ public static class Phase3Checkpoint {
 
 ---
 
-## 25. 🆕3.0 故事事件的步驟序列【待 B 確認】（擁有者：B，B20；`Scripts/NPC/`）
+## 25. 🆕3.0 故事事件的步驟序列（擁有者：B，B20；`Scripts/NPC/`；✅I5 依 B 的實作定案）
 
-> 這節是 B 的類別，A 只提出資料結構提案，B 確認後照名稱實作。**A 只看 `PhaseManager` 的回報**，不讀這些資料。
+> 這節是 B 的類別，I5（2026-12-12）照 B 實際的 `StoryEventData.cs` 更新。**A 只看 `PhaseManager` 的回報**，不讀這些資料。
 
 ### (a) 資料 `StoryEventData`（ScriptableObject）
 ```csharp
@@ -1453,7 +1453,10 @@ public enum StoryStepType {
     SceneAction,   // 場景演出（結局：爸爸走向吸菸室、阿公走向巷口…）：B 的地點腳本依 ActionId 播放，播完才完成
     RewardTalk,    // 交付：NPC 頭上獎勵圖示＋提示「○○似乎有東西想交給你」→ 等玩家對 NPC 按 E
     GiveItem,      // ItemRewards.Grant(RewardItem, 完成)：加進背包＋道具取得畫面，畫面關掉才完成
-    ReturnToStreet // 傳送回街道 → PhaseManager.ReportEventCompleted(EventIndex)
+    ReturnToStreet, // 傳送回街道 → PhaseManager.ReportEventCompleted(EventIndex)
+    ApproachTarget, // 🆕I5（B 新增）等玩家走近 TargetId（距離 ApproachDistance，預設 4 公尺）
+    Notice,         // 🆕I5（B 新增）確認提示視窗（Prompt＝標題、InteractPrompt＝內文；故事三「獲得家傳藏寶圖」，B 的暫代畫面）
+    VolumeMiniGame  // 🆕I5（B 新增）故事三：抓時機按空白鍵把阿公手機音量調小（B 自己宣告中斷 "VolumeMiniGame"，DECISIONS 3.0-D34）
 }
 
 [Serializable] public class StoryStep {
@@ -1465,8 +1468,11 @@ public enum StoryStepType {
     public List<StoryChoiceOption> Options; // Choice
     public MiniGameType MiniGame;         // MiniGame
     public MedicalRecordData Record;      // MedicalRecord
-    public string TargetId;               // Teleport／ClearMonsters／Interact／RewardTalk 的場景物件 id（見 c）
-    public int MonsterCount;              // ClearMonsters
+    public string TargetId;               // Teleport／ClearMonsters／Interact／RewardTalk／ApproachTarget／SceneAction 的場景物件 id（見 c）
+    public string InteractPrompt;         // Interact／RewardTalk 的按 E 提示；Notice 的內文
+    public float ApproachDistance = 4f;   // ApproachTarget
+    public NpcIconState IconState;        // RewardTalk 的頭上圖示
+    public int MonsterCount;              // ClearMonsters（I5 起三段故事都不用）
     public string ActionId;               // SceneAction
     public ItemType RewardItem;           // GiveItem
 }
@@ -1480,7 +1486,7 @@ public enum StoryChoiceOutcome { Continue, Accept, Refuse }
 ```
 - `Accept` → `PhaseManager.ReportEventAccepted(n)` → 播 Response → 下一步。
 - `Refuse`（只有故事二、三的資料會用）→ 播 Response → `PhaseManager.ReportHelpRefused(n)` → **停在這一步**；NPC 跟著玩家、實作 `IInteractable`「按 E 和○○說話」→ 按 E **重新執行同一個 Choice 步驟**（再拒絕 → 再呼叫一次 `ReportHelpRefused(n)`）。
-- `Continue` → 只播 Response，不回報 A（故事一選項 B、故事一第四幕選項 3、故事三選項 2）。
+- `Continue` → 只播 Response，不回報 A（故事一第四幕的兩個選項、故事三第二次選項）。故事一第一次選項 A、B **都是 `Accept`**（見下方故事一修正）。
 - **每個步驟都有完成回呼**：Director 對每一步呼叫 `Run(step, onDone)`，`onDone` 只呼叫一次才進下一步。C 的 UI 都提供 `onFinished／onClosed／onSelected` 回呼。
 
 ### (b) Director 的回報（A 只看這三個）
@@ -1494,11 +1500,16 @@ public enum StoryChoiceOutcome { Continue, Accept, Refuse }
 
 ### (c) 場景物件 id
 - B 在故事地點放 🆕3.0 `StoryActorMarker`（B 的元件，欄位 `string Id`），Director 用 id 找 Teleport 目的地、菸怪出生點、E 互動物件、交付 NPC。名稱由 B 決定。
+- 🆕I5：NPC 的 marker 由 Director 與 `StoryLocationController` 按 Play 時自動掛上（`Story1_Boy`、`Story1_Dad`、`Story2_Girl`、`Story2_Friends`、`Story3_Grandma`、`Story3_Grandpa`），GameScene 不用手動放。
+
+### (d0) 🆕I5 注意：B 用「反射」呼叫 C 的 UI
+Director、PrologueSequence、OpeningSequence 用**類別名稱＋方法名稱＋參數型別**在執行時找 C 的方法（C 還沒合併時不會紅字）。因此 **C 改下列方法的名稱或參數時不會出現編譯錯誤，只會默默退回 B 的暫代畫面**，改之前一定要先通知 B：
+`ChoiceUI.Show(string, IReadOnlyList<string>, Action<int>)`、`NarrationUI.Show(NarrationData, Action)`、`NarrationUI.Show(IReadOnlyList<string>, NarrationStyle, Action)`、`MiniGameHost.Play(MiniGameType, Action)`、`MedicalRecordUI.Show(MedicalRecordData, Action)`、`NpcStatusIcon.SetState(NpcIconState)`（I5 已逐一比對，全部一致）。
 
 ### (d) 三段故事的步驟（給 B21–B23 參考，台詞內容在 C25 資料）
 - 故事一：RewardTalk(小男孩求救) → Dialogue → Choice(A=Accept／B=Accept) → Teleport → MiniGame(Coloring) → Dialogue → Dialogue(爸爸) → Interact(捏熄菸蒂) → Dialogue → Choice(Continue×2) → Dialogue → SceneAction(爸爸走向吸菸室) → RewardTalk(小男孩) → Dialogue → GiveItem(貼片) → ReturnToStreet
 - 故事二：RewardTalk(女孩) → Dialogue → Choice(Accept／Refuse，**選項文字待 C25 補**) → Teleport → Interact(和朋友們對話) → Dialogue → MiniGame(WordRebuild) → Dialogue → Interact(按 E 查看就診紀錄) → MedicalRecord → Dialogue → SceneAction(朋友 A 走向吸菸室) → RewardTalk(女孩) → Dialogue → GiveItem(口嚼錠) → ReturnToStreet
-- 故事三：RewardTalk(老奶奶) → Dialogue → Choice(Accept／Refuse) → Teleport → Dialogue → MiniGame(PhotoAlbum) → Dialogue → Teleport → Narration(字幕) → Dialogue → ClearMonsters(3) → Interact(轉小音量) → Dialogue → **MiniGame(AlbumFlip)** → Dialogue → SceneAction(阿公走向巷口) → **RewardTalk(老奶奶)**（DECISIONS 3.0-D3 新增）→ Dialogue → ReturnToStreet（藏寶圖由 PhaseManager 在 `ReportEventCompleted(2)` 給）
+- 故事三：RewardTalk(老奶奶) → Dialogue → Choice(Accept／Refuse) → Teleport → Dialogue → MiniGame(PhotoAlbum) → Dialogue → ApproachTarget(阿公) → Narration(字幕) → Dialogue → Interact(阿公) → **VolumeMiniGame（空白鍵）** → Dialogue → **MiniGame(AlbumFlip)** → Dialogue → SceneAction(阿公走向巷口) → **RewardTalk(老奶奶)**（DECISIONS 3.0-D3 新增）→ Notice(獲得家傳藏寶圖) → ReturnToStreet（藏寶圖由 PhaseManager 在 `ReportEventCompleted(2)` 給）。🆕I5：取消 ClearMonsters(3)、轉小音量改空白鍵（DECISIONS 3.0-D33、D34）
 
 ---
 
@@ -1736,7 +1747,7 @@ public static class GameSettings {
 | `OpeningSequence`（B19） | 接受路線：第一幕的三位路人隨機一位；拒絕路線：煙化成菸怪＋字幕 |
 | `StoryEventDirector`、`StoryEventData`、`StoryTeleporter`（B20–B23） | 第 25 節；**不做 NpcFollowGuide**（DECISIONS 3.0-R3）|
 | `SmokeMonster`（B24、B27） | 🆕3.0 `Group`；拒絕時「打不動」；監聽 `PlayerAttack.OnHitResolved` 做閃白 0.1 秒、擊退 0.5 公尺、粒子 |
-| `SmokeMonsterSpawner` | 移除故事一、二的菸怪；故事三 3 隻 `StoryEvent`（淨化 0）；空檔清完呼叫 `NotifyEventGapMonstersCleared()`（不算 Refusal） |
+| `SmokeMonsterSpawner` | 移除故事一、二的菸怪；🆕I5 故事三的菸怪也取消（3.0-D33）；空檔清完呼叫 `NotifyEventGapMonstersCleared()`（不算 Refusal） |
 | `BossVisualFeedback` | 自己跳的「降落了／飛到空中」Toast **改由 BossHintDirector 負責** → B 刪除這幾行（I5 時 A 列出確認）|
 | `SimpleStoryNPC`、`StoryLocationController` | 舊版 `Input.GetKeyDown(E)` 違反規則 → B20 改成 `IInteractable` |
 
@@ -1780,7 +1791,7 @@ public static class GameSettings {
               └ 幫忙 → ReportEventAccepted(n)
                   [A] SetRefusalState(false) ⇒ OnHelpRefusedChanged(false)；補生成菸怪淡出刪除、不計進度
     → Teleport（StoryTeleporter，"Teleport" 中斷）→ MiniGame（MiniGameHost，"MiniGame" 中斷）
-    → Dialogue … → ClearMonsters（只有故事三，淨化 0）→ Interact（按 E）→ MedicalRecord（只有故事二）
+    → Dialogue … → Interact（按 E）→ MedicalRecord（只有故事二）／VolumeMiniGame（只有故事三，空白鍵）
     → SceneAction（結局：吸菸者走向吸菸室／巷口）
     → RewardTalk：NpcStatusIcon.SetState(HasReward)、TaskHint「○○似乎有東西想交給你」→ 按 E → Dialogue
     → GiveItem：[A] ItemRewards.Grant(道具, onClosed) ⇒ OnItemGranted（C 背包）⇒ OnItemPresentRequested（C 道具取得畫面，"ItemAcquired" 中斷）→ 玩家點擊 → onClosed
@@ -1834,7 +1845,7 @@ public static class GameSettings {
 | 一段故事完成的淨化 | 100 | PhaseManager `_storyCompletedUnits` |
 | 菸怪淨化：教學／第一階段／空檔／故事／拒絕補生成 | 0／40／25／0／0 | 🆕A24 GameManager（類別制） |
 | 空檔秒數 | 20 | PhaseManager 🆕A24 `_storyGapSeconds`（舊名 `_eventGapSeconds`） |
-| 總和檢查用：故事三菸怪數／每段空檔菸怪數 | 3／2 | PhaseManager `_storyMonsterCount`／`_gapMonstersPerGap` |
+| 總和檢查用：故事三菸怪數／每段空檔菸怪數 | 3／2（I5 起故事三沒有菸怪，故事菸怪每隻 0 點，不影響總和；A20 可改 0） | PhaseManager `_storyMonsterCount`／`_gapMonstersPerGap` |
 | 拒絕：全城每秒上升 | 2 | ExposureSystem（不變） |
 | 拒絕：間隔／上限／距離／淡入淡出 | 3 秒／15／2–10 公尺／0.8 秒 | RefusalMonsterSpawner（不變） |
 | QTE：時間／次數／距離／角度 | 2／**8**／2／90 | SmokerNPC |

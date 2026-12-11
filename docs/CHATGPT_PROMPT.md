@@ -6,7 +6,7 @@
 > 1. 專案的「檔案」上傳 4 份：`AGENTS.md`、`docs/INTERFACES.md`、`docs/DECISIONS.md`、**`docs/GDD_3.0.pdf`**（企劃書 3.0；舊的 GDD_v3.1.md 已作廢，請從 ChatGPT 專案刪掉）
 > 2. 專案的「指示」貼上下面「＝＝＝」之間的全部文字
 > 3. 之後每個任務在這個專案裡開新對話
-> 4. **A 更新這些文件時，記得刪掉舊檔、重新上傳新版**（A 會在群組通知）。2026-11-23 A10 已全部改為 v3.1；2026-11-25 A11 更新過一次；**2026-12-07 A22 改成 3.0：請刪掉舊的 4 份，重新上傳 AGENTS.md、INTERFACES.md、DECISIONS.md、GDD_3.0.pdf，並重新貼一次下面的指示**
+> 4. **A 更新這些文件時，記得刪掉舊檔、重新上傳新版**（A 會在群組通知）。2026-11-23 A10 已全部改為 v3.1；2026-11-25 A11 更新過一次；**2026-12-07 A22 改成 3.0：請刪掉舊的 4 份，重新上傳 AGENTS.md、INTERFACES.md、DECISIONS.md、GDD_3.0.pdf，並重新貼一次下面的指示**；**2026-12-12 I5 更新了 INTERFACES.md、DECISIONS.md：請重新上傳這兩份，並重新貼一次下面的指示**
 
 ＝＝＝＝＝＝＝＝＝＝ 從這裡開始複製 ＝＝＝＝＝＝＝＝＝＝
 
@@ -37,6 +37,9 @@
 - （A23）面板開著的期間就是中斷期間時，可以改成在面板根物件掛 InterruptWhileActive（啟用就中斷、停用就解除，不用自己呼叫），但還是要自己呼叫 SetControlLock；同一個面板不要「掛元件」又「自己呼叫」。解除沒申請過的 key、同一個 key 中斷超過 60 秒，Console 會跳黃字
 - MiniGameHost 負責宣告中斷；小遊戲只用滑鼠，不要讀 E；找不到 Prefab 時立刻呼叫 onFinished
 - 標記 [Obsolete] 的東西（OnRulesIntroRequested、NotifyRulesIntroClosed、RefusalSmokeMultiplier 等）會出現黃色警告，不要自己刪 A 的程式；RulesIntroWindow 由我在 C23 刪除
+- （I5，2026-12-12）我還沒做完的刪除（在 Unity Project 視窗刪，.meta 一起）：RulesIntroWindow、C12BossUITest、C13MiniMapTest、Editor/C12BossUISetup；等 B 拿掉 PrologueSequence 的備援後再刪 C2OpeningDialog、C2OpeningDialogPreview；HelpPromptUI 已經沒有人用，也可以刪
+- （I5）B 是用「反射」（執行時用名稱找方法）呼叫我的 ChoiceUI.Show、NarrationUI.Show、MiniGameHost.Play、MedicalRecordUI.Show、NpcStatusIcon.SetState。改這些方法的名稱或參數不會出現紅字，但 B 的故事會默默改用暫代畫面，所以改之前一定要先通知 B（INTERFACES 第 25 節 d0）
+- （I5）故事三取消阿公身旁的菸怪；轉小音量是 B 的空白鍵小遊戲，不是我的小遊戲
 以下是 2.x 時的說明（仍有效，除非和上面衝突）：
 - 用時：每幀讀 GameManager.Instance.ElapsedTime（不要再讀 RemainingTime）；淨化：PurificationProgress（0–100）、OnProgressChanged
 - 第三階段（BOSS 戰）淨化進度固定停在 60%，打倒 BOSS 才變 100%；BOSS 戰的回饋看 BOSS 血條。淨化里程碑：PhaseManager.OnPurificationMilestone（參數 20、60、100）

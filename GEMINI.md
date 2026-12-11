@@ -18,8 +18,8 @@
 
 ## 🆕 3.0（第三次檢核）B 要看的介面（A22，2026-12-07）— 先讀這段
 **這段和下面 2.x 的舊說明衝突時，以這段與 INTERFACES 3.0 為準。**
-- **INTERFACES 必看**：第 23 節（中斷狀態與 key）、24（序章：`RouteManager.HasSeenPrologue`／`MarkPrologueSeen()`）、**25（故事步驟序列，A 的提案，B 確認後再實作）**、**26（拒絕機制分工）**、27（`PlayerAttack.OnHitResolved`、`CameraShake.Shake`；✅A28 已開始觸發，GameScene 不用改）、30（環境對話、B 的類別 3.0 變動）、31（三條流程）；參考 4（PhaseManager 3.0 改變）、12（`ItemRewards.Grant(type, onClosed)`）、20（舊介面表）
-- **B 要和 A 確認的**：① 故事步驟序列（第 25 節的 `StoryEventData`／`StoryStep`／`StoryStepType`／`StoryChoiceOption`）② 拒絕機制分工（第 26 節：生成在 A，「打不動」回饋、淡出外觀、NPC 台詞與跟隨、場景設定在 B）
+- **INTERFACES 必看**：第 23 節（中斷狀態與 key）、24（序章：`RouteManager.HasSeenPrologue`／`MarkPrologueSeen()`）、**25（故事步驟序列，✅I5 已依 B 的實作定案）**、**26（拒絕機制分工）**、27（`PlayerAttack.OnHitResolved`、`CameraShake.Shake`；✅A28 已開始觸發，GameScene 不用改）、30（環境對話、B 的類別 3.0 變動）、31（三條流程）；參考 4（PhaseManager 3.0 改變）、12（`ItemRewards.Grant(type, onClosed)`）、20（舊介面表）
+- **B 要和 A 確認的**（✅I5 已定案）：① 故事步驟序列（第 25 節的 `StoryEventData`／`StoryStep`／`StoryStepType`／`StoryChoiceOption`）② 拒絕機制分工（第 26 節：生成在 A，「打不動」回饋、淡出外觀、NPC 台詞與跟隨、場景設定在 B）
 - 規則（DECISIONS 3.0）：拒絕只在故事二、三；故事一選項 B 只改台詞（兩個選項都呼叫 `ReportEventAccepted(0)`）；故事二淡入淡出傳送；空檔 20 秒、空檔 2 隻清完呼叫 `PhaseManager.NotifyEventGapMonstersCleared()` 提前（拒絕補生成的不算）；故事一、二沒有菸怪；故事三 3 隻 `MonsterGroup.StoryEvent`（淨化 0）；取消規則介紹視窗
 - 序章、第一幕期間：`GameManager.SetInterrupted("Prologue", true)`、`PlayerController.SetControlLock("Prologue", true)`；看過序章後「重新開始」、接受路線暈倒都直接跳到選擇
 - 🆕A23 中斷狀態（INTERFACES 第 23 節）：過場物件可以掛 `InterruptWhileActive`（啟用就中斷、停用就解除）；傳送這種「協程裡某幾秒」的請直接呼叫 `SetInterrupted("Teleport", true／false)`（**StoryTeleporter 目前還沒申請，請補上**）。環境對話（B25）監聽 `GameManager.OnInterruptChanged(bool)`、讀 `IsInterrupted`。解除沒申請過的 key、同一個 key 中斷超過 60 秒，Console 會跳黃字
@@ -27,6 +27,12 @@
 - 🆕A24 **菸怪改類別制（A 已代改 B 的 `SmokeMonster.cs`、`SmokeMonsterSpawner.cs`，經 A 同意，請 B 拉下來確認）**：`SmokeMonster` 有 `MonsterGroup Group`（Inspector 欄位 `group`，預設 `Tutorial` = 0 分），被打倒時呼叫 `GameManager.Instance.AddMonsterPurification(Group)`，**點數由 GameManager 依類別決定**（教學 0、第一階段 40、空檔 25、故事 0、拒絕補生成 0）。生成器只設定 `Group`，不要再寫點數；`PurificationUnits`、`ProgressValue` 已標 Obsolete。空檔：聽 `PhaseManager.OnEventGapStarted(gapIndex)` 生成 2 隻 `EventGap`，這 2 隻都打倒 → `NotifyEventGapMonstersCleared()`（已實作）。故事完成：傳送回街道後呼叫一次 `PhaseManager.ReportEventCompleted(n)`（A 加 100，重複呼叫會被忽略）。B20 請移除故事一、二的菸怪配置（`story1SpawnPoints`、`story2SpawnPoints` 與 Director 的 `SpawnStoryMonsters` 呼叫）；故事三 3 隻用 `StoryEvent`
 - `BossVisualFeedback` 自己跳的階段 Toast 改由 A 的 BossHintDirector 負責（I5 時確認刪除）。A29 已完成：「大煙怪落地了！」「煙霧來源已切斷！」由 BossHintDirector 送給 C 的 DynamicHintUI；**GameScene 的 GameManager 物件要掛 BossHintDirector**（場景是 B 的，I5 時一起處理）
 - 標記 `[Obsolete]` 的東西（黃色警告）**不要自己刪**，等各自的刪除任務
+- 🆕**I5（2026-12-12）給 B 的事項**（詳見 `docs/integration/I5_Report.md`、`I6_GameScene_B.md`）：
+  - 故事三**取消阿公身旁 3 隻菸怪**（DECISIONS 3.0-D33）；「轉小音量」照 B 的空白鍵小遊戲（3.0-D34）；B 新增的 `ApproachTarget`、`Notice`、`VolumeMiniGame` 已寫進 INTERFACES 第 25 節
+  - `StoryEventDirector.Update()` 的 7／8／9 跳關鍵**沒有判斷 devMode**，而且和 A 的 DevHotkeys 7／8／9 撞鍵 → 加 `GameManager.Instance.DevMode` 判斷並改用不衝突的鍵（建議 Shift＋7／8／9）
+  - **不要提交 `ProjectSettings/`**（只有 A 能改；I5 已把 Version Control 改回 `Visible Meta Files`）
+  - `PrologueSequence` 拿掉 C2OpeningDialog 備援（C 才能刪 C2OpeningDialog）；`BossVisualFeedback` 起飛／降落 Toast 和 A29 動態提示重複，決定是否拿掉
+  - B 用反射呼叫 C 的 UI（INTERFACES 第 25 節 d0），C 改參數時不會紅字、只會退回暫代畫面
 
 ## B 必須照著 docs/INTERFACES.md 實作的介面（2.x 舊說明，v3.1，A11 更新：2026-11-25）
 **B 要看 INTERFACES.md 的：第 0 節（共用型別）、第 4 節（PhaseManager 給 B 的事件與方法）、第 5 節（教學發光）、第 6 節（TaskHint）、第 8 節（PlayerController 鎖操作、TeleportTo、SetCameraOverride）、第 11 節（SmokeSource 拒絕懲罰）、第 12 節（ItemRewards）、第 14–15 節（BOSS 事件）、第 17 節（B 擁有的類別）、第 18 節（三條流程）、第 22 節（第三階段起點）。**
@@ -120,9 +126,9 @@
 | 12/08 | B20 | StoryEvent 改成可設定的步驟序列（INTERFACES 第 25 節，**先和 A 確認**）；完成時回報；移除故事一、二的菸怪；舊的 `Input.GetKeyDown(E)` 改成 `IInteractable` | A22 |
 | 12/09 | B21 | 故事一接新流程（求救圖示 → 選項 → 傳送 → 塗色 → 捏熄菸蒂與遞畫 → 選項 → 爸爸走向吸菸室 → 交付貼片）。**選項 B 只改台詞、兩個選項都算接受** | B20 |
 | 12/09 | B22 | 故事二接新流程（**淡入淡出傳送**，不做跟隨步行、NpcFollowGuide）：選項（拒絕觸發拒絕機制）→ 文字重組 → 就診紀錄 → 交付口嚼錠 | B20 |
-| 12/10 | B23 | 故事三接新流程：選項（可拒絕）→ 相簿 → 阿公身旁 3 隻菸怪（淨化 0）→ 按 E 轉小音量 → 翻頁動畫（自動）→ 阿公走向巷口 → **老奶奶交付**（「老奶奶似乎有東西想交給你。」）→ 藏寶圖 | B20 |
+| 12/10 | B23 | 故事三接新流程：選項（可拒絕）→ 相簿 → ~~阿公身旁 3 隻菸怪~~（I5 取消）→ 空白鍵調小音量（I5 決定照 B 的做法）→ 翻頁動畫（自動）→ 阿公走向巷口 → **老奶奶交付**（「老奶奶似乎有東西想交給你。」）→ 藏寶圖 | B20 |
 | 12/10 | B24 | 拒絕機制新版（故事二、三）：NPC 台詞 → 警告 → 跟隨；菸怪「打不動」回饋、淡出外觀、場景設定。**補生成菸怪由 A 的 RefusalMonsterSpawner 負責**（INTERFACES 第 26 節） | B20、A25 |
-| 12/10 | I6 | 第一波新 Prefab 放進 GameScene | I5 |
+| 12/10 | I6 | 第一波新 Prefab 放進 GameScene（**照 `docs/integration/I6_GameScene_B.md`**：C 的 Interfaces、MiniGameHost、NpcStatusIcon ×3、A 的 BossHintDirector；拿掉 RulesIntroWindow、C2OpeningDialog、HelpPromptUI；改 7／8／9 鍵） | I5 |
 | 12/11 | B25 | AmbientDialogue＋AmbientDialogueManager（`Scripts/Ambient/`，INTERFACES 第 30 節）。**第一個 commit 先交資料類別**，C27 才能建資料 | A23 |
 | 12/11 | B27 | 菸怪受擊表現：**粒子、消散**（監聽 `PlayerAttack.OnHitResolved`，只處理 `!info.IsBoss`）。**閃白與後退改由 A 的 `HitReaction` 做（DECISIONS 3.0-D27～D29），B 不用做**；BOSS 閃紅已由 A 代改停用（`BossVisualFeedback.HandleBossDamaged` 直接 return，程式保留，B 可決定要不要刪）。被擋下（`Blocked`）時 A 不閃白、不後退，B 的「打不動」回饋照舊（`Blocked` 為 true 是「打不動」；噴霧命中 `Source == Spray` 只會是 BOSS；最後一下時 `TargetComponent` 下一幀可能已刪除，先檢查 null）。頓幀、鏡頭震動由 A28 負責，B 不用做；BOSS 落地想震鏡頭可呼叫 `CameraShake.EnsureOnMainCamera()?.Shake(秒, 公尺)`。🆕A28：BOSS 被打中本體會後退、天上會在地圖內到處飛（地面光圈本來就跟著 BOSS 位置，不用改）；**GameScene 的 `PlayAreaWalls`（四面牆）請不要改名稱**，BOSS 用它決定飛行範圍（DECISIONS 3.0-D30～D32） | ✅A28 |
 | 12/11 | B14 | BOSS 正式外觀與模型、地面／天上動作 | — |
