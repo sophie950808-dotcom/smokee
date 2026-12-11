@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ed5235a21469f534fb31c1fd9569230c, type: 3}
+  m_Name: NicotineGum
+  m_EditorClassIdentifier: 
+  Type: 0
+  DisplayName: "\u5C3C\u53E4\u4E01\u53E3\u56BC\u9320"
+  Icon: {fileID: 0}
+  InfoText: "\u7B2C\u4E09\u968E\u6BB5\u4F7F\u7528\uFF1A\u6E05\u9664\u9644\u8FD1\u7684
+    BOSS \u83F8\u5708\u8207\u83F8\u70AE\u7159\u9727\u3002"
+  AcquiredTitle: "\u7372\u5F97\u65B0\u9053\u5177\uFF01\u5C3C\u53E4\u4E01\u53E3\u56BC\u9320
+    \xD7 1"
+  EducationText: "\u4E00\u7A2E\u6212\u83F8\u8F14\u52A9\u85E5\u7269\uFF08\u5C3C\u53E4\u4E01\u66FF\u4EE3\u7642\u6CD5\uFF09\uFF0C\u900F\u904E\u53E3\u8154\u9ECF\u819C\u7DE9\u6162\u91CB\u653E\u4F4E\u5291\u91CF\u5C3C\u53E4\u4E01\uFF0C\u5E6B\u52A9\u6E1B\u8F15\u6212\u83F8\u6642\u7684\u6212\u65B7\u4E0D\u9069\u8207\u83F8\u766E\u3002\n\uFF08\u904A\u6232\u6548\u679C\u4E0D\u4EE3\u8868\u771F\u5BE6\u85E5\u54C1\u80FD\u62B5\u6297\u4E8C\u624B\u83F8\u3002\uFF09"
+  ShowPhase3Note: 1

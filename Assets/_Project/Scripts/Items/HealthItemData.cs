@@ -12,4 +12,10 @@ public sealed class HealthItemData : ScriptableObject
     public Sprite Icon;
     [TextArea, Tooltip("道具的遊戲功能說明；正式衛教文案另行核對。")]
     public string InfoText;
+    [TextArea, Tooltip("道具取得畫面的標題。")]
+    public string AcquiredTitle;
+    [TextArea, Tooltip("真實用途；遊戲效果與真實藥效分開。")]
+    public string EducationText;
+    [Tooltip("貼片、口嚼錠顯示第三階段使用提醒。")]
+    public bool ShowPhase3Note;
 }
