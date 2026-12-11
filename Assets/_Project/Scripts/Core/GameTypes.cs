@@ -12,13 +12,11 @@ public enum GameState { Opening, Playing, Paused, Ended }
 public enum OpeningRoute { None, AcceptSmoke, RefuseSmoke }
 
 /// <summary>
-/// 菸怪的體型。v3.1 一般遊戲只有小型菸怪。
+/// 菸怪的體型。v3.1 一般遊戲只有小型菸怪（I5 已刪除舊的 Large）。
 /// </summary>
 public enum MonsterSize
 {
-    Small,
-    [Obsolete("v3.1 一般遊戲不再有大型菸怪。B10 停用大型菸怪 Prefab 後，A 在 I3 刪除。")]
-    Large
+    Small
 }
 
 /// <summary>

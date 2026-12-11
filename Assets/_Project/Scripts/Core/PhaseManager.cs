@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 /// 整局流程的導演：新手教學 → 第一階段 → 三個故事事件（20 秒空檔、拒絕幫忙）→ 寶箱 → BOSS → 結局。
 /// 和 GameManager 放在同一個物件上，用 PhaseManager.Instance 取得。規格見 docs/INTERFACES.md 第 4 節。
 /// A 用事件通知 B、C（OnXxx）；B、C 用 ReportXxx／NotifyXxx 方法回報。
-/// 【A11】階段切換、事件順序、40 秒空檔、拒絕狀態、藏寶圖、進入第三階段（含快照）、里程碑、結局 → 勝利已完成。
+/// 【A11】階段切換、事件順序、空檔（A24 起 20 秒、清完提前）、拒絕狀態、藏寶圖、進入第三階段（含快照）、里程碑、結局 → 勝利已完成。
 /// 【A14】BOSS 登場 → 規則視窗 → BOSS 戰的串接；沒有結局動畫（沒人監聽 OnEndingRequested）時直接勝利結算。
 /// 【A15】拒絕幫忙：全圖菸怪無法消除（煙霧半徑不擴大）、NPC 台詞 → 警告、換場景時清除拒絕狀態已完成。
 ///        補生成菸怪在 RefusalMonsterSpawner、全場景統一的暴露值上升在 ExposureSystem。
