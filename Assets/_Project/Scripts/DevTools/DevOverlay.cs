@@ -166,6 +166,7 @@ public class DevOverlay : MonoBehaviour
             GetRefusalText() +
             GetInteractText() +
             GetItemText() +
+            GetHitFeedbackText() +
             GetBossText() +
             GetResultText(gameManager) +
             "──────────\n" +
@@ -481,6 +482,20 @@ public class DevOverlay : MonoBehaviour
     }
 
     /// <summary>BOSS 狀態與下次切換倒數、高度與體型等級、血量與回血速度、抽菸人數、菸圈與煙霧區數量。</summary>
+    /// <summary>A28：震動強度設定、頓幀／震動狀態、最近一次命中。</summary>
+    private string GetHitFeedbackText()
+    {
+        HitFeedback feedback = HitFeedback.Instance;
+        CameraShake shake = CameraShake.Instance;
+        string stopText = feedback != null ? (feedback.IsHitStopping ? "是" : "否") : "N/A（沒有 HitFeedback）";
+        string shakeText = shake != null ? (shake.IsShaking ? "是" : "否") : "N/A（Main Camera 沒有 CameraShake）";
+        string lastHit = feedback != null ? feedback.LastHitText : "N/A";
+        return "打擊回饋：震動強度 " + GameSettings.CameraShakeIntensity.ToString("0.##")
+               + "（H 切換）　頓幀中：" + stopText + "　震動中：" + shakeText
+               + "　timeScale " + Time.timeScale.ToString("0.##") + "\n"
+               + "　最近一次命中：" + lastHit + "\n";
+    }
+
     private string GetBossText()
     {
         BossController boss = BossController.Instance;
@@ -530,6 +545,7 @@ public class DevOverlay : MonoBehaviour
         return "BOSS：" + state + switchText + "　" + heightText + meleeText + "\n" +
                "　血量 " + hpText + "　回血 " + regenText + "　抽菸人數 " + SmokerNPC.SmokingCount
                + "　菸圈：" + ringText + "\n" +
+               "　位置 " + boss.transform.position.ToString("F0") + "　" + boss.DevMovementText + "\n" + // A28
                GetSmokerText();
     }
 

@@ -1,6 +1,6 @@
 # INTERFACES.md — 共用介面規格（3.0／第三次檢核）
 
-> 更新日期：**2026-12-09（A26：數字鍵 1／2／3 使用道具；A27：BOSS 登場流程改版、重新挑戰可跳過登場）**；3.0 版本 2026-12-07（A22）。依據 **`docs/GDD_3.0.pdf`**（舊的 GDD_v3.1 已作廢，移到 `docs/archive/`）與 `docs/DECISIONS.md`。
+> 更新日期：**2026-12-11（A28：打擊回饋 HitFeedback／CameraShake、OnHitResolved 開始觸發、HitInfo.Source）**；2026-12-09（A26：數字鍵 1／2／3 使用道具；A27：BOSS 登場流程改版、重新挑戰可跳過登場）；3.0 版本 2026-12-07（A22）。依據 **`docs/GDD_3.0.pdf`**（舊的 GDD_v3.1 已作廢，移到 `docs/archive/`）與 `docs/DECISIONS.md`。
 > 三人（以及三種 AI 工具）都必須照這份的名稱與參數寫程式。
 > **要改這份文件，先在群組講，由 A 更新並合併進 develop。**
 > C 使用 ChatGPT 時，每次請把這份文件（或相關段落）上傳／貼給 ChatGPT。
@@ -27,8 +27,8 @@
 | `Core/ItemRewards.cs` | `Grant(type, onClosed)`、`OnItemPresentRequested` | ✅ 可用 |
 | 🆕 `Core/GameSettings.cs` | `CameraShakeIntensity`、`MasterVolume`、`OnSettingsChanged` | ✅ 可用 |
 | `Player/PlayerEffects.cs` | `IsItemUsable(type)`、`OnItemHotkeyPressed`；🆕A26 `NearbySmokeZoneCount`、`HasHotkeyListener` | ✅ 可用（數字鍵 ✅A26；**C 的 Inventory 要監聽 `OnItemHotkeyPressed` 才有效果**） |
-| `Combat/PlayerAttack.cs` | `OnHitResolved(HitInfo)` | 宣告好了，A28 起觸發 |
-| 🆕 `Combat/HitFeedback.cs`、`Combat/CameraShake.cs` | 見第 27 節 | 空殼（A28） |
+| `Combat/PlayerAttack.cs` | `OnHitResolved(HitInfo)`；🆕A28 `ReportSprayHit(HitInfo)`（只給 PlayerEffects） | ✅A28 開始觸發（近戰＋噴霧打中 BOSS） |
+| 🆕 `Combat/HitFeedback.cs`、`Combat/CameraShake.cs`、🆕A28 `Combat/HitReaction.cs` | 見第 27 節 | ✅A28 可用 |
 | `Boss/BossHealth.cs` | `MeleeDamage`、`CanTakeMeleeHit`、`DamageNumberPoint` | ✅ 可用 |
 | `Boss/ClearableSmoke.cs` | `CountInRadius(center, radius)` | ✅ 可用 |
 | 🆕 `Boss/BossHintDirector.cs` | 見第 28 節 | 空殼（A29） |
@@ -137,13 +137,14 @@ public enum PurificationSource { Monster, StoryCompleted, Dev }
 // 🆕3.0 NPC 頭上的圖示（C24 的 NpcStatusIcon.SetState；B 在故事流程中設定）
 public enum NpcIconState { None, NeedsHelp, HasReward }
 
-// 🆕3.0 一次近戰命中的完整資訊（PlayerAttack.OnHitResolved）
+// 🆕3.0 一次命中的完整資訊（PlayerAttack.OnHitResolved）：近戰命中，以及（🆕A28）噴霧打中 BOSS
 public struct HitInfo {
+    public DamageSource Source;     // 🆕A28 PlayerMelee（近戰）或 Spray（噴霧，只會打到 BOSS）
     public IHittable Target;        // 打到誰
     public Component TargetComponent; // 同一個物件的 Component（拿 transform、GetComponent 用）
     public Vector3 Point;           // 命中位置（目標碰撞體上最靠近玩家的點）
     public Vector3 Direction;       // 揮擊方向（水平、已正規化）→ B 的擊退方向
-    public float Damage;            // 菸怪：1（一下）；BOSS：BossHealth.MeleeDamage；Blocked 時 0
+    public float Damage;            // 菸怪：1（一下）；BOSS 近戰：BossHealth.MeleeDamage；噴霧：實際扣到的血；Blocked 時 0
     public bool IsBoss;             // 打到的是 BOSS
     public bool Blocked;            // 沒有效果：菸怪「無法消除」（拒絕中）、BOSS 在天上或還沒開戰
 }
@@ -777,7 +778,12 @@ SmokeRing.prefab（A）         BossSmokeRing（沒有碰撞體，用程式判�
 | `void StartFight()` | 【只給 PhaseManager】🆕A27 登場動畫結束（或被跳過、沒有登場）後：移到 `_groundPoint`（有設定的話）、開始冒煙、任務提示「捏熄吸菸者的菸，打倒大煙怪！」→ 🆕A16 **Sky**（從地面起飛）。只在 Intro 有效 |
 
 - **Inactive、Intro：不攻擊、不受傷、不冒煙**（SmokeSource.IsEmitting = false）。
-- 🆕A16 開打先在天上；**天上 12 秒 ⇄ 地面 8 秒**輪流。狀態在**開始移動時**就切換（起飛瞬間近戰就打不到），起飛、降落、天上換高度都用 1.5 秒【暫定，`_flyDuration`】平滑移動；停留時間包含移動時間。天上的位置 = 地面點正上方 `_skyHeights[等級]` 公尺。
+- 🆕A16 開打先在天上；**天上 12 秒 ⇄ 地面 8 秒**輪流。狀態在**開始移動時**就切換（起飛瞬間近戰就打不到），起飛、降落、天上換高度都用 1.5 秒【暫定，`_flyDuration`】平滑移動；停留時間包含移動時間。天上的位置 = 目前水平位置正上方 `_skyHeights[等級]` 公尺。
+- 🆕A28 **天上會到處飛**（DECISIONS 3.0-D30～D32）：在移動範圍內、離玩家 25 公尺內隨機挑目標點，以 4 公尺／秒水平飛過去；路線被建築擋住就不挑，飛行中撞到就換方向（**不穿過建築，也不從建築上方飛過**，所以降落處一定是空地）。平常面向飛行方向，**發射菸圈前 0.8 秒轉向玩家**；天上菸圈間隔改 4 秒（BossAttack `_skyRingInterval`，地面仍 2.6 秒）。**降落前先飛回原點**（原點 = 開戰位置，也就是 `_groundPoint`）：天上時間到時維持 **Sky** 狀態，以 8 公尺／秒照原路飛回原點（記錄天上每段直線的起點，回程從最接近原點、直線過得去的點走；完全回不去才穿過去並印警告），到了才降落並切換成 Ground（地面 8 秒從這時起算，所以天上時間會多出回程秒數）；捏熄所有菸蒂時立刻進入 **Final**，一樣先飛回原點再降落，回程中不揮拳。**落地後不走動**（被打退就停在新位置，下次降落再回原點）。
+- 🆕A28 **移動範圍**：自動找場景裡名叫 **`PlayAreaWalls`** 的物件（B 的 GameScene 四面牆），用它所有碰撞體圍出的長方形往內縮 5 公尺；Inspector `_moveAreaRoot` 可手動指定；都找不到時用開戰位置半徑 12 公尺（TestScene_A）。地面高度固定在開戰時的高度（假設地面是平的）。
+- 🆕A28 `void ApplyKnockback(Vector3 offset)`：【只給 A 的 HitReaction】BOSS 被打中後退（不穿過建築、不超出範圍、不彈回）。
+- 🆕A28 `bool IsReturningHome`：正在飛回原點（BossAttack 這段期間不揮拳；B 想做回程特效可以讀）。
+- 🆕A28 `string DevMovementText`：開發者工具顯示移動範圍、目標點、是否撞到、回原點中。開發者鍵 **G**（天上 → 地面）改成「開始飛回原點，到了才降落」。
 - 🆕A16 BOSS 在天上時，自己的 7 公尺煙霧（`SmokeSource`，3D 距離）**碰不到地面上的玩家**；天上的威脅是菸圈與煙霧區（A 決定，維持現狀）。
 - 🆕A16 被打倒時停在當下的高度（倒下演出由 B 的結局處理）。
 - 在地面、🆕A16 天上時根物件**水平轉向玩家**（Inspector `_turnSpeed`，預設每秒 360 度）；開打前、被打倒後、暫停中不轉。B 的模型跟著根物件轉，模型的正面請朝 +Z。
@@ -1520,10 +1526,12 @@ public enum StoryChoiceOutcome { Continue, Accept, Refuse }
 | 成員 | 說明 |
 |---|---|
 | `event Action<IHittable, Vector3> OnHit` | 不變（保留相容；現在沒有人監聽） |
-| 🆕3.0 `event Action<HitInfo> OnHitResolved` | **每次命中**（打到東西才觸發，揮空不觸發；`Blocked` 也會觸發）。**B27 菸怪閃白、擊退、粒子聽這個**（`!info.IsBoss`）；C26 不用聽 |
+| 🆕3.0 `event Action<HitInfo> OnHitResolved` | ✅A28 **每次命中**（打到東西才觸發，揮空不觸發；`Blocked` 也會觸發）。🆕A28 噴霧打中 BOSS 也會觸發（`Source == Spray`、`IsBoss == true`）。**B27 菸怪粒子、消散聽這個**（`!info.IsBoss`；🆕A28 閃白與後退改由 A 的 HitReaction 做，B 不用做）；C26 不用聽 |
+| 🆕A28 `void ReportSprayHit(HitInfo info)` | **只給 A 的 PlayerEffects 呼叫**：噴霧打中 BOSS 時經由 OnHitResolved 發出（自動設 `Source = Spray`）。B、C 不要呼叫 |
 | `event Action OnAttack` | 不變：每次揮擊（揮空音效、動畫） |
 
-- `Damage`：菸怪 1；BOSS = 🆕3.0 `BossHealth.MeleeDamage`（Inspector 近戰傷害）。`Blocked`：菸怪 `SmokeSource.IsIndestructible`、BOSS 🆕3.0 `BossHealth.CanTakeMeleeHit == false`（天上、還沒開戰、已打倒）。
+- `Damage`：菸怪 1；BOSS 近戰 = 🆕3.0 `BossHealth.MeleeDamage`（Inspector 近戰傷害）；🆕A28 噴霧 = 實際扣到的血。`Blocked`：菸怪 `SmokeSource.IsIndestructible`、BOSS 近戰 🆕3.0 `BossHealth.CanTakeMeleeHit == false`（天上、還沒開戰、已打倒）；🆕A28 噴霧沒扣到血（還沒開戰、已打倒、中斷）。
+- 🆕A28 近戰的 `Blocked`、`Damage` 是在 `TakeHit` **之前**算的；事件在 `TakeHit` **之後**發出。菸怪最後一下被打倒時 `TargetComponent` 這一幀還在，下一幀可能已刪除，B27 用之前請先檢查 null。
 
 ### `BossHealth` 新增
 | 成員 | 說明 |
@@ -1533,21 +1541,35 @@ public enum StoryChoiceOutcome { Continue, Accept, Refuse }
 | 🆕3.0 `Vector3 DamageNumberPoint { get; }` | 傷害數字要冒出來的位置（碰撞體上方，跟著體型）→ C26 |
 | `OnBossDamaged(實際傷害, 來源)` | 不變 → **C26 傷害數字**（近戰 −3、噴霧 −7.5）；B 閃白 |
 
-### 🆕3.0 `HitFeedback` `Scripts/Combat/HitFeedback.cs`（A，掛在 Player 上）
+### 🆕3.0 `HitFeedback` `Scripts/Combat/HitFeedback.cs`（A，掛在 Player 上；✅A28）
+> 🆕A28：Player 身上沒掛時，`PlayerAttack` 會在執行時自動加上（用預設值），**GameScene 不用改**。想調數值再手動掛到 Player。
 | 成員 | 說明 |
 |---|---|
 | `static HitFeedback Instance` | |
 | `event Action<float, DamageSource> OnPlayerHitFeedback` | 玩家被 BOSS 的菸圈、物理攻擊打中時（DECISIONS 3.0-D10；暴露值扣血不觸發）→ **C 的 HP 條震動** |
 | `bool IsHitStopping { get; }` | 頓幀中（開發者工具） |
+| 🆕A28 `string LastHitText { get; }` | 最近一次命中的目標與位置（開發者工具） |
 
-- 打到菸怪（`!IsBoss && !Blocked`）：頓幀 0.05 秒（`Time.timeScale` 暫時降到 Inspector `_hitStopTimeScale`，用真實時間計時；**暫停選單打開時不碰 timeScale**）＋ `CameraShake.Shake(0.1 秒, 小)`。打到 BOSS：不震、不頓（DECISIONS 3.0-D9）。
-- 玩家受擊（`PlayerHealth.OnDamaged` 來源 `SmokeRing`／`BossMelee`）：畫面邊緣閃紅 0.2 秒（A 自己畫在最上層的全螢幕 UI）＋較大的震動＋`OnPlayerHitFeedback`。
+- 打到菸怪（`!IsBoss && !Blocked`）：頓幀 0.05 秒（`Time.timeScale` 暫時降到 Inspector `_hitStopTimeScale`，用真實時間計時；**暫停選單打開時不碰 timeScale**）＋ `CameraShake.Shake(0.1 秒, 小)`。打到 BOSS（近戰或噴霧）：不震、不頓（DECISIONS 3.0-D9）。
+- 🆕A28 頓幀的安全規則：只在 `GameManager.State == Playing`、沒有中斷、`timeScale == 1` 時開始；連續命中只延後結束時間、不疊加；頓幀中被暫停 → 放棄頓幀、不碰 timeScale；結束時只有 timeScale 還是頓幀值才改回 1（不會把暫停中的遊戲恢復）；遊戲結束時恢復 1。
+- 🆕A28 用時不受頓幀影響：`GameManager` 的用時改用真實時間累加（DECISIONS 3.0-D23）。
+- 玩家受擊（`PlayerHealth.OnDamaged` 來源 `SmokeRing`／`BossMelee`）：🆕A28 **不閃紅**（DECISIONS 3.0-D25），只有比命中菸怪大的震動（0.2 秒／0.15 公尺）＋`OnPlayerHitFeedback`。
+- 🆕A28 震動強度設為 0 時：**只關鏡頭震動**，頓幀、目標閃白照常（DECISIONS 3.0-D24）。
 
-### 🆕3.0 `CameraShake` `Scripts/Combat/CameraShake.cs`（A，自動掛到 Main Camera）
+### 🆕A28 `HitReaction` `Scripts/Combat/HitReaction.cs`（A，掛在 Player 上；沒掛時 PlayerAttack 執行時自動加上）
+被打中的目標的反應（監聽 `OnHitResolved`，沒有公開成員給別人呼叫）：
+- **閃白**：菸怪（近戰）、BOSS（近戰或噴霧）被打中時全身閃白 0.1 秒（打開材質自發光 `_EMISSION`；材質沒有自發光就直接換成白色）。粒子、線、拖尾不閃。取代 B 的 BossVisualFeedback 閃紅（A28 代改停用）與 B27 的菸怪閃白（DECISIONS 3.0-D27）。
+- **後退**：菸怪用 CharacterController 往打擊方向推開 0.3 公尺（0.1 秒，不穿牆，之後自己走回遊走範圍）；🆕A28 修正：BOSS **本體真的後退** 0.3 公尺（0.1 秒，`BossController.ApplyKnockback`，不穿過建築、不超出移動範圍、**不彈回**），之後停在新位置（DECISIONS 3.0-D28）。之後加受擊動畫時可把距離設 0 關掉。
+- **被擋下**（`Blocked`：拒絕期間打不動的菸怪、在天上被近戰打到的 BOSS）→ **不閃白、不後退**（DECISIONS 3.0-D29）。B 的 SmokeMonster 原本的「放大 1.15 倍」受擊效果保留。
+
+### 🆕3.0 `CameraShake` `Scripts/Combat/CameraShake.cs`（A，自動掛到 Main Camera；✅A28）
+> 🆕A28 做法：排在 PlayerController 之後執行（`DefaultExecutionOrder(10000)`），在鏡頭位置上另外加一層隨機位移；下一幀 PlayerController 會重新放好鏡頭，所以結束後一定回到正確位置。B 的過場鏡頭（`SetCameraOverride`）也可以震。
 | 成員 | 說明 |
 |---|---|
 | `static CameraShake Instance` | |
-| `void Shake(float duration, float amplitude)` | 任何人都可以呼叫（B 的 BOSS 落地也可以）。實際幅度 × `GameSettings.CameraShakeIntensity`；強度 0 時不震；暫停中不震 |
+| `void Shake(float duration, float amplitude)` | 任何人都可以呼叫（B 的 BOSS 落地也可以）。實際幅度 × `GameSettings.CameraShakeIntensity`；強度 0 時不震；暫停中不震。duration 是真實秒數；正在震時只有更強的才會取代（不疊加） |
+| 🆕A28 `static CameraShake EnsureOnMainCamera()` | 確保 Main Camera 上有 CameraShake 並回傳（找不到 Main Camera 回傳 null）。呼叫範例：`CameraShake.EnsureOnMainCamera()?.Shake(0.3f, 0.2f);` 也可以先檢查 `CameraShake.Instance != null` |
+| 🆕A28 `bool IsShaking { get; }` | 震動中（開發者工具） |
 
 ### 🆕3.0 `GameSettings` `Scripts/Core/GameSettings.cs`（A，static class；DECISIONS 3.0-D11）
 ```csharp
@@ -1558,8 +1580,10 @@ public static class GameSettings {
 }
 ```
 - **C29 的設定介面只讀寫這裡**，不要另外存一份；主選單、暫停選單都可以用（static，換場景還在）。
+- 🆕A28 C29 範例：滑桿 `slider.value = GameSettings.CameraShakeIntensity;`，改變時 `GameSettings.CameraShakeIntensity = slider.value;`（自動存檔並觸發 `OnSettingsChanged`，CameraShake 會立刻套用）。0 = 關閉。
+- 🆕A28 開發者鍵 **H**：震動強度 1 → 0.5 → 0 循環（會真的寫進 PlayerPrefs）。
 
-> A22 狀態：`BossHealth` 新成員、`GameSettings` 已可用；`HitFeedback`、`CameraShake` 是空殼（A28 完成），`OnHitResolved` A28 起觸發。
+> A28 狀態（2026-12-11）：`HitFeedback`、`CameraShake` 已完成，`OnHitResolved` 已開始觸發（近戰＋噴霧打中 BOSS）。
 
 ---
 
@@ -1783,7 +1807,7 @@ public static class GameSettings {
     └ [A] BossHintDirector 開始：1 秒後 ⇒ OnHintRequested(BattleStart) → [C] DynamicHintUI 頂端橫幅＋快捷欄閃光
 戰鬥中：
     BossController ⇒ OnStateChanged(Ground)（第一次）→ ⇒ OnHintRequested(BossLanded)
-    PlayerHealth ⇒ OnDamaged(SmokeRing) → HitBySmokeRing（冷卻 5 秒）；HitFeedback 閃紅、震動 ⇒ OnPlayerHitFeedback（C HP 條震動）
+    PlayerHealth ⇒ OnDamaged(SmokeRing) → HitBySmokeRing（冷卻 5 秒）；HitFeedback 震動（🆕A28 不閃紅）⇒ OnPlayerHitFeedback（C HP 條震動）
     BossHealth ⇒ OnBossDamaged 且還有人抽菸 → AttackWhileSmoking（冷卻 5 秒）；C26 傷害數字
     煙霧區 ≥ 3（15 公尺內）且有口嚼錠 → SmokeZonesDense（1 次，[2] 閃光）
     HP < 50% 且有貼片 → LowHp（1 次，[1] 閃光）
@@ -1807,10 +1831,16 @@ public static class GameSettings {
 | 拒絕：全城每秒上升 | 2 | ExposureSystem（不變） |
 | 拒絕：間隔／上限／距離／淡入淡出 | 3 秒／15／2–10 公尺／0.8 秒 | RefusalMonsterSpawner（不變） |
 | QTE：時間／次數／距離／角度 | 2／**8**／2／90 | SmokerNPC |
-| 頓幀：秒數／時間倍率 | 0.05／0.05【暫定】 | HitFeedback |
-| 命中菸怪震動：秒數／幅度 | 0.1／0.05 公尺【暫定】 | HitFeedback |
-| 玩家受擊：閃紅秒數／震動秒數／幅度 | 0.2／0.2／0.15 公尺【暫定，比命中大】 | HitFeedback |
-| 菸怪閃白／擊退 | 0.1 秒／0.5 公尺 | SmokeMonster（B27） |
+| 頓幀：秒數／時間倍率 | 0.05／0.05【暫定】 | HitFeedback `_hitStopSeconds`／`_hitStopTimeScale` |
+| 命中菸怪震動：秒數／幅度 | 0.1／0.05 公尺【暫定】 | HitFeedback `_hitShakeSeconds`／`_hitShakeAmplitude` |
+| 玩家受擊：震動秒數／幅度（🆕A28 不閃紅） | 0.2／0.15 公尺【暫定，比命中大】 | HitFeedback `_hurtShakeSeconds`／`_hurtShakeAmplitude` |
+| 🆕A28 目標閃白：秒數／自發光強度 | 0.1／2 | HitReaction `_flashSeconds`／`_flashEmissionIntensity` |
+| 🆕A28 菸怪後退：距離／秒數 | 0.3 公尺／0.1 | HitReaction `_monsterKnockbackDistance`／`_monsterKnockbackSeconds`（取代 B27 的 0.5 公尺） |
+| 🆕A28 BOSS 後退：距離／秒數 | 0.3 公尺／0.1 | HitReaction `_bossKnockbackDistance`／`_bossKnockbackSeconds` |
+| 🆕A28 BOSS 天上飛行：速度／離玩家半徑／最短目標距離／換目標秒數／發射前轉向 | 4 公尺／秒、25 公尺、5 公尺、8 秒、0.8 秒【暫定】 | BossController `_skyMoveSpeed`／`_skyTargetRadiusAroundPlayer`／`_skyTargetMinDistance`／`_skyRetargetSeconds`／`_faceBeforeFireSeconds` |
+| 🆕A28 BOSS 降落前飛回原點的速度 | 8 公尺／秒【暫定】 | BossController `_returnSpeed` |
+| 🆕A28 BOSS 移動範圍：往內縮／找不到牆的半徑／障礙物忽略高度 | 5 公尺、12 公尺、1 公尺 | BossController `_moveAreaMargin`／`_fallbackAreaRadius`／`_obstacleIgnoreBelow` |
+| 🆕A28 天上菸圈間隔（地面不變 2.6） | 4 秒【暫定】 | BossAttack `_skyRingInterval` |
 | 飄字淡出／傷害數字淡出 | 1／0.8 秒 | C26 的 UI |
 | 鏡頭震動強度、音量 | 1、1 | GameSettings（玩家設定）|
 | 開戰橫幅延遲 | 1 秒 | BossHintDirector |

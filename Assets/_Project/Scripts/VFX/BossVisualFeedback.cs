@@ -5,7 +5,7 @@ using UnityEngine;
 /// <summary>
 /// BOSS 視覺回饋（B）：
 /// 1. 地面／天上切換時跳出 TaskHint Toast 提示，並在 BOSS 正下方地面顯示投影光圈（落地明顯、在天上縮小變色）。
-/// 2. BOSS 受擊（近戰／噴霧）時全身短暫閃紅。
+/// 2. BOSS 受擊（近戰／噴霧）時全身短暫閃紅。【A28 起停用：改由 A 的 HitReaction 閃白】
 /// 3. 依 BossController.SizeScale 縮放 BossVisual 子物件。
 /// </summary>
 public class BossVisualFeedback : MonoBehaviour
@@ -177,10 +177,15 @@ public class BossVisualFeedback : MonoBehaviour
 
     private void HandleBossDamaged(float amount, DamageSource source)
     {
+        // [A28 代改，A 同意，2026-12-11] BOSS 受擊改由 A 的 HitReaction 閃白（DECISIONS 3.0-D27），這裡不再閃紅。
+        // 閃紅的程式先保留不刪，由 B 決定之後要不要移除。
+        return;
+#pragma warning disable 0162 // 上面直接 return，下面暫時不會執行
         if (!isActiveAndEnabled) return;
         if (_bossRenderers.Count == 0) CacheBossRenderers();
         if (_flashRoutine != null) StopCoroutine(_flashRoutine);
         _flashRoutine = StartCoroutine(HitFlashRoutine());
+#pragma warning restore 0162
     }
 
     private IEnumerator HitFlashRoutine()

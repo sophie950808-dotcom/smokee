@@ -31,7 +31,8 @@
 - BOSS 血條改聽 PhaseManager.OnPhaseChanged(GamePhase.Phase3) 顯示；不要再聽 OnRulesIntroRequested
 - （A27）重新挑戰時 BOSS 登場可以跳過：監聽 PhaseManager.OnBossIntroSkipHintChanged(bool)，true 在畫面右下角顯示「按左鍵跳過」、false 隱藏。只顯示文字，不要自己讀左鍵（A 的 PhaseManager 讀）
 - 飄字：GameManager.OnPurificationAdded(units, source)；傷害數字：BossHealth.OnBossDamaged、位置 BossHealth.DamageNumberPoint
-- 設定介面：只讀寫 GameSettings.CameraShakeIntensity、MasterVolume（不要自己另存）
+- 設定介面：只讀寫 GameSettings.CameraShakeIntensity、MasterVolume（不要自己另存）。✅A28 已完成：`GameSettings.CameraShakeIntensity = 滑桿值`（0–1，0 = 關閉震動）會自動存檔並立刻套用；震動 0 只關鏡頭震動，頓幀照常（DECISIONS 3.0-D24）
+- 玩家受擊時的 HP 條震動：監聽 `HitFeedback.Instance.OnPlayerHitFeedback(傷害, 來源)`（只有 BOSS 的菸圈與物理攻擊會觸發）。玩家受擊**不閃紅**（DECISIONS 3.0-D25），C 不用做畫面閃紅
 - 我的 UI 打開時用自己的 key 呼叫 GameManager.SetInterrupted(key, true)（和 SetTimerPaused 相同）與 PlayerController.SetControlLock(key, true)；key 名稱見 INTERFACES 第 23 節
 - （A23）面板開著的期間就是中斷期間時，可以改成在面板根物件掛 InterruptWhileActive（啟用就中斷、停用就解除，不用自己呼叫），但還是要自己呼叫 SetControlLock；同一個面板不要「掛元件」又「自己呼叫」。解除沒申請過的 key、同一個 key 中斷超過 60 秒，Console 會跳黃字
 - MiniGameHost 負責宣告中斷；小遊戲只用滑鼠，不要讀 E；找不到 Prefab 時立刻呼叫 onFinished
@@ -107,7 +108,7 @@
 | 12/12 | C28 | CreditUI；主選單加入 Credit | — |
 | 12/12 | SND03 | 背景音樂與 UI 音效 | — |
 | 12/13 | C15 | 注音、台語用字、「♪」顯示；道具取得畫面與動態提示文案 | — |
-| 12/13 | C29 | 設定介面：鏡頭震動強度、音量（只讀寫 A 的 `GameSettings`） | A28 |
+| 12/13 | C29 | 設定介面：鏡頭震動強度、音量（只讀寫 A 的 `GameSettings`） | ✅A28 |
 | 12/14 | C17 | 衛教資訊頁與道具真實用途，對照國民健康署資料（含環境對話衛教台詞） | — |
 | 12/16 | F9 | 檢核 3 展示說明與流程；備援影片 | F7 |
 

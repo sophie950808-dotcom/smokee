@@ -18,7 +18,7 @@
 
 ## 🆕 3.0（第三次檢核）B 要看的介面（A22，2026-12-07）— 先讀這段
 **這段和下面 2.x 的舊說明衝突時，以這段與 INTERFACES 3.0 為準。**
-- **INTERFACES 必看**：第 23 節（中斷狀態與 key）、24（序章：`RouteManager.HasSeenPrologue`／`MarkPrologueSeen()`）、**25（故事步驟序列，A 的提案，B 確認後再實作）**、**26（拒絕機制分工）**、27（`PlayerAttack.OnHitResolved`、`CameraShake.Shake`）、30（環境對話、B 的類別 3.0 變動）、31（三條流程）；參考 4（PhaseManager 3.0 改變）、12（`ItemRewards.Grant(type, onClosed)`）、20（舊介面表）
+- **INTERFACES 必看**：第 23 節（中斷狀態與 key）、24（序章：`RouteManager.HasSeenPrologue`／`MarkPrologueSeen()`）、**25（故事步驟序列，A 的提案，B 確認後再實作）**、**26（拒絕機制分工）**、27（`PlayerAttack.OnHitResolved`、`CameraShake.Shake`；✅A28 已開始觸發，GameScene 不用改）、30（環境對話、B 的類別 3.0 變動）、31（三條流程）；參考 4（PhaseManager 3.0 改變）、12（`ItemRewards.Grant(type, onClosed)`）、20（舊介面表）
 - **B 要和 A 確認的**：① 故事步驟序列（第 25 節的 `StoryEventData`／`StoryStep`／`StoryStepType`／`StoryChoiceOption`）② 拒絕機制分工（第 26 節：生成在 A，「打不動」回饋、淡出外觀、NPC 台詞與跟隨、場景設定在 B）
 - 規則（DECISIONS 3.0）：拒絕只在故事二、三；故事一選項 B 只改台詞（兩個選項都呼叫 `ReportEventAccepted(0)`）；故事二淡入淡出傳送；空檔 20 秒、空檔 2 隻清完呼叫 `PhaseManager.NotifyEventGapMonstersCleared()` 提前（拒絕補生成的不算）；故事一、二沒有菸怪；故事三 3 隻 `MonsterGroup.StoryEvent`（淨化 0）；取消規則介紹視窗
 - 序章、第一幕期間：`GameManager.SetInterrupted("Prologue", true)`、`PlayerController.SetControlLock("Prologue", true)`；看過序章後「重新開始」、接受路線暈倒都直接跳到選擇
@@ -124,7 +124,7 @@
 | 12/10 | B24 | 拒絕機制新版（故事二、三）：NPC 台詞 → 警告 → 跟隨；菸怪「打不動」回饋、淡出外觀、場景設定。**補生成菸怪由 A 的 RefusalMonsterSpawner 負責**（INTERFACES 第 26 節） | B20、A25 |
 | 12/10 | I6 | 第一波新 Prefab 放進 GameScene | I5 |
 | 12/11 | B25 | AmbientDialogue＋AmbientDialogueManager（`Scripts/Ambient/`，INTERFACES 第 30 節）。**第一個 commit 先交資料類別**，C27 才能建資料 | A23 |
-| 12/11 | B27 | 菸怪受擊表現：閃白 0.1 秒、擊退 0.5 公尺、粒子、消散（監聽 `PlayerAttack.OnHitResolved`） | A28 |
+| 12/11 | B27 | 菸怪受擊表現：**粒子、消散**（監聽 `PlayerAttack.OnHitResolved`，只處理 `!info.IsBoss`）。**閃白與後退改由 A 的 `HitReaction` 做（DECISIONS 3.0-D27～D29），B 不用做**；BOSS 閃紅已由 A 代改停用（`BossVisualFeedback.HandleBossDamaged` 直接 return，程式保留，B 可決定要不要刪）。被擋下（`Blocked`）時 A 不閃白、不後退，B 的「打不動」回饋照舊（`Blocked` 為 true 是「打不動」；噴霧命中 `Source == Spray` 只會是 BOSS；最後一下時 `TargetComponent` 下一幀可能已刪除，先檢查 null）。頓幀、鏡頭震動由 A28 負責，B 不用做；BOSS 落地想震鏡頭可呼叫 `CameraShake.EnsureOnMainCamera()?.Shake(秒, 公尺)`。🆕A28：BOSS 被打中本體會後退、天上會在地圖內到處飛（地面光圈本來就跟著 BOSS 位置，不用改）；**GameScene 的 `PlayAreaWalls`（四面牆）請不要改名稱**，BOSS 用它決定飛行範圍（DECISIONS 3.0-D30～D32） | ✅A28 |
 | 12/11 | B14 | BOSS 正式外觀與模型、地面／天上動作 | — |
 | 12/12 | B26 | 街上配置四類環境 NPC（各至少 2 位） | B25 |
 | 12/12 | SND02 | 劇情音效：咳嗽、AI 短劇、奶奶哼歌（自製旋律）、車庫門、傳送 | — |
