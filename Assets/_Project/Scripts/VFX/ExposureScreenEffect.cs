@@ -31,12 +31,28 @@ public class ExposureScreenEffect : MonoBehaviour
     [Tooltip("暗角與煙霧的最大遮擋透明度，保留中央視野清晰")]
     public float maxAlphaLimit = 0.82f;
 
+    [Header("拒絕幫忙即時煙霧濾鏡 (B24：加快視覺回饋，不影響 A 的扣血速度)")]
+    [Tooltip("拒絕幫忙後，畫面明顯變灰暗角所需的淡入秒數")]
+    public float refusalFadeInSeconds = 2.5f;
+    [Tooltip("回頭答應幫忙後，灰霧平滑散開的淡出秒數")]
+    public float refusalFadeOutSeconds = 1.5f;
+    [Range(0f, 0.8f)]
+    [Tooltip("拒絕期間的基礎暗角強度")]
+    public float refusalVignetteIntensity = 0.55f;
+    [Range(0f, 100f)]
+    [Tooltip("拒絕期間的畫面去飽和度（越高越灰暗）")]
+    public float refusalDesaturation = 65f;
+    [Range(0f, 1.2f)]
+    [Tooltip("拒絕期間的畫面微調暗程度")]
+    public float refusalDarken = 0.35f;
+
     // [I1 整合] URP Volume 與效果（在 Awake 用程式建立）
     private Volume exposureVolume;
     private VolumeProfile volumeProfile;
     private Vignette vignette;
     private ColorAdjustments colorAdjustments;
     private ExposureSystem exposureSystem; // [I1 整合] 玩家的暴露值來源（自動在場景裡找）
+    private float refusalBlend = 0f;       // 0 ~ 1 拒絕期間即時煙霧濾鏡權重
 
     private void Awake()
     {
@@ -143,13 +159,21 @@ public class ExposureScreenEffect : MonoBehaviour
         // 計算暴露強度比率 (0.0 ~ 1.0)
         float ratio = currentExposure / 100f;
 
-        // 1. 煙霧暗角：依比例計算強度，並受上限保護 (企劃 18.3 節)
-        vignette.intensity.value = Mathf.Min(ratio * 1.05f, maxAlphaLimit);
+        // B24：拒絕幫忙期間平滑拉起即時煙霧灰階與暗角，回頭答應時平滑散開（不改變 A 的扣血節奏）
+        bool isRefused = !testMode && PhaseManager.Instance != null && PhaseManager.Instance.IsHelpRefused;
+        float targetBlend = isRefused ? 1f : 0f;
+        float blendDuration = isRefused ? Mathf.Max(0.1f, refusalFadeInSeconds) : Mathf.Max(0.1f, refusalFadeOutSeconds);
+        refusalBlend = Mathf.MoveTowards(refusalBlend, targetBlend, Time.deltaTime / blendDuration);
 
-        // 2. 暴露值極高 (>= 75) 時的煙霧泛灰窒息感：降低飽和度、稍微調暗
+        // 1. 煙霧暗角：取真實暴露值與拒絕即時濾鏡較強者，並受上限保護 (企劃 18.3 節)
+        float baseVignette = ratio * 1.05f;
+        float refusalVignette = refusalBlend * refusalVignetteIntensity;
+        vignette.intensity.value = Mathf.Min(Mathf.Max(baseVignette, refusalVignette), maxAlphaLimit);
+
+        // 2. 泛灰窒息感：高暴露值 (>= 75) 或拒絕幫忙期間皆呈現灰暗煙霧感
         float greyRatio = currentExposure >= 75f ? (currentExposure - 75f) / 25f : 0f; // 0 ~ 1
-        colorAdjustments.saturation.value = -70f * greyRatio;
-        colorAdjustments.postExposure.value = -0.5f * greyRatio;
+        colorAdjustments.saturation.value = Mathf.Min(-70f * greyRatio, -refusalDesaturation * refusalBlend);
+        colorAdjustments.postExposure.value = Mathf.Min(-0.5f * greyRatio, -refusalDarken * refusalBlend);
     }
 
     private void OnGUI()

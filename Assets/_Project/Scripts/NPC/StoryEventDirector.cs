@@ -40,24 +40,13 @@ public class StoryEventDirector : MonoBehaviour
     public float stopDistance = 2.2f;
     public float edgeMarginDegrees = 8f;
 
-    [Header("拒絕處罰設定")]
-    [Tooltip("拒絕幫忙當下立刻在玩家周圍補生成的菸怪數量")]
-    public int immediateRefusalMonsters = 3;
-    public int punishExtraMonsters = 2;
-    public float smokeMaxAlpha = 0.75f;
-    public float smokeGrowPerSecond = 0.08f;
-    [Tooltip("回頭答應幫忙後，灰色霧氣漸漸散去的秒數")]
-    public float smokeFadeOutSeconds = 1.5f;
-
     private bool isEventActive = false;
     private int currentStoryIndex = 1; // 1–3（對 PhaseManager 傳 currentStoryIndex - 1）
     private readonly float[] footOffsets = new float[4] { 0.9f, 0.9f, 0.9f, 0.9f };
 
     private bool keepNpcInFront = false;
     private bool isRefused = false;
-    private float smokeAlpha = 0f;
-    private Coroutine _smokeFadeCoroutine;
-    private readonly List<SmokeMonster> _immediateRefusalMonsters = new List<SmokeMonster>();
+    private bool _justPlayedRefusalLine = false;
 
     // 記住進故事前玩家在街道上的原始位置，故事結束後保證傳送回原地
     private bool _hasSavedStreetPose = false;
@@ -97,7 +86,10 @@ public class StoryEventDirector : MonoBehaviour
     private void OnDestroy()
     {
         if (subscribedPhaseManager != null)
+        {
             subscribedPhaseManager.OnStoryEventRequested -= HandleStoryEventRequested;
+            subscribedPhaseManager.OnRefusalNpcLine -= HandleRefusalNpcLine;
+        }
         if (Instance == this) Instance = null;
     }
 
@@ -106,11 +98,44 @@ public class StoryEventDirector : MonoBehaviour
         TriggerStoryEvent(phaseIndex + 1);
     }
 
+    /// <summary>
+    /// B24（INTERFACES 第 4、26 節）：接收 PhaseManager 的拒絕台詞通知。
+    /// 若選項回應剛播放完同一句台詞，立刻回報 NotifyRefusalNpcLineFinished() 讓警告字幕馬上出現（不重複播）；
+    /// 否則透過 DialogueUI 播完該台詞再回報。
+    /// </summary>
+    private void HandleRefusalNpcLine(int eventIndex, string line)
+    {
+        if (_justPlayedRefusalLine)
+        {
+            _justPlayedRefusalLine = false;
+            PhaseManager.Instance?.NotifyRefusalNpcLineFinished();
+            return;
+        }
+
+        StartCoroutine(PlayRefusalLineThenNotifyRoutine(eventIndex, line));
+    }
+
+    private IEnumerator PlayRefusalLineThenNotifyRoutine(int eventIndex, string line)
+    {
+        if (!string.IsNullOrWhiteSpace(line))
+        {
+            List<DialogueLine> lines = new List<DialogueLine>
+            {
+                new DialogueLine { Speaker = GetNpcDisplayName(eventIndex + 1), Text = line }
+            };
+            yield return RunDialogueStep(null, lines);
+        }
+        PhaseManager.Instance?.NotifyRefusalNpcLineFinished();
+    }
+
     private void Start()
     {
         subscribedPhaseManager = PhaseManager.Instance;
         if (subscribedPhaseManager != null)
+        {
             subscribedPhaseManager.OnStoryEventRequested += HandleStoryEventRequested;
+            subscribedPhaseManager.OnRefusalNpcLine += HandleRefusalNpcLine;
+        }
 
         if (player == null)
         {
@@ -174,7 +199,6 @@ public class StoryEventDirector : MonoBehaviour
         isEventActive = true;
         isRefused = false;
         keepNpcInFront = false;
-        smokeAlpha = 0f;
 
         StoryEventData data = FindStoryEventData(currentStoryIndex - 1);
         if (data != null)
@@ -399,33 +423,45 @@ public class StoryEventDirector : MonoBehaviour
         if (chosen.Outcome == StoryChoiceOutcome.Accept)
         {
             keepNpcInFront = false;
-            bool wasRefused = isRefused;
             isRefused = false;
-            PhaseManager.Instance?.ReportEventAccepted(eventIndex);
-            if (wasRefused)
+            if (PhaseManager.Instance != null)
             {
-                // 回頭答應時，灰色霧氣漸漸散去（不瞬間消失），並清除立刻補生成的 3 隻菸怪
-                StartSmokeFadeOut();
-                StartCoroutine(FadeOutImmediateRefusalMonstersRoutine());
+                PhaseManager.Instance.ReportEventAccepted(eventIndex);
+                // 若是用 8／9 快捷鍵跳關測試，補呼叫 DevSetRefusal(false) 讓拒絕懲罰確實結束
+                if (PhaseManager.Instance.IsHelpRefused)
+                {
+                    PhaseManager.Instance.DevSetRefusal(false);
+                }
             }
             yield return RunDialogueStep(chosen.Response, chosen.InlineResponse);
         }
         else if (chosen.Outcome == StoryChoiceOutcome.Refuse && (PhaseManager.Instance == null || PhaseManager.Instance.CanRefuse(eventIndex)))
         {
-            yield return RunDialogueStep(chosen.Response, chosen.InlineResponse);
+            bool hasResponse = (chosen.Response != null && chosen.Response.Lines != null && chosen.Response.Lines.Count > 0)
+                || (chosen.InlineResponse != null && chosen.InlineResponse.Count > 0);
+            if (hasResponse)
+            {
+                yield return RunDialogueStep(chosen.Response, chosen.InlineResponse);
+                _justPlayedRefusalLine = true;
+            }
 
             keepNpcInFront = false;
             isRefused = true;
-            if (_smokeFadeCoroutine != null) { StopCoroutine(_smokeFadeCoroutine); _smokeFadeCoroutine = null; }
             TaskHint.ClearTask("StoryEvent");
             SetArriveLock(false);
             SetPlayerControl(true);
-            PhaseManager.Instance?.ReportHelpRefused(eventIndex);
+            // 統一交給 A 的 PhaseManager／RefusalMonsterSpawner／ExposureSystem 處理補生菸怪與全城暴露值上升
+            if (PhaseManager.Instance != null)
+            {
+                PhaseManager.Instance.ReportHelpRefused(eventIndex);
+                // 若是用 8／9 快捷鍵跳關測試（尚未輪到該事件），自動改用 DevSetRefusal(true) 觸發完整拒絕效果
+                if (!PhaseManager.Instance.IsHelpRefused)
+                {
+                    PhaseManager.Instance.DevSetRefusal(true);
+                }
+            }
 
-            // 拒絕當下立刻在玩家附近補生成 3 隻無法消除的菸怪
-            SpawnImmediateRefusalMonsters(immediateRefusalMonsters);
-
-            // NPC 跟隨玩家，等玩家回頭對 NPC 按 E 再重問同一個選項
+            // NPC 跟隨玩家，等玩家回頭對 NPC 按 E 再重問同一個選項（再拒絕不會重新計算）
             StartCoroutine(RefusedFollowRoutine());
 
             GameObject npcObj = GetNpc(oneBased);
@@ -447,14 +483,19 @@ public class StoryEventDirector : MonoBehaviour
         }
         else
         {
-            // Continue：若剛才處於拒絕中（例：故事三選項 1 先拒絕再答應），順便結束拒絕狀態並漸漸淡出霧氣
+            // Continue：若剛才處於拒絕中，結束拒絕狀態
             if (isRefused)
             {
                 keepNpcInFront = false;
                 isRefused = false;
-                PhaseManager.Instance?.ReportEventAccepted(eventIndex);
-                StartSmokeFadeOut();
-                StartCoroutine(FadeOutImmediateRefusalMonstersRoutine());
+                if (PhaseManager.Instance != null)
+                {
+                    PhaseManager.Instance.ReportEventAccepted(eventIndex);
+                    if (PhaseManager.Instance.IsHelpRefused)
+                    {
+                        PhaseManager.Instance.DevSetRefusal(false);
+                    }
+                }
             }
             yield return RunDialogueStep(chosen.Response, chosen.InlineResponse);
         }
@@ -715,90 +756,6 @@ public class StoryEventDirector : MonoBehaviour
         }
     }
 
-    private void SpawnImmediateRefusalMonsters(int count)
-    {
-        if (count <= 0 || player == null || SmokeMonsterSpawner.Instance == null || SmokeMonsterSpawner.Instance.smokeMonsterPrefab == null)
-            return;
-
-        GameObject prefab = SmokeMonsterSpawner.Instance.smokeMonsterPrefab;
-        float baseAngle = UnityEngine.Random.Range(0f, 360f);
-        for (int i = 0; i < count; i++)
-        {
-            float angle = (baseAngle + (360f / count) * i + UnityEngine.Random.Range(-20f, 20f)) * Mathf.Deg2Rad;
-            float dist = UnityEngine.Random.Range(2.8f, 5.2f);
-            Vector3 pos = player.position + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * dist;
-
-            GameObject go = Instantiate(prefab, pos, Quaternion.identity);
-            go.name = $"RefusalImmediate_Monster_{_immediateRefusalMonsters.Count + 1}";
-            SmokeMonster sm = go.GetComponent<SmokeMonster>();
-            if (sm != null)
-            {
-                sm.Group = MonsterGroup.Refusal;
-                sm.TeleportTo(pos);
-                _immediateRefusalMonsters.Add(sm);
-            }
-        }
-    }
-
-    private void StartSmokeFadeOut()
-    {
-        if (_smokeFadeCoroutine != null) StopCoroutine(_smokeFadeCoroutine);
-        _smokeFadeCoroutine = StartCoroutine(FadeOutRefusalSmokeRoutine());
-    }
-
-    private IEnumerator FadeOutRefusalSmokeRoutine()
-    {
-        float startAlpha = smokeAlpha;
-        float duration = Mathf.Max(0.2f, smokeFadeOutSeconds);
-        float elapsed = 0f;
-        while (elapsed < duration && !isRefused)
-        {
-            elapsed += Time.deltaTime;
-            smokeAlpha = Mathf.Lerp(startAlpha, 0f, Mathf.Clamp01(elapsed / duration));
-            yield return null;
-        }
-        if (!isRefused) smokeAlpha = 0f;
-        _smokeFadeCoroutine = null;
-    }
-
-    private IEnumerator FadeOutImmediateRefusalMonstersRoutine()
-    {
-        if (_immediateRefusalMonsters.Count == 0) yield break;
-
-        List<SmokeMonster> toRemove = new List<SmokeMonster>(_immediateRefusalMonsters);
-        _immediateRefusalMonsters.Clear();
-
-        foreach (SmokeMonster sm in toRemove)
-        {
-            if (sm == null) continue;
-            SmokeSource src = sm.GetComponent<SmokeSource>();
-            if (src != null) src.IsEmitting = false;
-            if (sm.smokeParticles != null) sm.smokeParticles.Stop();
-            sm.enabled = false;
-        }
-
-        float duration = 0.8f;
-        Vector3[] startScales = new Vector3[toRemove.Count];
-        for (int i = 0; i < toRemove.Count; i++)
-            startScales[i] = toRemove[i] != null ? toRemove[i].transform.localScale : Vector3.one;
-
-        for (float t = 0f; t < duration; t += Time.deltaTime)
-        {
-            float k = 1f - Mathf.Clamp01(t / duration);
-            for (int i = 0; i < toRemove.Count; i++)
-            {
-                if (toRemove[i] != null)
-                    toRemove[i].transform.localScale = startScales[i] * Mathf.Max(0.01f, k);
-            }
-            yield return null;
-        }
-
-        foreach (SmokeMonster sm in toRemove)
-        {
-            if (sm != null) Destroy(sm.gameObject);
-        }
-    }
-
     private IEnumerator RunInteractStep(int oneBased, string targetId, string prompt, string stepTaskHint)
     {
         List<StoryActorMarker> markers = StoryActorMarker.FindAll(targetId);
@@ -990,7 +947,6 @@ public class StoryEventDirector : MonoBehaviour
         isEventActive = false;
         isRefused = false;
         keepNpcInFront = false;
-        smokeAlpha = 0f;
 
         GameObject npc = GetNpc(oneBased);
         if (npc != null) npc.SetActive(false);
@@ -1261,7 +1217,6 @@ public class StoryEventDirector : MonoBehaviour
     {
         keepNpcInFront = false;
         isRefused = false;
-        smokeAlpha = 0f;
         SetFullLock(true);
         SetArriveLock(false);
         PhaseManager.Instance?.ReportEventAccepted(currentStoryIndex - 1);
@@ -1314,8 +1269,6 @@ public class StoryEventDirector : MonoBehaviour
 
         while (isRefused && npc != null)
         {
-            smokeAlpha = Mathf.Clamp(smokeAlpha + Time.deltaTime * smokeGrowPerSecond, 0f, smokeMaxAlpha);
-
             Vector3 to = player.position - npc.transform.position;
             to.y = 0f;
             if (to.magnitude > 2.0f && cc != null && cc.enabled)
@@ -1334,7 +1287,6 @@ public class StoryEventDirector : MonoBehaviour
             isEventActive = false;
             isRefused = false;
             keepNpcInFront = false;
-            smokeAlpha = 0f;
             GameObject npc = GetNpc(currentStoryIndex);
             if (npc != null) npc.SetActive(false);
             PhaseManager.Instance?.ReportEventCompleted(currentStoryIndex - 1);
@@ -1385,14 +1337,6 @@ public class StoryEventDirector : MonoBehaviour
 
     private void OnGUI()
     {
-        if (smokeAlpha > 0f)
-        {
-            Color old = GUI.color;
-            GUI.color = new Color(0.25f, 0.25f, 0.22f, smokeAlpha);
-            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
-            GUI.color = old;
-        }
-
         if (_fallbackChoiceActive && _fallbackChoiceOptions != null)
         {
             float bw = Mathf.Min(720, Screen.width - 40);
