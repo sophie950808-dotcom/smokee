@@ -2740,6 +2740,73 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 932740109}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &951094708
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 951094711}
+  - component: {fileID: 951094710}
+  - component: {fileID: 951094709}
+  m_Layer: 0
+  m_Name: HintUI
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &951094709
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 951094708}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f38b9abfe7cce44c1b8f94f4361326a4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  Font: {fileID: 0}
+--- !u!114 &951094710
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 951094708}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8b62413ac13184e8fa42850a35bf24f7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  Hints:
+  - {fileID: 11400000, guid: 2d5634bbef9a44ce18ae7dc19efae8e9, type: 2}
+  - {fileID: 11400000, guid: 4c4005a46c79e4ad492664af8bd73c7c, type: 2}
+  - {fileID: 11400000, guid: 43908b661d8524a1eb2741d0b9afd65e, type: 2}
+  - {fileID: 11400000, guid: 5d82abda5853f4f1ca12b41f9cc8e287, type: 2}
+  - {fileID: 11400000, guid: c84d6cd8dc6b546b99d47e289c84bc4a, type: 2}
+  - {fileID: 11400000, guid: 20e435e45de47475e87b75a3f50524db, type: 2}
+  - {fileID: 11400000, guid: b29335e631af743998122f26cfa03e89, type: 2}
+  Font: {fileID: 0}
+--- !u!4 &951094711
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 951094708}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 516.8797, y: 267.49854, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &987024494
 GameObject:
   m_ObjectHideFlags: 0
@@ -3274,6 +3341,7 @@ GameObject:
   - component: {fileID: 1202674175}
   - component: {fileID: 1202674174}
   - component: {fileID: 1202674176}
+  - component: {fileID: 1202674177}
   m_Layer: 0
   m_Name: GameManager
   m_TagString: Untagged
@@ -3296,6 +3364,7 @@ MonoBehaviour:
   _devDamage: 20
   _devHeal: 10
   _gapSkipSeconds: 3
+  _simulatedGapMonsterCount: 2
   _devBossDamage: 30
   _devMonsterPrefab: {fileID: 8919644060263788489, guid: 3207bb10217031a498cc9ede9bb64af4, type: 3}
   _devMonsterSpawnDistance: 3
@@ -3333,6 +3402,11 @@ MonoBehaviour:
   _stuckInterruptWarningSeconds: 60
   _stuckWarningIgnoredKeys:
   - BossDefeated
+  _tutorialMonsterUnits: 0
+  _phase1MonsterUnits: 40
+  _eventGapMonsterUnits: 25
+  _storyMonsterUnits: 0
+  _refusalMonsterUnits: 0
   _devMode: 1
   _devAutoStart: 2
 --- !u!4 &1202674173
@@ -3384,13 +3458,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9eb136e59c297474f9c8cc07792263dd, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _tutorialMonsterUnits: 0
-  _phase1MonsterUnits: 40
-  _eventGapMonsterUnits: 25
-  _storyEventMonsterUnits: 210000002100000022000000
   _phase1TargetUnits: 200
-  _eventGapSeconds: 40
+  _storyGapSeconds: 20
   _storyCompletedUnits: 100
+  _storyMonsterCount: 3
+  _gapMonstersPerGap: 2
   _refusalNpcLine: "\u518D\u9019\u6A23\u4E0B\u53BB\uFF0C\u6574\u500B\u57CE\u5E02\u90FD\u8981\u88AB\u4E8C\u624B\u83F8\u6DF9\u6C92\u4E86\u5566\u2026\u2026"
   _refusalWarning: "\u56E0\u70BA\u7121\u60C5\u5730\u62D2\u7D55\u5E6B\u5FD9\uFF0C\u57CE\u5E02\u7159\u9727\u7030\u6F2B\u2026\u2026\u518D\u9019\u6A23\u4E0B\u53BB\u6703\u6709\u751F\u547D\u5371\u96AA\uFF01"
   _refusalWarningSeconds: 4
@@ -3398,6 +3470,8 @@ MonoBehaviour:
   _phase1Hint: "\u6D88\u6EC5\u6240\u6709\u7684\u7159\u602A\u5427\uFF01"
   _phase2Hint: "\u57CE\u5E02\u4E2D\u9084\u6709\u5F88\u591A\u9700\u8981\u5E6B\u52A9\u7684\u4EBA\uFF0C\u5FEB\u53BB\u770B\u770B\u5427\uFF01"
   _treasureMapHint: "\u5230\u5438\u83F8\u5BA4\u65C1\u7684\u5BF6\u7BB1\u770B\u770B"
+  _bossIntroSkipHint: "\u6309\u5DE6\u9375\u8DF3\u904E"
+  _bossIntroSkipToastSeconds: 4
 --- !u!114 &1202674176
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3423,6 +3497,46 @@ MonoBehaviour:
   _maxTries: 10
   _maxHeightDifference: 1.5
   _clearanceRadius: 0.6
+--- !u!114 &1202674177
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1202674169}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fa09d354540daf04d9bddc191462c28b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _rules:
+  - _id: 0
+    _maxCount: 1
+    _cooldown: 0
+  - _id: 1
+    _maxCount: 3
+    _cooldown: 5
+  - _id: 2
+    _maxCount: 1
+    _cooldown: 0
+  - _id: 3
+    _maxCount: 1
+    _cooldown: 5
+  - _id: 4
+    _maxCount: 1
+    _cooldown: 0
+  - _id: 5
+    _maxCount: 1
+    _cooldown: 0
+  - _id: 6
+    _maxCount: 1
+    _cooldown: 0
+  _battleStartDelay: 1
+  _denseRadius: 15
+  _denseCount: 3
+  _lowHpRatio: 0.5
+  _stateCheckInterval: 0.25
+  _playerHealth: {fileID: 0}
 --- !u!1001 &1228755481
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -6127,3 +6241,4 @@ SceneRoots:
   - {fileID: 1485905897}
   - {fileID: 168739146}
   - {fileID: 2122279988}
+  - {fileID: 951094711}

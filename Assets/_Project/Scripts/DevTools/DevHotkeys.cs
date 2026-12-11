@@ -42,6 +42,8 @@ public class DevHotkeys : MonoBehaviour
         "I 測試中斷 A 開／關　U 測試中斷 B 開／關（任何狀態都可以按）\n" +
         "── 打擊回饋（A28）──\n" +
         "H 震動強度 1 → 0.5 → 0 循環（會存進玩家設定，任何狀態都可以按）\n" +
+        "── 動態提示（A29）──\n" +
+        "Y 清除提示紀錄（次數、冷卻歸零，模擬開新遊戲；任何狀態都可以按）\n" +
         "= 重新開始（重新載入場景，和暫停選單的「重新開始」相同）";
 
     [Tooltip("F9 每次扣多少 HP")]
@@ -267,6 +269,20 @@ public class DevHotkeys : MonoBehaviour
         if (keyboard.hKey.wasPressedThisFrame)
         {
             CycleShakeIntensity();
+        }
+
+        // A29：Y 清除動態提示紀錄（任何狀態都可以），模擬開新遊戲，讓每種提示可以再出現
+        if (keyboard.yKey.wasPressedThisFrame)
+        {
+            BossHintDirector director = BossHintDirector.Instance;
+            if (director != null)
+            {
+                director.DevClearRecord();
+            }
+            else
+            {
+                Debug.LogWarning("[DevHotkeys] 場景裡沒有 BossHintDirector，Y 沒有作用。", this);
+            }
         }
 
         if (gameManager.State == GameState.Opening)

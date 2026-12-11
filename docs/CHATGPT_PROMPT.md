@@ -27,7 +27,7 @@
 - 道具取得畫面：監聽 ItemRewards.OnItemPresentRequested(type, onClosed)，玩家用滑鼠點擊關閉後一定要呼叫 onClosed（不然流程會卡住）
 - （A26 已完成，等我接上）數字鍵 1／2／3 只有 A 的 PlayerEffects 讀，我不要自己讀數字鍵。我的 Inventory 要監聽 PlayerEffects.OnItemHotkeyPressed(type)（在 Start 找到 _effects 後 +=，OnDisable 時 -=）→ 數量 0 不做事；否則選中那一格，呼叫和右鍵同一個 TryUseSelected()（裡面呼叫 TryUseItem，回傳 Consumed 才減 1），不要另外寫第二套扣數量。我沒接上前數字鍵沒有效果（A 會印黃色警告）
 - 快捷欄資料：數量 Inventory.GetCount／OnInventoryChanged；半透明看 PlayerEffects.IsItemUsable(type)；[2] 微亮看 PlayerEffects.NearbySmokeZoneCount > 0（15 公尺內的煙霧區，不是菸圈）；[1] 綠光看 PlayerHealth.CurrentHp / MaxHp < 60%（門檻放我的 Inspector）；[3] 冷卻看 SprayCooldownRemaining / SprayCooldown；用成功／沒用成功聽 OnItemUsed／OnItemUseRejected(道具, 結果, 原因文字)。「此道具將於第三階段使用」由 A 自動顯示 Toast，我不用再顯示
-- 快捷欄在 PhaseManager.OnBossFightStarted 滑入；動態提示監聽 BossHintDirector.OnHintRequested(BossHintId)，提示文字放在我的資料（DynamicHintData），重新挑戰時全部重播；「[E] 連打熄菸」監聽 BossHintDirector.OnNearbySmokerChanged
+- 快捷欄在 PhaseManager.OnBossFightStarted 滑入；動態提示監聽 BossHintDirector.OnHintRequested(BossHintId)，提示文字放在我的資料（DynamicHintData），重新挑戰時全部重播；「[E] 連打熄菸」監聽 BossHintDirector.OnNearbySmokerChanged（A29 已完成：「攻擊時還有人抽菸」每場最多 3 次（間隔 5 秒），其他每種每場最多 1 次，QTE／中斷／暫停時 A 不會送；排隊只在我的 DynamicHintUI，A 不排隊；QTE 進行中 OnNearbySmokerChanged 會送 null）
 - BOSS 血條改聽 PhaseManager.OnPhaseChanged(GamePhase.Phase3) 顯示；不要再聽 OnRulesIntroRequested
 - （A27）重新挑戰時 BOSS 登場可以跳過：監聽 PhaseManager.OnBossIntroSkipHintChanged(bool)，true 在畫面右下角顯示「按左鍵跳過」、false 隱藏。只顯示文字，不要自己讀左鍵（A 的 PhaseManager 讀）
 - 飄字：GameManager.OnPurificationAdded(units, source)；傷害數字：BossHealth.OnBossDamaged、位置 BossHealth.DamageNumberPoint

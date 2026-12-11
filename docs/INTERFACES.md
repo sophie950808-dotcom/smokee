@@ -31,7 +31,8 @@
 | 🆕 `Combat/HitFeedback.cs`、`Combat/CameraShake.cs`、🆕A28 `Combat/HitReaction.cs` | 見第 27 節 | ✅A28 可用 |
 | `Boss/BossHealth.cs` | `MeleeDamage`、`CanTakeMeleeHit`、`DamageNumberPoint` | ✅ 可用 |
 | `Boss/ClearableSmoke.cs` | `CountInRadius(center, radius)` | ✅ 可用 |
-| 🆕 `Boss/BossHintDirector.cs` | 見第 28 節 | 空殼（A29） |
+| 🆕 `Boss/BossHintDirector.cs` | 見第 28 節 | ✅A29 可用 |
+| `Boss/SmokerNPC.cs` | 🆕A29 `SnuffDistance`（捏熄距離，唯讀） | ✅ 可用 |
 
 ### 誰要看哪幾節
 | 組員 | 一定要看 | 參考 |
@@ -1592,26 +1593,32 @@ public static class GameSettings {
 | 成員 | 說明 |
 |---|---|
 | `static BossHintDirector Instance` | |
-| `event Action<BossHintId> OnHintRequested` | **C 的 DynamicHintUI 監聽** → 依 C 的提示資料顯示（一次一則、後到排隊，排隊在 C）|
-| `event Action<SmokerNPC> OnNearbySmokerChanged` | 玩家 2 公尺內（水平，和捏熄判定距離一致）最近的**還在抽菸**的 NPC；離開時 null → **C24 在 NPC 頭上顯示「[E] 連打熄菸」** |
+| `event Action<BossHintId> OnHintRequested` | **C 的 DynamicHintUI 監聽** → 依 C 的提示資料顯示（一次一則、後到排隊，**排隊只在 C**；A 只決定要不要送出）|
+| `event Action<SmokerNPC> OnNearbySmokerChanged` | 玩家 2 公尺內（水平，讀 `SmokerNPC.SnuffDistance`，和捏熄判定距離一致）最近的**還在抽菸**的 NPC；離開時 null → **C24 在 NPC 頭上顯示「[E] 連打熄菸」**。🆕A29 QTE 進行中、中斷、暫停、BOSS 戰以外都送 null |
+| 🆕A29 `bool IsFightActive` | BOSS 戰進行中（開戰之後、BOSS 被打倒或遊戲結束之前） |
 | `bool HasShown(BossHintId id)` | 這場 BOSS 戰顯示過了沒（開發者工具） |
-| `void DevRequest(BossHintId id)` | 【只給 DevTools】強制發一次 |
+| 🆕A29 `int GetShownCount(id)`／`int GetMaxCount(id)`／`float GetCooldownRemaining(id)` | 【開發者工具】已顯示次數、一場最多幾次（0 = 不限）、冷卻剩餘秒數 |
+| `void DevRequest(BossHintId id)` | 【只給 DevTools】強制發一次（不管次數與冷卻，但會算一次） |
+| 🆕A29 `void DevClearRecord()` | 【只給 DevTools】清除次數與冷卻（開發者鍵 **Y**） |
 
-| 提示 | 監聽 | 次數與冷卻（Inspector） |
+| 提示 | 監聽 | 次數與冷卻（Inspector，✅A29，DECISIONS 3.0-D29） |
 |---|---|---|
-| BattleStart | `PhaseManager.OnBossFightStarted` → 1 秒後 | 每場開戰 1 次 |
-| AttackWhileSmoking | `BossHealth.OnBossDamaged`（來源 PlayerMelee／Spray）且 `SmokerNPC.SmokingCount > 0` | 第一次必出；之後冷卻 5 秒 |
-| BossLanded | `BossController.OnStateChanged(Ground)` | 第一次降落 1 次（Final 不算） |
-| HitBySmokeRing | `PlayerHealth.OnDamaged`（來源 SmokeRing／SmokeCannon） | 第一次必出；之後冷卻 5 秒 |
-| SmokeZonesDense | 每 0.25 秒檢查 `ClearableSmoke.CountInRadius(玩家, 15) >= 3`，而且背包有口嚼錠（`Inventory.GetCount`） | 整場最多 1 次；用完口嚼錠就不再提示 |
-| LowHp | `PlayerHealth.OnHpChanged` < 50%，而且背包有貼片 | 整場最多 1 次；用完就不再提示 |
-| AllSnuffed | `BossController.OnStateChanged(Final)` | 1 次 |
+| BattleStart | `PhaseManager.OnBossFightStarted` → 1 秒後（中斷、暫停時不計時） | 每場 1 次 |
+| AttackWhileSmoking | `BossHealth.OnBossDamaged`（來源 PlayerMelee／Spray）且 `SmokerNPC.SmokingCount > 0` | **每場最多 3 次，每次間隔冷卻 5 秒** |
+| BossLanded | `BossController.OnStateChanged(Ground)` | 每場 1 次（Final 不算） |
+| HitBySmokeRing | `PlayerHealth.OnDamaged`（來源 SmokeRing／SmokeCannon；**BossMelee 不算**） | **每場 1 次**（冷卻欄位 5 秒保留） |
+| SmokeZonesDense | 每 0.25 秒檢查 `ClearableSmoke.CountInRadius(玩家, 15) >= 3`，而且背包有口嚼錠（`Inventory.GetCount`） | 每場 1 次；沒有口嚼錠就不提示 |
+| LowHp | 每 0.25 秒檢查 HP < 50%，而且背包有貼片 | 每場 1 次；沒有貼片就不提示 |
+| AllSnuffed | 🆕A29 `SmokerNPC.OnAnySnuffed` 且 `SmokingCount == 0`（最後一位被捏熄的瞬間） | 每場 1 次 |
 
-- 只在 BOSS 戰中（`OnBossFightStarted` 之後、BOSS 被打倒前）運作；冷卻在中斷、暫停時停。
-- **重新挑戰時全部重播**（DECISIONS 3.0-D12）：重新載入場景後紀錄自然清空，不存進 `Phase3Checkpoint`。
-- 提示文字、顯示位置、秒數、要閃哪一格**放在 C 的資料**（第 29 節 DynamicHintData）；次數、冷卻、門檻放在 A 的 Inspector。
+- 只在 BOSS 戰中（`OnBossFightStarted` 之後、`OnBossDefeated`／`OnGameEnded` 之前）運作。
+- 🆕A29 **不送新提示的時候**：中斷（`IsInterrupted`）、Esc 暫停、**QTE 進行中**（`SmokerNPC.ActiveQte != null`）、遊戲結束。冷卻與開戰延遲在中斷、暫停時停（QTE 期間照常計時）。
+- 🆕A29 **不補顯示**：一次性事件（被打中、攻擊 BOSS、降落、最終局面）在不能送的期間發生就丟掉；持續狀態（低血量、煙霧區密集）每 0.25 秒檢查，恢復後條件還成立就會出現。
+- **重新挑戰時全部重播**（DECISIONS 3.0-D12）：重新載入場景後紀錄自然清空，不存進 `Phase3Checkpoint`。A19 不用呼叫任何清除方法。
+- 提示文字、顯示位置、秒數、要閃哪一格**放在 C 的資料**（第 29 節 DynamicHintData，C 已建立 7 個 `Hint_*.asset`）；次數、冷卻、門檻放在 A 的 Inspector。
+- 🆕A29 Inspector：`_rules`（每列：提示編號、最多次數、冷卻秒數；列表沒有的提示當作「1 次、沒有冷卻」）、`_battleStartDelay` 1、`_denseRadius` 15、`_denseCount` 3、`_lowHpRatio` 0.5、`_stateCheckInterval` 0.25、`_playerHealth`（沒拖會自動找）。
 
-> A22 狀態：空殼。只有開發者工具的 `DevRequest` 會發出提示，其他時機 A29 才完成。
+> A29 狀態（2026-12-11）：✅ 完成。**場景要掛**：BossHintDirector 掛在 GameManager 物件上；C 的 DynamicHintUI、NearbySmokerUI 也要在場景裡（GameScene 由 B 掛）。
 
 ---
 
@@ -1807,12 +1814,12 @@ public static class GameSettings {
     └ [A] BossHintDirector 開始：1 秒後 ⇒ OnHintRequested(BattleStart) → [C] DynamicHintUI 頂端橫幅＋快捷欄閃光
 戰鬥中：
     BossController ⇒ OnStateChanged(Ground)（第一次）→ ⇒ OnHintRequested(BossLanded)
-    PlayerHealth ⇒ OnDamaged(SmokeRing) → HitBySmokeRing（冷卻 5 秒）；HitFeedback 震動（🆕A28 不閃紅）⇒ OnPlayerHitFeedback（C HP 條震動）
-    BossHealth ⇒ OnBossDamaged 且還有人抽菸 → AttackWhileSmoking（冷卻 5 秒）；C26 傷害數字
+    PlayerHealth ⇒ OnDamaged(SmokeRing) → HitBySmokeRing（每場 1 次）；HitFeedback 震動（🆕A28 不閃紅）⇒ OnPlayerHitFeedback（C HP 條震動）
+    BossHealth ⇒ OnBossDamaged 且還有人抽菸 → AttackWhileSmoking（每場最多 3 次，冷卻 5 秒）；C26 傷害數字
     煙霧區 ≥ 3（15 公尺內）且有口嚼錠 → SmokeZonesDense（1 次，[2] 閃光）
     HP < 50% 且有貼片 → LowHp（1 次，[1] 閃光）
     靠近抽菸 NPC 2 公尺 ⇒ OnNearbySmokerChanged(npc) → C24 頭上「[E] 連打熄菸」→ QTE（8 下）
-    最後一位熄滅 ⇒ OnStateChanged(Final) → AllSnuffed（中央紅字）
+    最後一位熄滅 ⇒ SmokerNPC.OnAnySnuffed（抽菸人數 0）→ AllSnuffed（中央紅字）；同一幀 BossController ⇒ OnStateChanged(Final)
     按 1／2／3 ⇒ PlayerEffects.OnItemHotkeyPressed → [C] Inventory → TryUseItem → 回傳 Consumed 才減 1
 （打倒 BOSS → 結局 → 結算：不變）
 重新挑戰：重新載入 → 重播登場（可按左鍵跳過，DECISIONS 3.0-D17）→ 提示紀錄清空 → 所有提示重播（DECISIONS 3.0-D12）
@@ -1844,7 +1851,8 @@ public static class GameSettings {
 | 飄字淡出／傷害數字淡出 | 1／0.8 秒 | C26 的 UI |
 | 鏡頭震動強度、音量 | 1、1 | GameSettings（玩家設定）|
 | 開戰橫幅延遲 | 1 秒 | BossHintDirector |
-| 提示冷卻（攻擊、被擊中） | 5 秒 | BossHintDirector |
+| 提示次數 | 攻擊時還有人抽菸：每場 3 次；其他每場 1 次（🆕A29，3.0-D29） | BossHintDirector `_rules` |
+| 提示冷卻（攻擊、被擊中） | 5 秒（被擊中只有 1 次，冷卻用不到） | BossHintDirector `_rules` |
 | 煙霧區密集：半徑／數量 | 15 公尺／3 個 | BossHintDirector |
 | 低血量提示 | 50% | BossHintDirector |
 | 靠近吸菸 NPC 提示距離 | 2 公尺（讀 SmokerNPC 的互動距離） | BossHintDirector |

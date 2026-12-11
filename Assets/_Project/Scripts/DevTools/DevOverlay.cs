@@ -168,6 +168,7 @@ public class DevOverlay : MonoBehaviour
             GetItemText() +
             GetHitFeedbackText() +
             GetBossText() +
+            GetHintText() +
             GetResultText(gameManager) +
             "──────────\n" +
             DevHotkeys.HelpText;
@@ -547,6 +548,33 @@ public class DevOverlay : MonoBehaviour
                + "　菸圈：" + ringText + "\n" +
                "　位置 " + boss.transform.position.ToString("F0") + "　" + boss.DevMovementText + "\n" + // A28
                GetSmokerText();
+    }
+
+    /// <summary>A29：每種動態提示的已顯示次數／最多次數、冷卻剩餘。</summary>
+    private static string GetHintText()
+    {
+        BossHintDirector director = BossHintDirector.Instance;
+        if (director == null)
+        {
+            return "動態提示：N/A（沒有 BossHintDirector）\n";
+        }
+
+        string text = "動態提示：" + (director.IsFightActive ? "運作中" : "停止") + "（Y 清除紀錄）\n　";
+        int column = 0;
+        foreach (BossHintId id in (BossHintId[])System.Enum.GetValues(typeof(BossHintId)))
+        {
+            int max = director.GetMaxCount(id);
+            float cooldown = director.GetCooldownRemaining(id);
+            text += id + " " + director.GetShownCount(id) + "/" + (max > 0 ? max.ToString() : "∞")
+                    + (cooldown > 0f ? "（冷卻 " + cooldown.ToString("F1") + "）" : "")
+                    + "　";
+            column++;
+            if (column % 4 == 0)
+            {
+                text += "\n　";
+            }
+        }
+        return text.TrimEnd('　', ' ') + "\n";
     }
 
     /// <summary>A16-2：每位吸菸 NPC 的狀態（藏起來／待命／抽菸中／已熄）與 QTE 進度。</summary>
