@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &7811930986327502029
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3890928727195917605}
+  - component: {fileID: 6253020600611447690}
+  m_Layer: 0
+  m_Name: MiniGameHost
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3890928727195917605
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7811930986327502029}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &6253020600611447690
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7811930986327502029}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8a8952c62f82e4a028cc63ba7d9c9139, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  Entries:
+  - Type: 0
+    Prefab: {fileID: 5753122265284845311, guid: 848d1bbfd36f94c64a906c8460f726f0, type: 3}
+  - Type: 1
+    Prefab: {fileID: 5468679039691870286, guid: bbff99ffd6b9d4856af31fb7fbf359fe, type: 3}
+  - Type: 2
+    Prefab: {fileID: 6027267096490459924, guid: b9f5c700248b3404b91a1728e75ef634, type: 3}
+  - Type: 3
+    Prefab: {fileID: 3807522756602156041, guid: 19db11c92e7dc48f5989fb99d558a6be, type: 3}

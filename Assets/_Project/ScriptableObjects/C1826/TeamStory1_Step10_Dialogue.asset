@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bfd15bca6314e45f5b85bd22c95bee76, type: 3}
+  m_Name: TeamStory1_Step10_Dialogue
+  m_EditorClassIdentifier: 
+  Lines:
+  - Speaker: "\u7238\u7238"
+    Text: "\u5C0D\u4E0D\u8D77\u2026\u2026\u7238\u7238\u9023\u81EA\u5DF1\u90FD\u9867\u4E0D\u597D\uFF0C\n\u9084\u8B93\u4F60\u8DDF\u8457\u8EAB\u4E0A\u90FD\u662F\u4E8C\u624B\u83F8\u7684\u5473\u9053\uFF0C\u5728\u5B78\u6821\u53D7\u59D4\u5C48\u3002"
+    Portrait: {fileID: 0}
+  - Speaker: "\u7238\u7238"
+    Text: "\u9019\u5F35\u756B\u7238\u7238\u6703\u597D\u597D\u6536\u8457\u7684\uFF01\n\u70BA\u4E86\u4F60\u7684\u5065\u5EB7\u548C\u5E78\u798F\uFF0C\u7238\u7238\u7B54\u61C9\u4F60\uFF0C\u4EE5\u5F8C\u7D55\u5C0D\u4E0D\u5728\u4F60\u9762\u524D\u62BD\u4E86\u3002"
+    Portrait: {fileID: 0}
+  - Speaker: "\u7238\u7238"
+    Text: "\u8981\u62BD\uFF0C\u6211\u4E5F\u6703\u53BB\u5C08\u9580\u7684\u5438\u83F8\u5BA4\u3002"
+    Portrait: {fileID: 0}

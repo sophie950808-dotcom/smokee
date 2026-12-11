@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bfd15bca6314e45f5b85bd22c95bee76, type: 3}
+  m_Name: TeamStory3_Step5_Response0
+  m_EditorClassIdentifier: 
+  Lines:
+  - Speaker: "\u8001\u5976\u5976"
+    Text: "\u8B1D\u8B1D\u4F60\u5C11\u5E74\u4ED4\uFF0C\u4E0A\u9762\u6709\u5BEB\u5E74\u4EFD\uFF0C\n\u7167\u8457\u653E\u5C31\u597D\u3002\u653E\u932F\u4E86\u5C31\u518D\u63DB\u5C31\u597D\u3002"
+    Portrait: {fileID: 0}
