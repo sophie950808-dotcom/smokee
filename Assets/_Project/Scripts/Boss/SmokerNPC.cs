@@ -143,6 +143,9 @@ public class SmokerNPC : MonoBehaviour, IQteInteractable, IInteractCondition
     /// <summary>第三階段站的位置。B16 的登場演出可以把 NPC 從吸菸室移動到這裡；BOSS 戰開始時 A 會再放到這裡一次。</summary>
     public Transform StreetPoint => _streetPoint;
 
+    /// <summary>（A29）捏熄判定距離（水平，公尺）。BossHintDirector 用來判斷「靠近吸菸 NPC」。</summary>
+    public float SnuffDistance => _snuffDistance;
+
     /// <summary>QTE 已按幾下。</summary>
     public int QtePresses => _qtePresses;
 

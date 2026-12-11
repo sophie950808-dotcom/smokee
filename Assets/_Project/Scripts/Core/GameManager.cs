@@ -276,7 +276,9 @@ public class GameManager : MonoBehaviour
 
         if (_state == GameState.Playing && !IsTimerPaused)
         {
-            _elapsedTime += Time.deltaTime;
+            // A28：用真實時間計時，頓幀（timeScale 暫時變小）不會讓用時少算；
+            // 暫停時狀態不是 Playing，本來就不會累加。上限 maximumDeltaTime，避免載入卡頓時一次跳太多
+            _elapsedTime += Mathf.Min(Time.unscaledDeltaTime, Time.maximumDeltaTime);
         }
 
         CheckStuckInterrupts();

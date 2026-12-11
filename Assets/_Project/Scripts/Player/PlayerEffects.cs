@@ -64,6 +64,7 @@ public class PlayerEffects : MonoBehaviour
 
     private PlayerController _playerController;
     private PlayerHealth _playerHealth;
+    private PlayerAttack _playerAttack; // A28：噴霧命中也經由 PlayerAttack.OnHitResolved 發出
     private float _nextSprayTime;
     private readonly RaycastHit[] _sprayHits = new RaycastHit[32];
 
@@ -138,6 +139,7 @@ public class PlayerEffects : MonoBehaviour
     {
         _playerController = GetComponent<PlayerController>();
         _playerHealth = GetComponent<PlayerHealth>();
+        _playerAttack = GetComponent<PlayerAttack>();
         if (_playerHealth == null)
         {
             Debug.LogWarning("[PlayerEffects] 同一個物件上找不到 PlayerHealth，尼古丁貼片沒有效果。", this);
@@ -356,7 +358,12 @@ public class PlayerEffects : MonoBehaviour
         bool hitBoss = boss != null;
         if (hitBoss)
         {
+            // A28：用扣血前後的差算實際傷害；沒扣到（還沒開戰、已打倒、中斷）就算被擋下
+            BossHealth bossHealth = boss as BossHealth;
+            float hpBefore = bossHealth != null ? bossHealth.CurrentHp : 0f;
             boss.TakeDamage(_sprayDamage, DamageSource.Spray);
+            float actualDamage = bossHealth != null ? hpBefore - bossHealth.CurrentHp : _sprayDamage;
+            ReportSprayHit(boss, hitPoint, ray.direction, actualDamage);
         }
 
         _lastUseText = "噴霧：" + (hitBoss ? "打中 BOSS（" + _sprayDamage + "）" : hitSomething ? "打到牆或其他物件" : "沒打到東西");
@@ -364,6 +371,28 @@ public class PlayerEffects : MonoBehaviour
         OnSprayFired?.Invoke(start, end, hitBoss);
         OnItemUsed?.Invoke(ItemType.NicotineSpray);
         return ItemUseResult.UsedNotConsumed;
+    }
+
+    /// <summary>（A28）把噴霧打中 BOSS 交給 PlayerAttack，經由 OnHitResolved 發出（Source = Spray）。</summary>
+    private void ReportSprayHit(IBossDamageable boss, Vector3 hitPoint, Vector3 direction, float actualDamage)
+    {
+        if (_playerAttack == null)
+        {
+            return;
+        }
+
+        direction.y = 0f;
+        bool blocked = actualDamage <= 0f;
+        _playerAttack.ReportSprayHit(new HitInfo
+        {
+            Target = boss as IHittable,
+            TargetComponent = boss as Component,
+            Point = hitPoint,
+            Direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : transform.forward,
+            Damage = blocked ? 0f : actualDamage,
+            IsBoss = true,
+            Blocked = blocked,
+        });
     }
 
     /// <summary>

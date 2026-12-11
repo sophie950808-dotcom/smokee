@@ -177,10 +177,13 @@ public enum PurificationSource { Monster, StoryCompleted, Dev }
 public enum NpcIconState { None, NeedsHelp, HasReward }
 
 /// <summary>
-/// 一次近戰命中的資料（PlayerAttack.OnHitResolved，A28 起觸發）。打擊回饋、傷害數字使用。
+/// 一次命中的資料（PlayerAttack.OnHitResolved，A28 起觸發）：近戰命中，以及噴霧打中 BOSS。
+/// 打擊回饋、B 的菸怪受擊表現使用。
 /// </summary>
 public struct HitInfo
 {
+    /// <summary>（A28）命中的方式：近戰 = DamageSource.PlayerMelee；噴霧 = DamageSource.Spray（只會打到 BOSS）。</summary>
+    public DamageSource Source;
     /// <summary>被打中的目標。</summary>
     public IHittable Target;
     /// <summary>被打中的元件（方便取得 GameObject、Transform）。</summary>
@@ -189,7 +192,7 @@ public struct HitInfo
     public Vector3 Point;
     /// <summary>攻擊方向（從玩家指向目標，已正規化）。</summary>
     public Vector3 Direction;
-    /// <summary>這一下造成的傷害（菸怪是 1 下，BOSS 是 BossHealth.MeleeDamage）。</summary>
+    /// <summary>這一下造成的傷害（菸怪是 1 下；BOSS 近戰是 BossHealth.MeleeDamage、噴霧是噴霧傷害；Blocked 時 0）。</summary>
     public float Damage;
     /// <summary>目標是不是 BOSS。</summary>
     public bool IsBoss;
