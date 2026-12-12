@@ -10,7 +10,7 @@ using UnityEngine.InputSystem;
 /// - 支援 3.0 可設定步驟序列（StoryEventData）：依序執行對話、旁白、選項、傳送、小互動、清菸怪、E 互動、就診紀錄、場景演出、交付、回街道並回報 PhaseManager。
 /// - 若某段故事尚未在 Inspector 填入 StoryEventData，會自動沿用原本的 NPC 跑來求救流程，確保現有 GameScene 不中斷。
 /// - 故事一、二已移除菸怪配置；只有故事三支援 ClearMonsters（淨化 0）。
-/// - 開發者鍵 7／8／9 改用新版 Input System（Keyboard.current）。
+/// - （A21）原本的開發者鍵 7／8／9 已移除，改用 A 的 DevHotkeys「Shift + 7／8／9」（PhaseManager.DevJumpToStory）。
 /// </summary>
 public class StoryEventDirector : MonoBehaviour
 {
@@ -427,11 +427,6 @@ public class StoryEventDirector : MonoBehaviour
             if (PhaseManager.Instance != null)
             {
                 PhaseManager.Instance.ReportEventAccepted(eventIndex);
-                // 若是用 8／9 快捷鍵跳關測試，補呼叫 DevSetRefusal(false) 讓拒絕懲罰確實結束
-                if (PhaseManager.Instance.IsHelpRefused)
-                {
-                    PhaseManager.Instance.DevSetRefusal(false);
-                }
             }
             yield return RunDialogueStep(chosen.Response, chosen.InlineResponse);
         }
@@ -454,11 +449,6 @@ public class StoryEventDirector : MonoBehaviour
             if (PhaseManager.Instance != null)
             {
                 PhaseManager.Instance.ReportHelpRefused(eventIndex);
-                // 若是用 8／9 快捷鍵跳關測試（尚未輪到該事件），自動改用 DevSetRefusal(true) 觸發完整拒絕效果
-                if (!PhaseManager.Instance.IsHelpRefused)
-                {
-                    PhaseManager.Instance.DevSetRefusal(true);
-                }
             }
 
             // NPC 跟隨玩家，等玩家回頭對 NPC 按 E 再重問同一個選項（再拒絕不會重新計算）
@@ -491,10 +481,6 @@ public class StoryEventDirector : MonoBehaviour
                 if (PhaseManager.Instance != null)
                 {
                     PhaseManager.Instance.ReportEventAccepted(eventIndex);
-                    if (PhaseManager.Instance.IsHelpRefused)
-                    {
-                        PhaseManager.Instance.DevSetRefusal(false);
-                    }
                 }
             }
             yield return RunDialogueStep(chosen.Response, chosen.InlineResponse);
@@ -1326,14 +1312,8 @@ public class StoryEventDirector : MonoBehaviour
         pc.SetActionLocked(PlayerAction.Interact, ArriveLockKey, locked && lockInteract);
     }
 
-    private void Update()
-    {
-        Keyboard kb = Keyboard.current;
-        if (kb == null) return;
-        if (kb.digit7Key.wasPressedThisFrame) TriggerStoryEvent(1);
-        else if (kb.digit8Key.wasPressedThisFrame) TriggerStoryEvent(2);
-        else if (kb.digit9Key.wasPressedThisFrame) TriggerStoryEvent(3);
-    }
+    // A21（A 代改）：原本的 7／8／9 跳關（沒判斷 devMode、和 DevHotkeys 撞鍵）已移除，
+    // 改用 A 的 DevHotkeys「Shift + 7／8／9」→ PhaseManager.DevJumpToStory，走正式的 OnStoryEventRequested 流程。
 
     private void OnGUI()
     {

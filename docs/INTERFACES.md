@@ -421,7 +421,7 @@ public interface IQteInteractable : IInteractable {
 | `void NotifyEndingFinished()` | B 的結局演出 | 結局動畫播完 → 勝利結算（Ending 階段才有效） |
 | `void EnterPhase3()` | 【只給 A 的 TreasureChest】 | 寶箱打開（第二階段、拿到藏寶圖後才有效，只有第一次有效） |
 | 🆕A17 `bool DevPrepareTreasureChest()` | 【只給 A 的 DevTools】 | 補齊開寶箱條件（淨化 600、藏寶圖），只在第一、二階段有效；之後 DevTools 呼叫 `TreasureChest.Interact()` |
-| `void DevJumpToPhase3()` / `void DevSetEventGapRemaining(float)` / 🆕A14 `void DevStartBossFight()` / 🆕A15 `void DevSetRefusal(bool)` | 【只給 A 的 DevTools】 | 開發者快捷鍵（`DevStartBossFight`：跳過登場與規則視窗，直接開始 BOSS 戰；`DevSetRefusal`：不檢查事件順序，直接開始／結束拒絕狀態，效果和真的拒絕相同，第三階段以前有效） |
+| `void DevJumpToPhase3()` / `void DevSetEventGapRemaining(float)` / 🆕A14 `void DevStartBossFight()` / 🆕A15 `void DevSetRefusal(bool)` / 🆕A21 `void DevJumpToStory(int)` | 【只給 A 的 DevTools】 | 開發者快捷鍵（`DevStartBossFight`：跳過登場與規則視窗，直接開始 BOSS 戰；`DevSetRefusal`：不檢查事件順序，直接開始／結束拒絕狀態，效果和真的拒絕相同，第三階段以前有效；`DevJumpToStory`（A21，DevHotkeys Shift＋7／8／9）：跳到故事 0/1/2，走正式的 `OnStoryEventRequested` 流程，第一階段會直接切到第二階段、空檔會結束、拒絕會先結束，淨化值不補，故事進行中不能跳。**B 的 StoryEventDirector 不再自己讀 7／8／9，也不再呼叫 `DevSetRefusal`**） |
 
 - 編號不對、順序不對（例如還沒接受就完成、空檔中回報）的呼叫會被忽略並在 Console 印黃色警告。
 
@@ -693,6 +693,7 @@ public static class ItemRewards {
 | 噴霧冷卻轉圈 | `PlayerEffects.SprayCooldownRemaining / SprayCooldown` |
 | [2] 附近有煙霧區 → 微亮 | `PlayerEffects.NearbySmokeZoneCount > 0` |
 | [1] HP < 60% → 綠光 | `PlayerHealth.CurrentHp / MaxHp`、`OnHpChanged`（60% 放 HotbarUI 的 Inspector） |
+| 🆕A21 目前滾輪選到的格子 → 黃色外框＋放大 1.08 倍 | `Inventory.SelectedItem`（C；顏色放 HotbarUI 的 `SelectedOutlineColor`） |
 | 用成功／沒用成功（附原因文字） | `PlayerEffects.OnItemUsed(type)`／`OnItemUseRejected(type, result, reason)` |
 
 #### `ItemRewards`（擁有者：A）新增
@@ -1031,12 +1032,12 @@ public class ScoreSettings : ScriptableObject {
 ### 🆕 `DialogueData` `Scripts/UI/DialogueData.cs`（ScriptableObject，擁有者：C，C11）
 - `List<DialogueLine> Lines`。開場路人、三個事件、道具交付（含真實用途與「實際用藥應經醫療專業人員評估」）、BOSS 遺言。
 
-### 🆕 `HelpPromptUI`（擁有者：C，C9）
+### 🆕 `HelpPromptUI`（擁有者：C，C9）— ✅ A21 已刪除（以下為舊紀錄）
 - `static HelpPromptUI Instance`；`void Show(string question, Action onAccept, Action onRefuse)`；`bool IsShowing`。
 - 顯示期間 `SetControlLock("HelpPrompt", true)`、`SetTimerPaused("HelpPrompt", true)`。
 - 「按 E」提示：監聽 `PlayerInteractor.OnFocusChanged`，顯示 `InteractPrompt`（現在 HUD 已有，C9 可以搬過來或沿用）。
 
-### 🆕 `RulesIntroWindow`（擁有者：C，C12）— ⚠️3.0 取消，C23 刪除；A27 起不會再收到事件
+### 🆕 `RulesIntroWindow`（擁有者：C，C12）— ✅ A21 已刪除（以下為舊紀錄）
 - （舊）監聽 `PhaseManager.OnRulesIntroRequested` → 顯示（道具用途、E 鍵捏熄與 QTE、如何攻擊 BOSS；不寫真實用途）→ 點擊 → `PhaseManager.NotifyRulesIntroClosed()`。
 - 顯示期間 `SetControlLock("RulesIntro", true)`、`SetTimerPaused("RulesIntro", true)`。
 
@@ -1196,10 +1197,10 @@ public class ScoreSettings : ScriptableObject {
 | A15「拒絕時煙霧範圍擴大」 | 早就沒有做（A15 改成全城 +2＋補生成）。`PhaseManager.RefusalSmokeMultiplier`（固定 1）、🆕A25 `SmokeSource.RefusalMultiplier`、`SmokeSource.SetRefusalState(bool, float)` **⚠️Obsolete**（改用 `SetRefusalState(bool)`）；`SmokeSource` 的 key 倍率、`OnRadiusChanged` **保留**（之後可能用） | A22、A25 標記；I7 刪除 |
 | 空檔 40 秒 | ✅A24 改 20 秒＋清完提前。欄位改名 `_storyGapSeconds`，場景舊值自動忽略，**不用改場景**（C 的 C10HUDTest、C13MiniMapTest 裡的欄位名稱字串已由 A 代改）| A24 |
 | `PhaseManager.OnRulesIntroRequested`、`NotifyRulesIntroClosed()` | **⚠️Obsolete**：A27 起不觸發／沒有作用 | A22 標記；C23 刪除 RulesIntroWindow 與 C13MiniMapTest、BossHealthBar 裡的引用之後，A 在 I5 刪除 |
-| `RulesIntroWindow`（C） | 刪除 | C23（Unity Project 視窗） |
+| `RulesIntroWindow`（C） | 刪除 | ✅ A21（A 代做，選單 `Tools/Smokee/A21 - 清理舊 UI`）|
 | `BossState.Intro` 的說明「登場動畫＋規則視窗」 | 改成「登場動畫」，列舉值不變 | A22 |
-| 舊的開場選擇 `C2OpeningDialog`（C） | 改用 ChoiceUI | C18 刪除（B18 接上之後）|
-| `HelpPromptUI`（C） | 故事改用 ChoiceUI 後不用 | B21–B23 改完後 C 刪除（I5 確認）|
+| 舊的開場選擇 `C2OpeningDialog`（C） | 改用 ChoiceUI | ✅ A21 刪除（PrologueSequence 備援一起拿掉）|
+| `HelpPromptUI`（C） | 故事改用 ChoiceUI 後不用 | ✅ A21 刪除 |
 | StoryEvent 舊流程（`StoryEventDirector` 的硬寫流程、`SimpleStoryNPC`、`StoryLocationController`、故事編號 1–3、舊 `Input.GetKeyDown`）| 改成步驟序列（第 25 節） | B20（B 的檔案，A 不標記）|
 | 故事一、二的菸怪；`GetMonsterUnits(StoryEvent)` 33／33／34 | StoryEvent 淨化改 0（✅A24）；配置移除 | B20（配置）|
 | `PhaseManager._storyEventMonsterUnits`（陣列）與其他菸怪淨化欄位 | ✅A24 搬到 GameManager（`_storyMonsterUnits` 等，單一值），PhaseManager 的舊值會被忽略 | — |
@@ -1211,7 +1212,7 @@ public class ScoreSettings : ScriptableObject {
 | `PlayerAttack.OnHit(IHittable, Vector3)` | 保留（新程式用 `OnHitResolved`）| — |
 | `SetTimerPaused` 等 | 保留、不 Obsolete（DECISIONS 3.0-D8）| — |
 | `TaskHint` 的「第三階段才能使用」 | 文字改「此道具將於第三階段使用」 | ✅A26 |
-| B `BossVisualFeedback` 的階段 Toast | 改由 BossHintDirector | B（I5 時確認）|
+| B `BossVisualFeedback` 的階段 Toast | 改由 BossHintDirector | ✅ A21 已刪除（A 代改，照企劃書 8.3 不留「飛到空中」）|
 | 開發者鍵 1／2／3 | 改 Shift + 1／2／3 | A26 |
 | 第二次檢核留下的 ⚠️Obsolete（`RemainingTime`、`AddPurificationProgress`、`NotifyPlayerLeftAlley`、`AlleyExitTrigger`、`MonsterSize.Large`） | 先確認沒有人用，再刪 | ✅I5 已檢查：`MonsterSize.Large` 已刪；其他沒有人用（`NotifyPlayerLeftAlley` 只剩 A 的 `AlleyExitTrigger`，GameScene 沒掛），I7 刪 |
 
@@ -1732,10 +1733,10 @@ public static class GameSettings {
 ### 已存在、3.0 改變的 C 類別
 | 類別 | 3.0 |
 |---|---|
-| `RulesIntroWindow` | **C23 在 Unity 中刪除**（A27 起不會再收到事件） |
+| `RulesIntroWindow` | ✅ **A21 已刪除**（A27 起不會再收到事件） |
 | `BossHealthBar` | 改聽 `OnPhaseChanged(Phase3)` 顯示（不要聽 `OnRulesIntroRequested`）|
-| `C2OpeningDialog` | 改用 ChoiceUI；C18 在 Unity 中刪除（B18 的 PrologueSequence 接上 ChoiceUI 之後）|
-| `HelpPromptUI` | 故事改用 ChoiceUI 後不再使用；B21–B23 接完後由 C 刪除 |
+| `C2OpeningDialog` | 改用 ChoiceUI；✅ **A21 已刪除** |
+| `HelpPromptUI` | 故事改用 ChoiceUI 後不再使用；✅ **A21 已刪除** |
 | `Inventory` | 🆕3.0 監聽 `PlayerEffects.OnItemHotkeyPressed`；🆕3.0【待 C 確認】`SetCount(ItemType, int)`（A19 重新挑戰用，沿用 2.x） |
 | `HUD` | 任務名稱（例：《我們不是朋友嗎？》）：B 用 `TaskHint.SetTask("StoryEvent", …)`，HUD 不用改 |
 
@@ -1766,7 +1767,7 @@ public static class GameSettings {
 | `StoryEventDirector`、`StoryEventData`、`StoryTeleporter`（B20–B23） | 第 25 節；**不做 NpcFollowGuide**（DECISIONS 3.0-R3）|
 | `SmokeMonster`（B24、B27） | 🆕3.0 `Group`；拒絕時「打不動」；監聽 `PlayerAttack.OnHitResolved` 做閃白 0.1 秒、擊退 0.5 公尺、粒子 |
 | `SmokeMonsterSpawner` | 移除故事一、二的菸怪；🆕I5 故事三的菸怪也取消（3.0-D33）；空檔清完呼叫 `NotifyEventGapMonstersCleared()`（不算 Refusal） |
-| `BossVisualFeedback` | 自己跳的「降落了／飛到空中」Toast **改由 BossHintDirector 負責** → B 刪除這幾行（I5 時 A 列出確認）|
+| `BossVisualFeedback` | 自己跳的「降落了／飛到空中」Toast **改由 BossHintDirector 負責** → ✅ A21 已刪除（A 代改；只保留地面投影光圈）|
 | `SimpleStoryNPC`、`StoryLocationController` | 舊版 `Input.GetKeyDown(E)` 違反規則 → B20 改成 `IInteractable` |
 
 ---

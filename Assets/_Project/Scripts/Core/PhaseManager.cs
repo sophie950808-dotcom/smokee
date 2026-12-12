@@ -734,6 +734,67 @@ public class PhaseManager : MonoBehaviour
         _eventGapRemaining = Mathf.Max(0f, seconds);
     }
 
+    /// <summary>
+    /// 【只給 A 的 DevTools】（A21）直接跳到第 n 段故事（index 0/1/2），走正式流程：
+    /// 設成那段故事的「等待接受」，觸發 OnStoryEventRequested，B 的 StoryEventDirector 讓那位 NPC 跑來求救。
+    /// 第一階段時直接切到第二階段（不請求故事一）；空檔中會結束空檔；拒絕中會先結束拒絕。
+    /// 淨化值不自動補（跳過的故事不加 +100）。故事進行中（等待接受、拒絕中、進行中）不能跳，請在故事和故事之間按。
+    /// 只在遊戲進行中的第一、二階段有效。
+    /// </summary>
+    public void DevJumpToStory(int index)
+    {
+        GameManager gameManager = GameManager.Instance;
+        if (gameManager == null || !gameManager.DevMode)
+        {
+            return;
+        }
+        if (index < 0 || index >= StoryEventCount)
+        {
+            Debug.LogWarning("[PhaseManager] 開發者跳到故事：編號 " + index + " 超出範圍（0～" + (StoryEventCount - 1) + "）。", this);
+            return;
+        }
+        if (gameManager.State != GameState.Playing
+            || (_currentPhase != GamePhase.Phase1 && _currentPhase != GamePhase.Phase2))
+        {
+            Debug.Log("[PhaseManager] 開發者跳到故事：只支援第一、二階段（目前 " + _currentPhase
+                      + "）；教學中請先按 F1。", this);
+            return;
+        }
+        if (_currentPhase == GamePhase.Phase2 && !_isInEventGap
+            && (_eventStage == EventStage.Requested || _eventStage == EventStage.Refused || _eventStage == EventStage.InProgress))
+        {
+            Debug.Log("[PhaseManager] 開發者跳到故事：事件 " + _currentEventIndex + " 正在進行（" + _eventStage
+                      + "），B 的故事演出中不會接新的故事。請先完成這段（或按 F8），在故事和故事之間再跳。", this);
+            return;
+        }
+
+        Debug.Log("[PhaseManager] 開發者跳到故事 " + index + "（淨化值不自動補，需要時按 Shift+1）。", this);
+
+        if (_isHelpRefused)
+        {
+            SetHelpRefused(false);
+        }
+
+        if (_isInEventGap)
+        {
+            int gapIndex = _eventGapIndex;
+            _isInEventGap = false;
+            _eventGapIndex = -1;
+            _eventGapRemaining = 0f;
+            Debug.Log("[PhaseManager] 空檔 " + gapIndex + " 因開發者跳關結束。", this);
+            OnEventGapEnded?.Invoke(gapIndex);
+        }
+
+        if (_currentPhase == GamePhase.Phase1)
+        {
+            // 不呼叫 EnterPhase2()，因為它會請求故事一
+            SetPhase(GamePhase.Phase2);
+            TaskHint.SetTask(PhaseHintSource, _phase2Hint);
+        }
+
+        RequestStoryEvent(index);
+    }
+
     private void HandleOpeningFinished(OpeningRoute route)
     {
         // 路線 A（接受香菸）由 RouteManager 重新載入場景；路線 B 開場結束 → 新手教學

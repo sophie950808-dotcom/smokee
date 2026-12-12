@@ -29,9 +29,9 @@
 - 標記 `[Obsolete]` 的東西（黃色警告）**不要自己刪**，等各自的刪除任務
 - 🆕**I5（2026-12-12）給 B 的事項**（詳見 `docs/integration/I5_Report.md`、`I6_GameScene_B.md`）：
   - 故事三**取消阿公身旁 3 隻菸怪**（DECISIONS 3.0-D33）；「轉小音量」照 B 的空白鍵小遊戲（3.0-D34）；B 新增的 `ApproachTarget`、`Notice`、`VolumeMiniGame` 已寫進 INTERFACES 第 25 節
-  - `StoryEventDirector.Update()` 的 7／8／9 跳關鍵**沒有判斷 devMode**，而且和 A 的 DevHotkeys 7／8／9 撞鍵 → 加 `GameManager.Instance.DevMode` 判斷並改用不衝突的鍵（建議 Shift＋7／8／9）
+  - ✅（A21，A 代改）`StoryEventDirector.Update()` 的 7／8／9 跳關鍵已刪除，正式流程裡的 `DevSetRefusal` 保險也拿掉了；跳關改用 A 的 DevHotkeys **Shift＋7／8／9**（`PhaseManager.DevJumpToStory`，走正式流程）。**請 B 先拉 develop 再改 StoryEventDirector**，不要把這兩段加回去
   - **不要提交 `ProjectSettings/`**（只有 A 能改；I5 已把 Version Control 改回 `Visible Meta Files`）
-  - `PrologueSequence` 拿掉 C2OpeningDialog 備援（C 才能刪 C2OpeningDialog）；`BossVisualFeedback` 起飛／降落 Toast 和 A29 動態提示重複，決定是否拿掉
+  - ✅（A21，A 代改）`PrologueSequence` 的 C2OpeningDialog 備援已拿掉，開場選項只用 C 的 ChoiceUI；C2OpeningDialog、RulesIntroWindow、HelpPromptUI 由 A 的選單 `Tools/Smokee/A21 - 清理舊 UI` 刪除（GameScene 裡的舊物件也一起拿掉）。**請 B 先拉 develop 再改 GameScene**；✅（A21，A 代改）`BossVisualFeedback` 起飛／降落／最終局面 Toast 已刪除（照企劃書 8.3），只保留投影光圈；**不要加回去**。GameScene 的動態提示由 A 的選單 `Tools/Smokee/A21 - GameScene 放入動態提示` 放入 Interfaces＋BossHintDirector
   - B 用反射呼叫 C 的 UI（INTERFACES 第 25 節 d0），C 改參數時不會紅字、只會退回暫代畫面
 
 ## B 必須照著 docs/INTERFACES.md 實作的介面（2.x 舊說明，v3.1，A11 更新：2026-11-25）
@@ -76,7 +76,7 @@
   - 拒絕後 NPC 跟著玩家、實作 `IInteractable`，按 E **再跳一次「要幫忙嗎？」**；再拒絕一次時一樣呼叫 `ReportHelpRefused(n)`（暴露值、補生成繼續、不重新開始；台詞會再出現一次）
   - NPC 跟隨可以監聽 `PhaseManager.OnHelpRefusedChanged(bool)`；暴露值與菸怪的效果 A 已經處理（見上面「菸怪」）
   - 給道具用 `ItemRewards.Grant(ItemType)`（事件一貼片、事件二口嚼錠；藏寶圖由 PhaseManager 處理）
-  - 任務提示用 `TaskHint.SetTask("StoryEvent", 文字)`；對話用 C 的 `DialogueUI.Show(...)`；「要幫忙嗎？」用 C 的 `HelpPromptUI.Show(...)`
+  - 任務提示用 `TaskHint.SetTask("StoryEvent", 文字)`；對話用 C 的 `DialogueUI.Show(...)`；「要幫忙嗎？」改用 C 的 ChoiceUI（HelpPromptUI 已在 A21 刪除）
   - 傳送用 `PlayerController.TeleportTo(...)`，期間 `GameManager.SetTimerPaused("Teleport", true)`、`PlayerController.SetControlLock("Teleport", true)`
 - **BOSS 外觀與演出**（B13、B15–B17）：BOSS 的移動（起飛、降落、天上高度）、碰撞體、傷害判定是 A 的；B 只做模型（子物件）、動畫、特效
   - 🆕（A16-1）**外觀縮小由 B 做**（B15）：BOSS 的根物件不會縮放。請監聽 `BossController.OnSizeLevelChanged(等級 0–3)`，把 `BossVisual` 縮放成 `BossController.Instance.SizeScale`（1／0.85／0.7／0.55【暫定】）；A 會讓碰撞體和菸圈發射點跟著同一個倍率縮小。血量回升時等級會變回來（變大、飛高）

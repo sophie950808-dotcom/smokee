@@ -25,6 +25,7 @@ public class DevHotkeys : MonoBehaviour
         "F9 扣 20 HP　F10 回 10 HP\n" +
         "Shift+1 淨化設為 60%　Shift+2 進入第三階段\n" +
         "Shift+3 直接打倒 BOSS（沒有 BOSS 時模擬）　4 模擬結局播完\n" +
+        "Shift+7／8／9 跳到故事一／二／三（走正式流程，淨化值不補；故事演出中不能跳）\n" +
         "（A26：沒按 Shift 的 1／2／3 是遊戲的道具鍵）\n" +
         "── 道具（A13）──\n" +
         "5 給予三種道具（ItemRewards.Grant）\n" +
@@ -410,6 +411,24 @@ public class DevHotkeys : MonoBehaviour
             {
                 Debug.Log("[DevHotkeys] 場景裡沒有 BOSS，改用模擬（直接呼叫 GameManager.NotifyBossDefeated）。", this);
                 gameManager.NotifyBossDefeated();
+            }
+            return;
+        }
+        // A21：Shift + 7／8／9 跳到故事一／二／三（取代 B 的 StoryEventDirector 原本沒判斷 devMode 的 7／8／9）。
+        // 放在道具鍵（7／8）和 BOSS 鍵（9）前面並直接 return，按住 Shift 時不會同時觸發它們。
+        if (shiftHeld && (keyboard.digit7Key.wasPressedThisFrame
+                          || keyboard.digit8Key.wasPressedThisFrame
+                          || keyboard.digit9Key.wasPressedThisFrame))
+        {
+            int storyIndex = keyboard.digit7Key.wasPressedThisFrame ? 0
+                : keyboard.digit8Key.wasPressedThisFrame ? 1 : 2;
+            if (phaseManager != null)
+            {
+                phaseManager.DevJumpToStory(storyIndex);
+            }
+            else
+            {
+                Debug.LogWarning("[DevHotkeys] 場景裡沒有 PhaseManager，Shift+7／8／9 無效。", this);
             }
             return;
         }
