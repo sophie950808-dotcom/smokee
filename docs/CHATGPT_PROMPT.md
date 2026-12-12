@@ -40,6 +40,10 @@
 - （I5，2026-12-12）我還沒做完的刪除（在 Unity Project 視窗刪，.meta 一起）：RulesIntroWindow、C12BossUITest、C13MiniMapTest、Editor/C12BossUISetup；等 B 拿掉 PrologueSequence 的備援後再刪 C2OpeningDialog、C2OpeningDialogPreview；HelpPromptUI 已經沒有人用，也可以刪
 - （I5）B 是用「反射」（執行時用名稱找方法）呼叫我的 ChoiceUI.Show、NarrationUI.Show、MiniGameHost.Play、MedicalRecordUI.Show、NpcStatusIcon.SetState。改這些方法的名稱或參數不會出現紅字，但 B 的故事會默默改用暫代畫面，所以改之前一定要先通知 B（INTERFACES 第 25 節 d0）
 - （I5）故事三取消阿公身旁的菸怪；轉小音量是 B 的空白鍵小遊戲，不是我的小遊戲
+- （A18，2026-12-12）結算資料已完成，C14 直接用：監聽 GameManager.OnGameEnded(ScoreResult)，錯過就讀 GameManager.LastResult（State == Ended）。ScoreResult：IsWin、ClearTimeSeconds（用時）、RemainingHp、TotalScore（整數）、Grade（S／A／B／C／D）、Title（頭銜，已填好，不要自己寫死）、CanRetryFromPhase3、EndPhase
+  - **失敗時總分要顯示「—」**（資料裡是 0，看 IsWin 判斷），等第 D、頭銜「被菸霧吞沒」
+  - CanRetryFromPhase3 只在第三階段失敗時是 true → 顯示「從第三階段重新挑戰」，按下呼叫 GameManager.RetryFromPhase3()（A19 完成前只會印警告）；第一二階段失敗只顯示「重新開始」
+  - 勝利後可以前往 Credit；每個等第可以有不同的結算畫面（看 Grade）
 以下是 2.x 時的說明（仍有效，除非和上面衝突）：
 - 用時：每幀讀 GameManager.Instance.ElapsedTime（不要再讀 RemainingTime）；淨化：PurificationProgress（0–100）、OnProgressChanged
 - 第三階段（BOSS 戰）淨化進度固定停在 60%，打倒 BOSS 才變 100%；BOSS 戰的回饋看 BOSS 血條。淨化里程碑：PhaseManager.OnPurificationMilestone（參數 20、60、100）

@@ -12,7 +12,7 @@ using UnityEngine.InputSystem;
 /// BOSS 狀態／血量／場上菸圈數量／下一個菸圈倒數；
 /// （A15／A25）是否拒絕中、拒絕已持續秒數、暴露值與上升來源（全城或煙霧）、補生成菸怪、菸怪數量與其中無法消除的數量；
 /// （A17）寶箱狀態、背包三種道具數量、最近一次短暫提示（C 的 HUD 接上前，Toast 只能在這裡看到）；
-/// 遊戲結束時另外顯示完整的 ScoreResult。
+/// 遊戲結束時另外顯示完整的 ScoreResult。（A18）遊戲進行中顯示「若現在勝利」的預估總分、等第與頭銜。
 /// （A24）三段故事是否已加過故事完成分、這段空檔還剩幾隻菸怪（含假菸怪模擬）。
 /// （I4）`_showCollapsedHint` 取消勾選時，隱藏狀態連小框都不顯示。
 /// （A26）道具區：三種道具數量、能不能用、噴霧冷卻、口嚼錠範圍內煙霧區數量、HP 比例、數字鍵是否接上背包。
@@ -156,6 +156,7 @@ public class DevOverlay : MonoBehaviour
                 + "（" + gameManager.PurificationProgress.ToString("F1") + "%）"
                 + (gameManager.IsPurificationLocked ? "【第三階段鎖定】" : "") + "\n" +
             "用時：" + FormatTime(gameManager.ElapsedTime) + "　" + timerPauseText + "\n" +
+            GetScorePreviewText(gameManager) +
             interruptText +
             "任務提示：" + (string.IsNullOrEmpty(currentTask) ? "（無）" : currentTask) + "\n" +
             "第三階段快照：" + (Phase3Checkpoint.HasSnapshot ? Phase3Checkpoint.Snapshot.ToString() : "（無）") + "\n" +
@@ -615,6 +616,19 @@ public class DevOverlay : MonoBehaviour
         return minutes.ToString("00") + ":" + rest.ToString("00.0");
     }
 
+    /// <summary>A18：遊戲進行中（含 Esc 暫停）顯示「若現在勝利」的預估分數；其他狀態回傳空字串。</summary>
+    private static string GetScorePreviewText(GameManager gameManager)
+    {
+        if (gameManager.State != GameState.Playing && gameManager.State != GameState.Paused)
+        {
+            return "";
+        }
+
+        ScoreResult p = gameManager.DevPreviewVictoryScore();
+        return "預估（若現在勝利）：血量分 " + p.HpScore.ToString("F1") + "＋用時分 " + p.TimeScore.ToString("F0")
+               + " → 總分 " + p.TotalScore.ToString("F0") + "　" + p.Grade + "／" + p.Title + "\n";
+    }
+
     /// <summary>
     /// 遊戲結束（Ended）時回傳完整的結算結果文字（直接讀 GameManager.LastResult）；其他狀態回傳空字串。
     /// 正式結算畫面由 C 的 ResultUI 負責，這裡只是測試用。
@@ -634,7 +648,8 @@ public class DevOverlay : MonoBehaviour
             "用時：" + r.ClearTimeSeconds.ToString("F1") + " 秒\n" +
             "煙霧中秒數：" + r.SmokeSeconds.ToString("F1") + "\n" +
             "血量分：" + r.HpScore.ToString("F1") + "　用時分：" + r.TimeScore.ToString("F1") + "\n" +
-            "總分：" + r.TotalScore.ToString("F1") + "　評級：" + r.Grade + "\n" +
+            "總分：" + (r.IsWin ? r.TotalScore.ToString("F0") : "—（記為 " + r.TotalScore.ToString("F0") + "）")
+                + "　評級：" + r.Grade + "　頭銜：" + r.Title + "\n" +
             "可從第三階段重新挑戰：" + (r.CanRetryFromPhase3 ? "是" : "否") + "\n";
     }
 }

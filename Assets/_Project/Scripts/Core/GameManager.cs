@@ -77,6 +77,10 @@ public class GameManager : MonoBehaviour
     [Tooltip("拒絕幫忙期間補生成的菸怪，每隻的淨化值（0；本來也打不掉）")]
     [SerializeField] private int _refusalMonsterUnits = 0;
 
+    [Header("結算評分（A18）")]
+    [Tooltip("權重、用時分、等第門檻、頭銜的設定檔（Create → Smokee → Score Settings）。留空 = 使用企劃書 3.0 的預設值")]
+    [SerializeField] private ScoreSettings _scoreSettings;
+
     [Header("開發者模式（正式版請取消勾選）")]
     [Tooltip("勾選後 DevOverlay（左上角狀態面板）與 DevHotkeys 才會生效")]
     [SerializeField] private bool _devMode = false;
@@ -93,6 +97,7 @@ public class GameManager : MonoBehaviour
     private bool _bossDefeated;
     private float _victoryHp;
     private bool _gameEnded;
+    private bool _canRetryFromPhase3;
     private ScoreResult _lastResult;
     // A23：中斷 key → 開始中斷的時間（Time.time，Esc 暫停時不前進）。中斷與「暫停計時」共用這一份
     private readonly Dictionary<string, float> _interruptStartTimes = new Dictionary<string, float>();
@@ -143,10 +148,11 @@ public class GameManager : MonoBehaviour
     public ScoreResult LastResult => _lastResult;
 
     /// <summary>
-    /// 結算時是否可以「從第三階段重新挑戰」。
-    /// 【A19 完成】重新挑戰還沒做好，目前固定 false（避免 C 的按鈕出現但按了沒反應）。
+    /// 結算時是否可以「從第三階段重新挑戰」：失敗、而且結束時在第三階段才是 true（A18）。
+    /// 遊戲還沒結束時是 false。和 LastResult.CanRetryFromPhase3 相同。
+    /// （A19 完成前，按下重新挑戰只會在 Console 印警告。）
     /// </summary>
-    public bool CanRetryFromPhase3 => false;
+    public bool CanRetryFromPhase3 => _canRetryFromPhase3;
 
     /// <summary>【只給開發者工具用，B、C 不要使用】是否開啟開發者模式。</summary>
     public bool DevMode => _devMode;
@@ -740,15 +746,16 @@ public class GameManager : MonoBehaviour
         _gameEnded = true;
         _state = GameState.Ended;
 
-        float currentHp = _playerHealth != null ? _playerHealth.CurrentHp : 100f;
-        float hp = isWin && _bossDefeated ? _victoryHp : currentHp;
-        float maxHp = _playerHealth != null ? _playerHealth.MaxHp : 100f;
-        float smokeSeconds = _exposureSystem != null ? _exposureSystem.SmokeSeconds : 0f;
+        GamePhase endPhase = PhaseManager.Instance != null ? PhaseManager.Instance.CurrentPhase : GamePhase.Opening;
 
-        _lastResult = ScoreCalculator.Calculate(isWin, hp, maxHp, _elapsedTime, smokeSeconds);
-        _lastResult.Title = ""; // A18 填頭銜
-        _lastResult.CanRetryFromPhase3 = CanRetryFromPhase3;
-        _lastResult.EndPhase = PhaseManager.Instance != null ? PhaseManager.Instance.CurrentPhase : GamePhase.Opening;
+        // A18：失敗、而且在第三階段失敗，才可以從第三階段重新挑戰（GDD 10.6、11.3）
+        _canRetryFromPhase3 = !isWin && endPhase == GamePhase.Phase3;
+
+        // A18：計分用的用時與 HP 由這裡傳給 ScoreCalculator。
+        // 【A19】改成傳入跨重新挑戰累計的用時（目前 _elapsedTime 已含接續的用時）與最後一次打倒 BOSS 時的 HP
+        _lastResult = ScoreCalculator.Calculate(isWin, GetScoreHp(isWin), GetMaxHp(), _elapsedTime, GetSmokeSeconds(), _scoreSettings);
+        _lastResult.CanRetryFromPhase3 = _canRetryFromPhase3;
+        _lastResult.EndPhase = endPhase;
 
         if (_playerController != null)
         {
@@ -761,10 +768,50 @@ public class GameManager : MonoBehaviour
             Cursor.visible = true;
         }
 
-        Debug.Log("[GameManager] 遊戲結束：" + (isWin ? "勝利" : "失敗")
-                  + "，用時 " + _elapsedTime.ToString("F1") + " 秒，總分 " + _lastResult.TotalScore.ToString("F1")
-                  + "，評級 " + _lastResult.Grade, this);
+        Debug.Log("[GameManager] 遊戲結束（A18 結算資料）：" + FormatResult(_lastResult), this);
 
         OnGameEnded?.Invoke(_lastResult);
+    }
+
+    /// <summary>
+    /// 【只給開發者工具用，B、C 不要使用】假設「現在勝利」時的預估結算（用目前的用時與 HP；BOSS 已被打倒時用打倒那一刻的 HP）。
+    /// 不會結束遊戲，也不會改變任何狀態。
+    /// </summary>
+    public ScoreResult DevPreviewVictoryScore()
+    {
+        return ScoreCalculator.Calculate(true, GetScoreHp(true), GetMaxHp(), _elapsedTime, GetSmokeSeconds(), _scoreSettings);
+    }
+
+    /// <summary>把結算資料整理成一行文字（Console、開發者工具用）。</summary>
+    public static string FormatResult(ScoreResult r)
+    {
+        return (r.IsWin ? "勝利" : "失敗")
+               + "｜結束階段 " + r.EndPhase
+               + "｜用時 " + r.ClearTimeSeconds.ToString("F1") + " 秒"
+               + "｜計分 HP " + r.RemainingHp.ToString("F1")
+               + "｜血量分 " + r.HpScore.ToString("F2")
+               + "｜用時分 " + r.TimeScore.ToString("F0")
+               + "｜總分 " + r.TotalScore.ToString("F0") + (r.IsWin ? "" : "（畫面顯示「—」）")
+               + "｜等第 " + r.Grade
+               + "｜頭銜 " + r.Title
+               + "｜可從第三階段重新挑戰 " + (r.CanRetryFromPhase3 ? "是" : "否")
+               + "｜煙霧中秒數 " + r.SmokeSeconds.ToString("F1");
+    }
+
+    /// <summary>計分用的 HP：勝利而且 BOSS 已被打倒 → 打倒那一刻的 HP；其他 → 目前 HP。</summary>
+    private float GetScoreHp(bool isWin)
+    {
+        float currentHp = _playerHealth != null ? _playerHealth.CurrentHp : 100f;
+        return isWin && _bossDefeated ? _victoryHp : currentHp;
+    }
+
+    private float GetMaxHp()
+    {
+        return _playerHealth != null ? _playerHealth.MaxHp : 100f;
+    }
+
+    private float GetSmokeSeconds()
+    {
+        return _exposureSystem != null ? _exposureSystem.SmokeSeconds : 0f;
     }
 }

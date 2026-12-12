@@ -1,6 +1,6 @@
 # INTERFACES.md — 共用介面規格（3.0／第三次檢核）
 
-> 更新日期：**2026-12-12（I5：第 25 節依 B 的實作定案、故事三取消菸怪、刪除 `MonsterSize.Large`）**；2026-12-11（A28：打擊回饋 HitFeedback／CameraShake、OnHitResolved 開始觸發、HitInfo.Source）**；2026-12-09（A26：數字鍵 1／2／3 使用道具；A27：BOSS 登場流程改版、重新挑戰可跳過登場）；3.0 版本 2026-12-07（A22）。依據 **`docs/GDD_3.0.pdf`**（舊的 GDD_v3.1 已作廢，移到 `docs/archive/`）與 `docs/DECISIONS.md`。
+> 更新日期：**2026-12-12（A18：結算資料定案——頭銜、總分整數、失敗總分記 0、`CanRetryFromPhase3` 第三階段失敗為 true、`ScoreSettings`）**；2026-12-12（I5：第 25 節依 B 的實作定案、故事三取消菸怪、刪除 `MonsterSize.Large`）**；2026-12-11（A28：打擊回饋 HitFeedback／CameraShake、OnHitResolved 開始觸發、HitInfo.Source）**；2026-12-09（A26：數字鍵 1／2／3 使用道具；A27：BOSS 登場流程改版、重新挑戰可跳過登場）；3.0 版本 2026-12-07（A22）。依據 **`docs/GDD_3.0.pdf`**（舊的 GDD_v3.1 已作廢，移到 `docs/archive/`）與 `docs/DECISIONS.md`。
 > 三人（以及三種 AI 工具）都必須照這份的名稱與參數寫程式。
 > **要改這份文件，先在群組講，由 A 更新並合併進 develop。**
 > C 使用 ChatGPT 時，每次請把這份文件（或相關段落）上傳／貼給 ChatGPT。
@@ -92,16 +92,16 @@ public enum ItemUseResult {
 /// 結算結果，由 ScoreCalculator 產生，ResultUI（C）讀取
 public struct ScoreResult {
     public bool   IsWin;
-    public float  RemainingHp;        // 結算時 HP（勝利：打倒 BOSS 那一刻的 HP）
+    public float  RemainingHp;        // 計分用的 HP（勝利：打倒 BOSS 那一刻的 HP；失敗：當下 HP，正常是 0）
     public float  ClearTimeSeconds;   // 用時（秒）。意思從「花費秒數」變成「用時」，名稱不變
     // （A11 已刪除 RemainingSeconds）
     public float  SmokeSeconds;       // 待在煙霧裡的秒數（保留，C 可以決定要不要顯示）
     public float  HpScore;            // 0–100
-    public float  TimeScore;          // 0–100（用時分）
-    public float  TotalScore;         // 0–100
-    public string Grade;              // "S" "A" "B" "C" "D"
-    public string Title;              // 🆕 頭銜（A18 才填，之前是空字串）
-    public bool   CanRetryFromPhase3; // 🆕 失敗而且是在第三階段失敗 → ResultUI 顯示「從第三階段重新挑戰」（A19 之前固定 false）
+    public float  TimeScore;          // 0–100（用時分，整數；失敗 0）
+    public float  TotalScore;         // ✅A18 0–100，四捨五入到整數；失敗記 0（結算畫面顯示「—」）
+    public string Grade;              // "S" "A" "B" "C" "D"（失敗固定 "D"）
+    public string Title;              // ✅A18 頭銜：S 無菸守護者、A 清淨行動派、B 街頭淨化員、C 菸霧見習生、D 還在咳嗽中、失敗 被菸霧吞沒
+    public bool   CanRetryFromPhase3; // ✅A18 失敗而且結束時在第三階段 → true（ResultUI 顯示「從第三階段重新挑戰」；A19 完成前按了只印警告）
     public GamePhase EndPhase;        // 🆕 結束時在哪個階段
 }
 ```
@@ -153,7 +153,7 @@ public struct HitInfo {
 // 改變
 public enum MonsterGroup { Tutorial, Phase1, EventGap, StoryEvent, Refusal }  // 🆕3.0 Refusal：拒絕期間補生成的菸怪（淨化 0、不算空檔清怪）
 ```
-- `ScoreResult.Title` 已存在（A18 填頭銜），不用改。
+- `ScoreResult.Title` ✅A18 已填頭銜。結算資料的完整規則見第 16 節。
 - `DamageSource.SmokeCannon` 保留不用。
 
 ---
@@ -294,7 +294,7 @@ public interface IQteInteractable : IInteractable {
 | `event Action<ScoreResult> OnGameEnded` | 勝利（結局動畫播完）或失敗（HP 歸零） |
 | `void RestartToOpening()` | **C 的暫停選單／結算畫面「重新開始」呼叫** → 清除第三階段快照、重新載入 GameScene，回到開場選擇 |
 | `void ReturnToMainMenu()` | **C 的暫停選單「返回主選單」呼叫** → 清除第三階段快照、載入 MainMenu |
-| `bool CanRetryFromPhase3 { get; }` | 結算時是否可以從第三階段重新挑戰（**A19 之前固定 false**） |
+| `bool CanRetryFromPhase3 { get; }` | ✅A18 結算時是否可以從第三階段重新挑戰：失敗、而且結束時在第三階段才是 true；遊戲沒結束時 false。和 `LastResult.CanRetryFromPhase3` 相同（A19 完成前按鈕只會印警告） |
 | `void RetryFromPhase3()` | **C 的結算畫面按鈕呼叫**（A19 完成）。流程見第 22 節 |
 | `event Action OnPhase3Retry` | （A19）從第三階段起點開始時。意思見第 22 節 |
 | `void FinishWithVictory()` | 【只給 PhaseManager 用】結局動畫結束 → 勝利結算（BOSS 沒被打倒時無效） |
@@ -302,7 +302,7 @@ public interface IQteInteractable : IInteractable {
 | `void ResetRunForPhase1()` | 【只給 PhaseManager 用】教學結束 → 用時、HP、暴露值、淨化重設 ⇒ `OnRunReset` |
 
 - Esc 仍由 GameManager 讀。**B、C 不要自己 `SceneManager.LoadScene`**，一律呼叫上面兩個方法。
-- 開發者用：`DevMode`、`DevForceEnd(bool)`、🆕A11 `DevSetPurification(int)`；Inspector 🆕A11 `devAutoStart`（Off／Tutorial／Phase1，取代舊的 autoStartRound；場景有 RouteManager 時忽略）。
+- 開發者用：`DevMode`、`DevForceEnd(bool)`、🆕A11 `DevSetPurification(int)`、🆕A18 `ScoreResult DevPreviewVictoryScore()`（若現在勝利的預估，不改狀態）、🆕A18 `static string FormatResult(ScoreResult)`（一行文字，Console 用）；Inspector 🆕A18 `scoreSettings`（留空 = 預設值）；Inspector 🆕A11 `devAutoStart`（Off／Tutorial／Phase1，取代舊的 autoStartRound；場景有 RouteManager 時忽略）。
 - ⚠️Obsolete `RemainingTime`：**暫時回傳用時**（讓 C 的舊 HUD 顯示往上數的時間），C10 改讀 `ElapsedTime` 後刪除。
 - A11 已刪除：`RoundDuration`、`OnFinalMinute`、`StartRound()`、`DevSetRemainingTime()`。
 
@@ -916,20 +916,37 @@ public static class ClearableSmoke {
 
 ---
 
-## 16. `ScoreCalculator` `Scripts/Core/ScoreCalculator.cs`（擁有者：A，A11 用時分、A18 頭銜）
+## 16. `ScoreCalculator` `Scripts/Core/ScoreCalculator.cs`（擁有者：A，A11 用時分、✅A18 頭銜與結算資料）
 
 ```csharp
 public static class ScoreCalculator {
-    // 🆕
+    // 用預設數值（= ScoreSettings 的預設值）
     public static ScoreResult Calculate(bool isWin, float hp, float maxHp,
                                         float elapsedSeconds, float smokeSeconds);
-    // （A11 已刪除舊版 6 個參數的 Calculate）
+    // 🆕A18 指定數值設定；settings 為 null 時用預設值
+    public static ScoreResult Calculate(bool isWin, float hp, float maxHp,
+                                        float elapsedSeconds, float smokeSeconds, ScoreSettings settings);
+}
+
+// 🆕A18 Scripts/Core/ScoreSettings.cs（ScriptableObject，Create → Smokee → Score Settings）
+public class ScoreSettings : ScriptableObject {
+    float HpWeight; float TimeWeight;                                   // 0.6／0.4
+    float FullScoreSeconds; float PenaltyStepSeconds; float PenaltyPerStep; // 480／30／10
+    int GradeSMin; int GradeAMin; int GradeBMin; int GradeCMin;         // 90／80／70／60
+    string GetTitle(bool isWin, string grade);                         // 頭銜文字（Inspector 可改）
 }
 ```
-- 總分 = 血量分 × 0.6 + 用時分 × 0.4。
+- **ScoreCalculator 不讀計時器、不讀 PlayerHealth**：用時與計分用的 HP 一律由呼叫的人傳入。目前由 GameManager 結算時傳入本次的用時與 HP（勝利 = 打倒 BOSS 那一刻的 HP）；**A19** 改傳跨重新挑戰累計的用時、最後一次打倒 BOSS 時的 HP。`CanRetryFromPhase3`、`EndPhase` 由 GameManager 填。
+- GameManager Inspector 的 `scoreSettings` 留空 = 用預設值（不用改場景也能運作）；A20 調數值時建立設定檔並拖進去。
+- 總分 = 血量分 × 0.6 + 用時分 × 0.4，**四捨五入到整數（.5 進位）後再評等第**（A18，例：89.8 → 90 → S；89.44 → 89 → A）。
+- 血量分 = HP ÷ 最大 HP × 100（不四捨五入）。
 - 用時分（A11 決定）：≤ 480 秒 100；超過的部分**依秒數比例扣**：100 − 超過秒數 ÷ 30 × 10，**四捨五入到整數（剛好 .5 一律進位）**，最低 0；失敗局 0。
   例：8:01 → 100、8:05 → 98、8:15 → 95、8:16.5 → 95、8:29 → 90、10:00 → 60、12:58 → 1、12:59 → 0。
-- 測試：Unity 選單 `Tools/Dev/Run Score Checks`（14 個案例）。
+- 等第：S ≥ 90、A ≥ 80、B ≥ 70、C ≥ 60、D < 60（**剛好在門檻上 = 拿到該等第**）。
+- 失敗（A18 決定）：用時分 0、**總分記 0**、等第 D、頭銜「被菸霧吞沒」；**C 的結算畫面總分顯示「—」**（看 `IsWin`）。第一二階段失敗與第三階段失敗分數規則相同，只差 `CanRetryFromPhase3`。
+- 結算資料怎麼交給 C14：`GameManager.OnGameEnded(ScoreResult)`（遊戲結束時一次），錯過事件時讀 `GameManager.LastResult`（`State == Ended`）。結算時用時已停止（狀態 Ended 不再累加）。
+- C14 顯示：勝敗、用時、剩餘血量、總分（失敗「—」）、等第、頭銜；`CanRetryFromPhase3` 為 true 顯示「從第三階段重新挑戰」；勝利後可前往 Credit（GDD 10.6）。
+- 測試：Unity 選單 `Tools/Dev/Run Score Checks`（23 個案例，含頭銜、門檻、小數四捨五入、失敗）。開發者鍵 **N 直接勝利結算、M 讓 HP 歸零（正式失敗流程）**；DevOverlay 顯示「若現在勝利」的預估總分與等第。
 
 ---
 
@@ -1259,8 +1276,9 @@ public static class ScoreCalculator {
 | 天上菸圈落地的煙霧區：時間／半徑 | 3／3【半徑暫定】 | BossAttack |
 | 物理攻擊：距離（水平）／間隔／傷害／預備時間 | 3／3／10／0.6【暫定】 | BossAttack |
 | QTE：距離／角度／次數／時間 | 2／90／5／2 | SmokerNPC |
-| 用時分：滿分時間／每 30 秒扣 10（依秒數比例、四捨五入到整數） | 480／30／10 | ScoreCalculator（static，用常數；A20 再決定要不要搬到 Inspector） |
-| 評分權重 | 0.6／0.4 | ScoreCalculator（常數） |
+| 用時分：滿分時間／每 30 秒扣 10（依秒數比例、四捨五入到整數） | 480／30／10 | 🆕A18 `ScoreSettings`（GameManager 的 `scoreSettings`；留空用預設值） |
+| 評分權重 | 0.6／0.4 | 🆕A18 `ScoreSettings` |
+| 等第門檻 S／A／B／C、頭銜文字 | 90／80／70／60、企劃書 11.5 | 🆕A18 `ScoreSettings` |
 
 ---
 
