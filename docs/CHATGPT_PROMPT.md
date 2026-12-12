@@ -36,7 +36,7 @@
 - 我的 UI 打開時用自己的 key 呼叫 GameManager.SetInterrupted(key, true)（和 SetTimerPaused 相同）與 PlayerController.SetControlLock(key, true)；key 名稱見 INTERFACES 第 23 節
 - （A23）面板開著的期間就是中斷期間時，可以改成在面板根物件掛 InterruptWhileActive（啟用就中斷、停用就解除，不用自己呼叫），但還是要自己呼叫 SetControlLock；同一個面板不要「掛元件」又「自己呼叫」。解除沒申請過的 key、同一個 key 中斷超過 60 秒，Console 會跳黃字
 - MiniGameHost 負責宣告中斷；小遊戲只用滑鼠，不要讀 E；找不到 Prefab 時立刻呼叫 onFinished
-- 標記 [Obsolete] 的東西（OnRulesIntroRequested、NotifyRulesIntroClosed、RefusalSmokeMultiplier 等）會出現黃色警告，不要自己刪 A 的程式；RulesIntroWindow 由我在 C23 刪除
+- 標記 [Obsolete] 的東西（RefusalSmokeMultiplier 等）會出現黃色警告，不要自己刪 A 的程式；OnRulesIntroRequested、NotifyRulesIntroClosed 與 RulesIntroWindow 已在 A21 刪除，不要再使用
 - ✅（A21，2026-12-12，A 經 A 同意代做）已刪除：C2OpeningDialog、C2OpeningDialogPreview、Editor/C2OpeningDialogSetup、RulesIntroWindow、C12BossUITest、Editor/C12BossUISetup、C13MiniMapTest、Editor/C13MiniMapSetup、HelpPromptUI、C9HelpPromptTest、C9TestInteractable、Editor/C9HelpPromptSetup，以及 3 個舊 Prefab；TestScene_C 的舊測試物件也拿掉了；C11DialogueSetup、C1826Setup 拿掉引用它們的幾行。**請先拉 develop 再改這些檔案，不要加回去**。另外 A 代改 HotbarUI：第三階段用滾輪選到的格子會有黃色外框並放大（`SelectedOutlineColor` 可調）
 - （I5）B 是用「反射」（執行時用名稱找方法）呼叫我的 ChoiceUI.Show、NarrationUI.Show、MiniGameHost.Play、MedicalRecordUI.Show、NpcStatusIcon.SetState。改這些方法的名稱或參數不會出現紅字，但 B 的故事會默默改用暫代畫面，所以改之前一定要先通知 B（INTERFACES 第 25 節 d0）
 - （I5）故事三取消阿公身旁的菸怪；轉小音量是 B 的空白鍵小遊戲，不是我的小遊戲

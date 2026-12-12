@@ -206,11 +206,6 @@ public class PhaseManager : MonoBehaviour
     /// <summary>要播 BOSS 登場動畫時觸發（進入第三階段時；重新挑戰時也會再觸發）。B 監聽。</summary>
     public event Action OnBossIntroRequested;
 
-    /// <summary>（已取消）以前用來顯示第三階段規則介紹視窗。A27 起不會再觸發，只保留名稱讓 C 的舊程式能編譯。</summary>
-    [Obsolete("3.0 取消規則介紹視窗，A27 起不再觸發。BOSS 血條請改聽 OnPhaseChanged(Phase3)；快捷欄聽 OnBossFightStarted。I5 刪除。")]
-#pragma warning disable 67 // A27 起永遠不觸發
-    public event Action OnRulesIntroRequested;
-#pragma warning restore 67
 
     /// <summary>
     /// （A27）「按左鍵跳過」提示要顯示（true）或隱藏（false）時觸發。只有重新挑戰時的登場動畫會出現。
@@ -574,13 +569,6 @@ public class PhaseManager : MonoBehaviour
         }
 
         StartBossFight();
-    }
-
-    /// <summary>（已取消）以前由 C 的 RulesIntroWindow 呼叫。A27 起沒有作用，只印一行 Log。</summary>
-    [Obsolete("3.0 取消規則介紹視窗（C23 刪除 RulesIntroWindow），A27 起沒有作用。I5 刪除。")]
-    public void NotifyRulesIntroClosed()
-    {
-        Debug.Log("[PhaseManager] 3.0 已取消規則介紹視窗，NotifyRulesIntroClosed 沒有作用（BOSS 登場後會直接開戰）。", this);
     }
 
     /// <summary>

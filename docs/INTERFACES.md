@@ -329,7 +329,7 @@ public interface IQteInteractable : IInteractable {
 - **故事完成制（A24）**：`ReportEventCompleted(n)` → `GameManager.AddPurification(100, StoryCompleted)`（Inspector `_storyCompletedUnits` = 100）→ 再開始空檔或給藏寶圖。
 - 淨化總和檢查改成：第一階段 5 × 40 ＋ 空檔 4 × 25 ＋ 故事 3 × 100 = **600**。`GetMonsterUnits(StoryEvent, …)` 一律回傳 **0**（🆕I5：故事三阿公身旁的菸怪也取消，三段故事都沒有菸怪，DECISIONS 3.0-D33）；🆕3.0 `GetMonsterUnits(Refusal, …)` = 0。
 - **空檔 20 秒**（`_eventGapSeconds` 40 → 20）；**清完提前**：`NotifyEventGapMonstersCleared()`（已存在，B 的 SmokeMonsterSpawner 在「這次空檔生成的 2 隻都被打倒」時呼叫）→ 立刻結束空檔、下一位 NPC 求救。空檔外呼叫會被忽略。
-- **取消規則介紹視窗（✅A27）**：登場演出結束 → 直接開戰。`OnRulesIntroRequested` 不再觸發；`NotifyRulesIntroClosed()` 沒有作用，只印一行 Log（見舊介面表）。`OnBossFightStarted` **每場只觸發一次**（重複回報會被忽略）。
+- **取消規則介紹視窗（✅A27）**：登場演出結束 → 直接開戰。`OnRulesIntroRequested`、`NotifyRulesIntroClosed()` 已在 **A21 刪除**。`OnBossFightStarted` **每場只觸發一次**（重複回報會被忽略）。
 - **缺少的部分自動跳過（✅A27）**：沒有人監聽 `OnBossIntroRequested`（B16 接上前）→ Console 印「（BOSS 登場動畫 B16 尚未接上，已跳過）」並直接開戰；沒有人監聽 `ItemRewards.OnItemPresentRequested`（C19 接上前）→ 印「（道具取得畫面 C19 尚未接上，已跳過）」並直接往下。
 - **重新挑戰時登場可以跳過（✅A27，DECISIONS 3.0-D17）**：重新挑戰照樣播登場動畫，但右下角顯示「按左鍵跳過」；第一次進入第三階段不能跳過。A 的 PhaseManager 讀左鍵（暫停選單開著時不算），跳過後鎖住操作一幀（key `"BossIntroSkip"`），避免這一下左鍵變成攻擊。A19 進入第三階段時呼叫 `StartPhase3(isRetry: true)`（private，A19 在 PhaseManager 內呼叫）。
 - 拒絕只在故事二、三（index 1、2）：`ReportHelpRefused(0)` 照舊忽略。故事一的選項 B **B 不要呼叫** `ReportHelpRefused`（DECISIONS 3.0-R2）。
@@ -357,7 +357,7 @@ public interface IQteInteractable : IInteractable {
 | `OnBossIntroRequested` | 不變：B16 登場動畫，**一監聽就一定要呼叫 `NotifyBossIntroFinished()`**（被玩家跳過時除外）。重新挑戰也會發出（可跳過） |
 | 🆕A27 `OnBossIntroSkipped`、`OnBossIntroSkipHintChanged(bool)` | 見上方「新增成員」：B16 聽跳過、C 顯示「按左鍵跳過」 |
 | `OnBossFightStarted` | 🆕3.0 意思改成「登場動畫結束、**直接開戰**」。**C 的 HotbarUI 滑入**、BossHintDirector 開始計時 |
-| ⚠️Obsolete `OnRulesIntroRequested` | 不再觸發 |
+| ~~`OnRulesIntroRequested`~~ | ✅ A21 已刪除 |
 | `OnPhaseChanged(Phase3)` | 🆕3.0 **C 的 BOSS 血條改聽這個顯示**（GDD 8.2：登場動畫第 1 步就亮出血條）。不要聽 `OnBossIntroRequested`（一聽就要負責回報） |
 
 > A22 狀態：新增成員已可用。✅A24：故事完成 +100、空檔 20 秒＋清完提前、類別制已生效。✅A27：取消規則視窗、缺少的步驟自動跳過、重新挑戰可跳過登場（A19 接上重新挑戰後才會出現）。
@@ -403,7 +403,7 @@ public interface IQteInteractable : IInteractable {
 | 🆕A15 `event Action<int, string> OnRefusalNpcLine` | 參數：事件編號、台詞。拒絕當下（**含再拒絕一次**）→ **B 讓跟著玩家的 NPC 說這句**，講完呼叫 `NotifyRefusalNpcLineFinished()`。⚠️ **一監聽就一定要回報**，不然警告文字不會出現；沒有人監聽時 PhaseManager 自己用 Toast 顯示台詞，3 秒後接著顯示警告 |
 | `event Action OnTreasureMapObtained` | 小地圖顯示寶箱（C）、寶箱發光（B 可選） |
 | `event Action OnBossIntroRequested` | **B 播 BOSS 登場動畫**（大煙怪衝上天、吸菸者散開）；進入第三階段時發出，重新挑戰時也會再發一次。⚠️A17 **一監聽就一定要呼叫 `NotifyBossIntroFinished()`** |
-| `event Action OnRulesIntroRequested` | **C 顯示第三階段規則介紹視窗**（B 呼叫 `NotifyBossIntroFinished()` 之後）。⚠️A17 **一監聽就一定要在關掉時呼叫 `NotifyRulesIntroClosed()`** |
+| ~~`event Action OnRulesIntroRequested`~~（✅ A21 已刪除） | （舊）**C 顯示第三階段規則介紹視窗**（B 呼叫 `NotifyBossIntroFinished()` 之後）。⚠️A17 **一監聽就一定要在關掉時呼叫 `NotifyRulesIntroClosed()`** |
 | `event Action OnBossFightStarted` | 規則視窗關掉，BOSS 戰正式開始（緊接著 `BossController.StartFight()`） |
 | `event Action OnEndingRequested` | BOSS 被打倒 → **B 播結局動畫**（遺言對話、綠色無煙城市）。🆕A14 **只要有人監聽，PhaseManager 就會等 `NotifyEndingFinished()` 才結算；沒有人監聽時直接勝利結算**（B17 接上之前） |
 
@@ -416,8 +416,8 @@ public interface IQteInteractable : IInteractable {
 | `void ReportHelpRefused(int index)` | B 的 Director | 事件二、三按「拒絕」（可以重複拒絕；事件一呼叫會被忽略） |
 | 🆕A15 `void NotifyRefusalNpcLineFinished()` | B 的跟隨 NPC | 拒絕台詞講完 → PhaseManager 顯示警告文字（Toast）。只在拒絕中、等台詞時有效 |
 | `void ReportEventCompleted(int index)` | B 的 Director | 給完道具、傳送回街道之後（要先接受過） |
-| `void NotifyBossIntroFinished()` | B 的 BOSS 登場演出 | 登場動畫播完 → `OnRulesIntroRequested`。只在第三階段登場中有效 |
-| `void NotifyRulesIntroClosed()` | C 的 RulesIntroWindow | 玩家點擊關掉視窗 → `OnBossFightStarted` → `BossController.StartFight()`。只在規則視窗顯示中有效 |
+| `void NotifyBossIntroFinished()` | B 的 BOSS 登場演出 | 登場動畫播完 → 直接開戰（`OnBossFightStarted`，A27）。只在第三階段登場中有效 |
+| ~~`void NotifyRulesIntroClosed()`~~（✅ A21 已刪除） | （舊）C 的 RulesIntroWindow | 玩家點擊關掉視窗 → `OnBossFightStarted` → `BossController.StartFight()`。只在規則視窗顯示中有效 |
 | `void NotifyEndingFinished()` | B 的結局演出 | 結局動畫播完 → 勝利結算（Ending 階段才有效） |
 | `void EnterPhase3()` | 【只給 A 的 TreasureChest】 | 寶箱打開（第二階段、拿到藏寶圖後才有效，只有第一次有效） |
 | 🆕A17 `bool DevPrepareTreasureChest()` | 【只給 A 的 DevTools】 | 補齊開寶箱條件（淨化 600、藏寶圖），只在第一、二階段有效；之後 DevTools 呼叫 `TreasureChest.Interact()` |
@@ -1196,7 +1196,7 @@ public class ScoreSettings : ScriptableObject {
 |---|---|---|
 | A15「拒絕時煙霧範圍擴大」 | 早就沒有做（A15 改成全城 +2＋補生成）。`PhaseManager.RefusalSmokeMultiplier`（固定 1）、🆕A25 `SmokeSource.RefusalMultiplier`、`SmokeSource.SetRefusalState(bool, float)` **⚠️Obsolete**（改用 `SetRefusalState(bool)`）；`SmokeSource` 的 key 倍率、`OnRadiusChanged` **保留**（之後可能用） | A22、A25 標記；I7 刪除 |
 | 空檔 40 秒 | ✅A24 改 20 秒＋清完提前。欄位改名 `_storyGapSeconds`，場景舊值自動忽略，**不用改場景**（C 的 C10HUDTest、C13MiniMapTest 裡的欄位名稱字串已由 A 代改）| A24 |
-| `PhaseManager.OnRulesIntroRequested`、`NotifyRulesIntroClosed()` | **⚠️Obsolete**：A27 起不觸發／沒有作用 | A22 標記；C23 刪除 RulesIntroWindow 與 C13MiniMapTest、BossHealthBar 裡的引用之後，A 在 I5 刪除 |
+| `PhaseManager.OnRulesIntroRequested`、`NotifyRulesIntroClosed()` | **已刪除** | ✅ A21 刪除（RulesIntroWindow、C13MiniMapTest 同時刪除）|
 | `RulesIntroWindow`（C） | 刪除 | ✅ A21（A 代做，選單 `Tools/Smokee/A21 - 清理舊 UI`）|
 | `BossState.Intro` 的說明「登場動畫＋規則視窗」 | 改成「登場動畫」，列舉值不變 | A22 |
 | 舊的開場選擇 `C2OpeningDialog`（C） | 改用 ChoiceUI | ✅ A21 刪除（PrologueSequence 備援一起拿掉）|
