@@ -1,6 +1,6 @@
 # INTERFACES.md — 共用介面規格（3.0／第三次檢核）
 
-> 更新日期：**2026-12-12（I5：第 25 節依 B 的實作定案、故事三取消菸怪、刪除 `MonsterSize.Large`）**；2026-12-11（A28：打擊回饋 HitFeedback／CameraShake、OnHitResolved 開始觸發、HitInfo.Source）**；2026-12-09（A26：數字鍵 1／2／3 使用道具；A27：BOSS 登場流程改版、重新挑戰可跳過登場）；3.0 版本 2026-12-07（A22）。依據 **`docs/GDD_3.0.pdf`**（舊的 GDD_v3.1 已作廢，移到 `docs/archive/`）與 `docs/DECISIONS.md`。
+> 更新日期：**2026-12-12（A18：結算資料定案——頭銜、總分整數、失敗總分記 0、`CanRetryFromPhase3` 第三階段失敗為 true、`ScoreSettings`）**；2026-12-12（I5：第 25 節依 B 的實作定案、故事三取消菸怪、刪除 `MonsterSize.Large`）**；2026-12-11（A28：打擊回饋 HitFeedback／CameraShake、OnHitResolved 開始觸發、HitInfo.Source）**；2026-12-09（A26：數字鍵 1／2／3 使用道具；A27：BOSS 登場流程改版、重新挑戰可跳過登場）；3.0 版本 2026-12-07（A22）。依據 **`docs/GDD_3.0.pdf`**（舊的 GDD_v3.1 已作廢，移到 `docs/archive/`）與 `docs/DECISIONS.md`。
 > 三人（以及三種 AI 工具）都必須照這份的名稱與參數寫程式。
 > **要改這份文件，先在群組講，由 A 更新並合併進 develop。**
 > C 使用 ChatGPT 時，每次請把這份文件（或相關段落）上傳／貼給 ChatGPT。
@@ -92,16 +92,16 @@ public enum ItemUseResult {
 /// 結算結果，由 ScoreCalculator 產生，ResultUI（C）讀取
 public struct ScoreResult {
     public bool   IsWin;
-    public float  RemainingHp;        // 結算時 HP（勝利：打倒 BOSS 那一刻的 HP）
+    public float  RemainingHp;        // 計分用的 HP（勝利：打倒 BOSS 那一刻的 HP；失敗：當下 HP，正常是 0）
     public float  ClearTimeSeconds;   // 用時（秒）。意思從「花費秒數」變成「用時」，名稱不變
     // （A11 已刪除 RemainingSeconds）
     public float  SmokeSeconds;       // 待在煙霧裡的秒數（保留，C 可以決定要不要顯示）
     public float  HpScore;            // 0–100
-    public float  TimeScore;          // 0–100（用時分）
-    public float  TotalScore;         // 0–100
-    public string Grade;              // "S" "A" "B" "C" "D"
-    public string Title;              // 🆕 頭銜（A18 才填，之前是空字串）
-    public bool   CanRetryFromPhase3; // 🆕 失敗而且是在第三階段失敗 → ResultUI 顯示「從第三階段重新挑戰」（A19 之前固定 false）
+    public float  TimeScore;          // 0–100（用時分，整數；失敗 0）
+    public float  TotalScore;         // ✅A18 0–100，四捨五入到整數；失敗記 0（結算畫面顯示「—」）
+    public string Grade;              // "S" "A" "B" "C" "D"（失敗固定 "D"）
+    public string Title;              // ✅A18 頭銜：S 無菸守護者、A 清淨行動派、B 街頭淨化員、C 菸霧見習生、D 還在咳嗽中、失敗 被菸霧吞沒
+    public bool   CanRetryFromPhase3; // ✅A18 失敗而且結束時在第三階段 → true（ResultUI 顯示「從第三階段重新挑戰」；A19 完成前按了只印警告）
     public GamePhase EndPhase;        // 🆕 結束時在哪個階段
 }
 ```
@@ -153,7 +153,7 @@ public struct HitInfo {
 // 改變
 public enum MonsterGroup { Tutorial, Phase1, EventGap, StoryEvent, Refusal }  // 🆕3.0 Refusal：拒絕期間補生成的菸怪（淨化 0、不算空檔清怪）
 ```
-- `ScoreResult.Title` 已存在（A18 填頭銜），不用改。
+- `ScoreResult.Title` ✅A18 已填頭銜。結算資料的完整規則見第 16 節。
 - `DamageSource.SmokeCannon` 保留不用。
 
 ---
@@ -294,7 +294,7 @@ public interface IQteInteractable : IInteractable {
 | `event Action<ScoreResult> OnGameEnded` | 勝利（結局動畫播完）或失敗（HP 歸零） |
 | `void RestartToOpening()` | **C 的暫停選單／結算畫面「重新開始」呼叫** → 清除第三階段快照、重新載入 GameScene，回到開場選擇 |
 | `void ReturnToMainMenu()` | **C 的暫停選單「返回主選單」呼叫** → 清除第三階段快照、載入 MainMenu |
-| `bool CanRetryFromPhase3 { get; }` | 結算時是否可以從第三階段重新挑戰（**A19 之前固定 false**） |
+| `bool CanRetryFromPhase3 { get; }` | ✅A18 結算時是否可以從第三階段重新挑戰：失敗、而且結束時在第三階段才是 true；遊戲沒結束時 false。和 `LastResult.CanRetryFromPhase3` 相同（A19 完成前按鈕只會印警告） |
 | `void RetryFromPhase3()` | **C 的結算畫面按鈕呼叫**（A19 完成）。流程見第 22 節 |
 | `event Action OnPhase3Retry` | （A19）從第三階段起點開始時。意思見第 22 節 |
 | `void FinishWithVictory()` | 【只給 PhaseManager 用】結局動畫結束 → 勝利結算（BOSS 沒被打倒時無效） |
@@ -302,7 +302,7 @@ public interface IQteInteractable : IInteractable {
 | `void ResetRunForPhase1()` | 【只給 PhaseManager 用】教學結束 → 用時、HP、暴露值、淨化重設 ⇒ `OnRunReset` |
 
 - Esc 仍由 GameManager 讀。**B、C 不要自己 `SceneManager.LoadScene`**，一律呼叫上面兩個方法。
-- 開發者用：`DevMode`、`DevForceEnd(bool)`、🆕A11 `DevSetPurification(int)`；Inspector 🆕A11 `devAutoStart`（Off／Tutorial／Phase1，取代舊的 autoStartRound；場景有 RouteManager 時忽略）。
+- 開發者用：`DevMode`、`DevForceEnd(bool)`、🆕A11 `DevSetPurification(int)`、🆕A18 `ScoreResult DevPreviewVictoryScore()`（若現在勝利的預估，不改狀態）、🆕A18 `static string FormatResult(ScoreResult)`（一行文字，Console 用）；Inspector 🆕A18 `scoreSettings`（留空 = 預設值）；Inspector 🆕A11 `devAutoStart`（Off／Tutorial／Phase1，取代舊的 autoStartRound；場景有 RouteManager 時忽略）。
 - ⚠️Obsolete `RemainingTime`：**暫時回傳用時**（讓 C 的舊 HUD 顯示往上數的時間），C10 改讀 `ElapsedTime` 後刪除。
 - A11 已刪除：`RoundDuration`、`OnFinalMinute`、`StartRound()`、`DevSetRemainingTime()`。
 
@@ -329,7 +329,7 @@ public interface IQteInteractable : IInteractable {
 - **故事完成制（A24）**：`ReportEventCompleted(n)` → `GameManager.AddPurification(100, StoryCompleted)`（Inspector `_storyCompletedUnits` = 100）→ 再開始空檔或給藏寶圖。
 - 淨化總和檢查改成：第一階段 5 × 40 ＋ 空檔 4 × 25 ＋ 故事 3 × 100 = **600**。`GetMonsterUnits(StoryEvent, …)` 一律回傳 **0**（🆕I5：故事三阿公身旁的菸怪也取消，三段故事都沒有菸怪，DECISIONS 3.0-D33）；🆕3.0 `GetMonsterUnits(Refusal, …)` = 0。
 - **空檔 20 秒**（`_eventGapSeconds` 40 → 20）；**清完提前**：`NotifyEventGapMonstersCleared()`（已存在，B 的 SmokeMonsterSpawner 在「這次空檔生成的 2 隻都被打倒」時呼叫）→ 立刻結束空檔、下一位 NPC 求救。空檔外呼叫會被忽略。
-- **取消規則介紹視窗（✅A27）**：登場演出結束 → 直接開戰。`OnRulesIntroRequested` 不再觸發；`NotifyRulesIntroClosed()` 沒有作用，只印一行 Log（見舊介面表）。`OnBossFightStarted` **每場只觸發一次**（重複回報會被忽略）。
+- **取消規則介紹視窗（✅A27）**：登場演出結束 → 直接開戰。`OnRulesIntroRequested`、`NotifyRulesIntroClosed()` 已在 **A21 刪除**。`OnBossFightStarted` **每場只觸發一次**（重複回報會被忽略）。
 - **缺少的部分自動跳過（✅A27）**：沒有人監聽 `OnBossIntroRequested`（B16 接上前）→ Console 印「（BOSS 登場動畫 B16 尚未接上，已跳過）」並直接開戰；沒有人監聽 `ItemRewards.OnItemPresentRequested`（C19 接上前）→ 印「（道具取得畫面 C19 尚未接上，已跳過）」並直接往下。
 - **重新挑戰時登場可以跳過（✅A27，DECISIONS 3.0-D17）**：重新挑戰照樣播登場動畫，但右下角顯示「按左鍵跳過」；第一次進入第三階段不能跳過。A 的 PhaseManager 讀左鍵（暫停選單開著時不算），跳過後鎖住操作一幀（key `"BossIntroSkip"`），避免這一下左鍵變成攻擊。A19 進入第三階段時呼叫 `StartPhase3(isRetry: true)`（private，A19 在 PhaseManager 內呼叫）。
 - 拒絕只在故事二、三（index 1、2）：`ReportHelpRefused(0)` 照舊忽略。故事一的選項 B **B 不要呼叫** `ReportHelpRefused`（DECISIONS 3.0-R2）。
@@ -357,7 +357,7 @@ public interface IQteInteractable : IInteractable {
 | `OnBossIntroRequested` | 不變：B16 登場動畫，**一監聽就一定要呼叫 `NotifyBossIntroFinished()`**（被玩家跳過時除外）。重新挑戰也會發出（可跳過） |
 | 🆕A27 `OnBossIntroSkipped`、`OnBossIntroSkipHintChanged(bool)` | 見上方「新增成員」：B16 聽跳過、C 顯示「按左鍵跳過」 |
 | `OnBossFightStarted` | 🆕3.0 意思改成「登場動畫結束、**直接開戰**」。**C 的 HotbarUI 滑入**、BossHintDirector 開始計時 |
-| ⚠️Obsolete `OnRulesIntroRequested` | 不再觸發 |
+| ~~`OnRulesIntroRequested`~~ | ✅ A21 已刪除 |
 | `OnPhaseChanged(Phase3)` | 🆕3.0 **C 的 BOSS 血條改聽這個顯示**（GDD 8.2：登場動畫第 1 步就亮出血條）。不要聽 `OnBossIntroRequested`（一聽就要負責回報） |
 
 > A22 狀態：新增成員已可用。✅A24：故事完成 +100、空檔 20 秒＋清完提前、類別制已生效。✅A27：取消規則視窗、缺少的步驟自動跳過、重新挑戰可跳過登場（A19 接上重新挑戰後才會出現）。
@@ -403,7 +403,7 @@ public interface IQteInteractable : IInteractable {
 | 🆕A15 `event Action<int, string> OnRefusalNpcLine` | 參數：事件編號、台詞。拒絕當下（**含再拒絕一次**）→ **B 讓跟著玩家的 NPC 說這句**，講完呼叫 `NotifyRefusalNpcLineFinished()`。⚠️ **一監聽就一定要回報**，不然警告文字不會出現；沒有人監聽時 PhaseManager 自己用 Toast 顯示台詞，3 秒後接著顯示警告 |
 | `event Action OnTreasureMapObtained` | 小地圖顯示寶箱（C）、寶箱發光（B 可選） |
 | `event Action OnBossIntroRequested` | **B 播 BOSS 登場動畫**（大煙怪衝上天、吸菸者散開）；進入第三階段時發出，重新挑戰時也會再發一次。⚠️A17 **一監聽就一定要呼叫 `NotifyBossIntroFinished()`** |
-| `event Action OnRulesIntroRequested` | **C 顯示第三階段規則介紹視窗**（B 呼叫 `NotifyBossIntroFinished()` 之後）。⚠️A17 **一監聽就一定要在關掉時呼叫 `NotifyRulesIntroClosed()`** |
+| ~~`event Action OnRulesIntroRequested`~~（✅ A21 已刪除） | （舊）**C 顯示第三階段規則介紹視窗**（B 呼叫 `NotifyBossIntroFinished()` 之後）。⚠️A17 **一監聽就一定要在關掉時呼叫 `NotifyRulesIntroClosed()`** |
 | `event Action OnBossFightStarted` | 規則視窗關掉，BOSS 戰正式開始（緊接著 `BossController.StartFight()`） |
 | `event Action OnEndingRequested` | BOSS 被打倒 → **B 播結局動畫**（遺言對話、綠色無煙城市）。🆕A14 **只要有人監聽，PhaseManager 就會等 `NotifyEndingFinished()` 才結算；沒有人監聽時直接勝利結算**（B17 接上之前） |
 
@@ -416,12 +416,12 @@ public interface IQteInteractable : IInteractable {
 | `void ReportHelpRefused(int index)` | B 的 Director | 事件二、三按「拒絕」（可以重複拒絕；事件一呼叫會被忽略） |
 | 🆕A15 `void NotifyRefusalNpcLineFinished()` | B 的跟隨 NPC | 拒絕台詞講完 → PhaseManager 顯示警告文字（Toast）。只在拒絕中、等台詞時有效 |
 | `void ReportEventCompleted(int index)` | B 的 Director | 給完道具、傳送回街道之後（要先接受過） |
-| `void NotifyBossIntroFinished()` | B 的 BOSS 登場演出 | 登場動畫播完 → `OnRulesIntroRequested`。只在第三階段登場中有效 |
-| `void NotifyRulesIntroClosed()` | C 的 RulesIntroWindow | 玩家點擊關掉視窗 → `OnBossFightStarted` → `BossController.StartFight()`。只在規則視窗顯示中有效 |
+| `void NotifyBossIntroFinished()` | B 的 BOSS 登場演出 | 登場動畫播完 → 直接開戰（`OnBossFightStarted`，A27）。只在第三階段登場中有效 |
+| ~~`void NotifyRulesIntroClosed()`~~（✅ A21 已刪除） | （舊）C 的 RulesIntroWindow | 玩家點擊關掉視窗 → `OnBossFightStarted` → `BossController.StartFight()`。只在規則視窗顯示中有效 |
 | `void NotifyEndingFinished()` | B 的結局演出 | 結局動畫播完 → 勝利結算（Ending 階段才有效） |
 | `void EnterPhase3()` | 【只給 A 的 TreasureChest】 | 寶箱打開（第二階段、拿到藏寶圖後才有效，只有第一次有效） |
 | 🆕A17 `bool DevPrepareTreasureChest()` | 【只給 A 的 DevTools】 | 補齊開寶箱條件（淨化 600、藏寶圖），只在第一、二階段有效；之後 DevTools 呼叫 `TreasureChest.Interact()` |
-| `void DevJumpToPhase3()` / `void DevSetEventGapRemaining(float)` / 🆕A14 `void DevStartBossFight()` / 🆕A15 `void DevSetRefusal(bool)` | 【只給 A 的 DevTools】 | 開發者快捷鍵（`DevStartBossFight`：跳過登場與規則視窗，直接開始 BOSS 戰；`DevSetRefusal`：不檢查事件順序，直接開始／結束拒絕狀態，效果和真的拒絕相同，第三階段以前有效） |
+| `void DevJumpToPhase3()` / `void DevSetEventGapRemaining(float)` / 🆕A14 `void DevStartBossFight()` / 🆕A15 `void DevSetRefusal(bool)` / 🆕A21 `void DevJumpToStory(int)` | 【只給 A 的 DevTools】 | 開發者快捷鍵（`DevStartBossFight`：跳過登場與規則視窗，直接開始 BOSS 戰；`DevSetRefusal`：不檢查事件順序，直接開始／結束拒絕狀態，效果和真的拒絕相同，第三階段以前有效；`DevJumpToStory`（A21，DevHotkeys Shift＋7／8／9）：跳到故事 0/1/2，走正式的 `OnStoryEventRequested` 流程，第一階段會直接切到第二階段、空檔會結束、拒絕會先結束，淨化值不補，故事進行中不能跳。**B 的 StoryEventDirector 不再自己讀 7／8／9，也不再呼叫 `DevSetRefusal`**） |
 
 - 編號不對、順序不對（例如還沒接受就完成、空檔中回報）的呼叫會被忽略並在 Console 印黃色警告。
 
@@ -693,6 +693,7 @@ public static class ItemRewards {
 | 噴霧冷卻轉圈 | `PlayerEffects.SprayCooldownRemaining / SprayCooldown` |
 | [2] 附近有煙霧區 → 微亮 | `PlayerEffects.NearbySmokeZoneCount > 0` |
 | [1] HP < 60% → 綠光 | `PlayerHealth.CurrentHp / MaxHp`、`OnHpChanged`（60% 放 HotbarUI 的 Inspector） |
+| 🆕A21 目前滾輪選到的格子 → 黃色外框＋放大 1.08 倍 | `Inventory.SelectedItem`（C；顏色放 HotbarUI 的 `SelectedOutlineColor`） |
 | 用成功／沒用成功（附原因文字） | `PlayerEffects.OnItemUsed(type)`／`OnItemUseRejected(type, result, reason)` |
 
 #### `ItemRewards`（擁有者：A）新增
@@ -916,20 +917,37 @@ public static class ClearableSmoke {
 
 ---
 
-## 16. `ScoreCalculator` `Scripts/Core/ScoreCalculator.cs`（擁有者：A，A11 用時分、A18 頭銜）
+## 16. `ScoreCalculator` `Scripts/Core/ScoreCalculator.cs`（擁有者：A，A11 用時分、✅A18 頭銜與結算資料）
 
 ```csharp
 public static class ScoreCalculator {
-    // 🆕
+    // 用預設數值（= ScoreSettings 的預設值）
     public static ScoreResult Calculate(bool isWin, float hp, float maxHp,
                                         float elapsedSeconds, float smokeSeconds);
-    // （A11 已刪除舊版 6 個參數的 Calculate）
+    // 🆕A18 指定數值設定；settings 為 null 時用預設值
+    public static ScoreResult Calculate(bool isWin, float hp, float maxHp,
+                                        float elapsedSeconds, float smokeSeconds, ScoreSettings settings);
+}
+
+// 🆕A18 Scripts/Core/ScoreSettings.cs（ScriptableObject，Create → Smokee → Score Settings）
+public class ScoreSettings : ScriptableObject {
+    float HpWeight; float TimeWeight;                                   // 0.6／0.4
+    float FullScoreSeconds; float PenaltyStepSeconds; float PenaltyPerStep; // 480／30／10
+    int GradeSMin; int GradeAMin; int GradeBMin; int GradeCMin;         // 90／80／70／60
+    string GetTitle(bool isWin, string grade);                         // 頭銜文字（Inspector 可改）
 }
 ```
-- 總分 = 血量分 × 0.6 + 用時分 × 0.4。
+- **ScoreCalculator 不讀計時器、不讀 PlayerHealth**：用時與計分用的 HP 一律由呼叫的人傳入。目前由 GameManager 結算時傳入本次的用時與 HP（勝利 = 打倒 BOSS 那一刻的 HP）；**A19** 改傳跨重新挑戰累計的用時、最後一次打倒 BOSS 時的 HP。`CanRetryFromPhase3`、`EndPhase` 由 GameManager 填。
+- GameManager Inspector 的 `scoreSettings` 留空 = 用預設值（不用改場景也能運作）；A20 調數值時建立設定檔並拖進去。
+- 總分 = 血量分 × 0.6 + 用時分 × 0.4，**四捨五入到整數（.5 進位）後再評等第**（A18，例：89.8 → 90 → S；89.44 → 89 → A）。
+- 血量分 = HP ÷ 最大 HP × 100（不四捨五入）。
 - 用時分（A11 決定）：≤ 480 秒 100；超過的部分**依秒數比例扣**：100 − 超過秒數 ÷ 30 × 10，**四捨五入到整數（剛好 .5 一律進位）**，最低 0；失敗局 0。
   例：8:01 → 100、8:05 → 98、8:15 → 95、8:16.5 → 95、8:29 → 90、10:00 → 60、12:58 → 1、12:59 → 0。
-- 測試：Unity 選單 `Tools/Dev/Run Score Checks`（14 個案例）。
+- 等第：S ≥ 90、A ≥ 80、B ≥ 70、C ≥ 60、D < 60（**剛好在門檻上 = 拿到該等第**）。
+- 失敗（A18 決定）：用時分 0、**總分記 0**、等第 D、頭銜「被菸霧吞沒」；**C 的結算畫面總分顯示「—」**（看 `IsWin`）。第一二階段失敗與第三階段失敗分數規則相同，只差 `CanRetryFromPhase3`。
+- 結算資料怎麼交給 C14：`GameManager.OnGameEnded(ScoreResult)`（遊戲結束時一次），錯過事件時讀 `GameManager.LastResult`（`State == Ended`）。結算時用時已停止（狀態 Ended 不再累加）。
+- C14 顯示：勝敗、用時、剩餘血量、總分（失敗「—」）、等第、頭銜；`CanRetryFromPhase3` 為 true 顯示「從第三階段重新挑戰」；勝利後可前往 Credit（GDD 10.6）。
+- 測試：Unity 選單 `Tools/Dev/Run Score Checks`（23 個案例，含頭銜、門檻、小數四捨五入、失敗）。開發者鍵 **N 直接勝利結算、M 讓 HP 歸零（正式失敗流程）**；DevOverlay 顯示「若現在勝利」的預估總分與等第。
 
 ---
 
@@ -1014,12 +1032,12 @@ public static class ScoreCalculator {
 ### 🆕 `DialogueData` `Scripts/UI/DialogueData.cs`（ScriptableObject，擁有者：C，C11）
 - `List<DialogueLine> Lines`。開場路人、三個事件、道具交付（含真實用途與「實際用藥應經醫療專業人員評估」）、BOSS 遺言。
 
-### 🆕 `HelpPromptUI`（擁有者：C，C9）
+### 🆕 `HelpPromptUI`（擁有者：C，C9）— ✅ A21 已刪除（以下為舊紀錄）
 - `static HelpPromptUI Instance`；`void Show(string question, Action onAccept, Action onRefuse)`；`bool IsShowing`。
 - 顯示期間 `SetControlLock("HelpPrompt", true)`、`SetTimerPaused("HelpPrompt", true)`。
 - 「按 E」提示：監聽 `PlayerInteractor.OnFocusChanged`，顯示 `InteractPrompt`（現在 HUD 已有，C9 可以搬過來或沿用）。
 
-### 🆕 `RulesIntroWindow`（擁有者：C，C12）— ⚠️3.0 取消，C23 刪除；A27 起不會再收到事件
+### 🆕 `RulesIntroWindow`（擁有者：C，C12）— ✅ A21 已刪除（以下為舊紀錄）
 - （舊）監聽 `PhaseManager.OnRulesIntroRequested` → 顯示（道具用途、E 鍵捏熄與 QTE、如何攻擊 BOSS；不寫真實用途）→ 點擊 → `PhaseManager.NotifyRulesIntroClosed()`。
 - 顯示期間 `SetControlLock("RulesIntro", true)`、`SetTimerPaused("RulesIntro", true)`。
 
@@ -1178,11 +1196,11 @@ public static class ScoreCalculator {
 |---|---|---|
 | A15「拒絕時煙霧範圍擴大」 | 早就沒有做（A15 改成全城 +2＋補生成）。`PhaseManager.RefusalSmokeMultiplier`（固定 1）、🆕A25 `SmokeSource.RefusalMultiplier`、`SmokeSource.SetRefusalState(bool, float)` **⚠️Obsolete**（改用 `SetRefusalState(bool)`）；`SmokeSource` 的 key 倍率、`OnRadiusChanged` **保留**（之後可能用） | A22、A25 標記；I7 刪除 |
 | 空檔 40 秒 | ✅A24 改 20 秒＋清完提前。欄位改名 `_storyGapSeconds`，場景舊值自動忽略，**不用改場景**（C 的 C10HUDTest、C13MiniMapTest 裡的欄位名稱字串已由 A 代改）| A24 |
-| `PhaseManager.OnRulesIntroRequested`、`NotifyRulesIntroClosed()` | **⚠️Obsolete**：A27 起不觸發／沒有作用 | A22 標記；C23 刪除 RulesIntroWindow 與 C13MiniMapTest、BossHealthBar 裡的引用之後，A 在 I5 刪除 |
-| `RulesIntroWindow`（C） | 刪除 | C23（Unity Project 視窗） |
+| `PhaseManager.OnRulesIntroRequested`、`NotifyRulesIntroClosed()` | **已刪除** | ✅ A21 刪除（RulesIntroWindow、C13MiniMapTest 同時刪除）|
+| `RulesIntroWindow`（C） | 刪除 | ✅ A21（A 代做，選單 `Tools/Smokee/A21 - 清理舊 UI`）|
 | `BossState.Intro` 的說明「登場動畫＋規則視窗」 | 改成「登場動畫」，列舉值不變 | A22 |
-| 舊的開場選擇 `C2OpeningDialog`（C） | 改用 ChoiceUI | C18 刪除（B18 接上之後）|
-| `HelpPromptUI`（C） | 故事改用 ChoiceUI 後不用 | B21–B23 改完後 C 刪除（I5 確認）|
+| 舊的開場選擇 `C2OpeningDialog`（C） | 改用 ChoiceUI | ✅ A21 刪除（PrologueSequence 備援一起拿掉）|
+| `HelpPromptUI`（C） | 故事改用 ChoiceUI 後不用 | ✅ A21 刪除 |
 | StoryEvent 舊流程（`StoryEventDirector` 的硬寫流程、`SimpleStoryNPC`、`StoryLocationController`、故事編號 1–3、舊 `Input.GetKeyDown`）| 改成步驟序列（第 25 節） | B20（B 的檔案，A 不標記）|
 | 故事一、二的菸怪；`GetMonsterUnits(StoryEvent)` 33／33／34 | StoryEvent 淨化改 0（✅A24）；配置移除 | B20（配置）|
 | `PhaseManager._storyEventMonsterUnits`（陣列）與其他菸怪淨化欄位 | ✅A24 搬到 GameManager（`_storyMonsterUnits` 等，單一值），PhaseManager 的舊值會被忽略 | — |
@@ -1194,7 +1212,7 @@ public static class ScoreCalculator {
 | `PlayerAttack.OnHit(IHittable, Vector3)` | 保留（新程式用 `OnHitResolved`）| — |
 | `SetTimerPaused` 等 | 保留、不 Obsolete（DECISIONS 3.0-D8）| — |
 | `TaskHint` 的「第三階段才能使用」 | 文字改「此道具將於第三階段使用」 | ✅A26 |
-| B `BossVisualFeedback` 的階段 Toast | 改由 BossHintDirector | B（I5 時確認）|
+| B `BossVisualFeedback` 的階段 Toast | 改由 BossHintDirector | ✅ A21 已刪除（A 代改，照企劃書 8.3 不留「飛到空中」）|
 | 開發者鍵 1／2／3 | 改 Shift + 1／2／3 | A26 |
 | 第二次檢核留下的 ⚠️Obsolete（`RemainingTime`、`AddPurificationProgress`、`NotifyPlayerLeftAlley`、`AlleyExitTrigger`、`MonsterSize.Large`） | 先確認沒有人用，再刪 | ✅I5 已檢查：`MonsterSize.Large` 已刪；其他沒有人用（`NotifyPlayerLeftAlley` 只剩 A 的 `AlleyExitTrigger`，GameScene 沒掛），I7 刪 |
 
@@ -1259,8 +1277,9 @@ public static class ScoreCalculator {
 | 天上菸圈落地的煙霧區：時間／半徑 | 3／3【半徑暫定】 | BossAttack |
 | 物理攻擊：距離（水平）／間隔／傷害／預備時間 | 3／3／10／0.6【暫定】 | BossAttack |
 | QTE：距離／角度／次數／時間 | 2／90／5／2 | SmokerNPC |
-| 用時分：滿分時間／每 30 秒扣 10（依秒數比例、四捨五入到整數） | 480／30／10 | ScoreCalculator（static，用常數；A20 再決定要不要搬到 Inspector） |
-| 評分權重 | 0.6／0.4 | ScoreCalculator（常數） |
+| 用時分：滿分時間／每 30 秒扣 10（依秒數比例、四捨五入到整數） | 480／30／10 | 🆕A18 `ScoreSettings`（GameManager 的 `scoreSettings`；留空用預設值） |
+| 評分權重 | 0.6／0.4 | 🆕A18 `ScoreSettings` |
+| 等第門檻 S／A／B／C、頭銜文字 | 90／80／70／60、企劃書 11.5 | 🆕A18 `ScoreSettings` |
 
 ---
 
@@ -1714,10 +1733,10 @@ public static class GameSettings {
 ### 已存在、3.0 改變的 C 類別
 | 類別 | 3.0 |
 |---|---|
-| `RulesIntroWindow` | **C23 在 Unity 中刪除**（A27 起不會再收到事件） |
+| `RulesIntroWindow` | ✅ **A21 已刪除**（A27 起不會再收到事件） |
 | `BossHealthBar` | 改聽 `OnPhaseChanged(Phase3)` 顯示（不要聽 `OnRulesIntroRequested`）|
-| `C2OpeningDialog` | 改用 ChoiceUI；C18 在 Unity 中刪除（B18 的 PrologueSequence 接上 ChoiceUI 之後）|
-| `HelpPromptUI` | 故事改用 ChoiceUI 後不再使用；B21–B23 接完後由 C 刪除 |
+| `C2OpeningDialog` | 改用 ChoiceUI；✅ **A21 已刪除** |
+| `HelpPromptUI` | 故事改用 ChoiceUI 後不再使用；✅ **A21 已刪除** |
 | `Inventory` | 🆕3.0 監聽 `PlayerEffects.OnItemHotkeyPressed`；🆕3.0【待 C 確認】`SetCount(ItemType, int)`（A19 重新挑戰用，沿用 2.x） |
 | `HUD` | 任務名稱（例：《我們不是朋友嗎？》）：B 用 `TaskHint.SetTask("StoryEvent", …)`，HUD 不用改 |
 
@@ -1748,7 +1767,7 @@ public static class GameSettings {
 | `StoryEventDirector`、`StoryEventData`、`StoryTeleporter`（B20–B23） | 第 25 節；**不做 NpcFollowGuide**（DECISIONS 3.0-R3）|
 | `SmokeMonster`（B24、B27） | 🆕3.0 `Group`；拒絕時「打不動」；監聽 `PlayerAttack.OnHitResolved` 做閃白 0.1 秒、擊退 0.5 公尺、粒子 |
 | `SmokeMonsterSpawner` | 移除故事一、二的菸怪；🆕I5 故事三的菸怪也取消（3.0-D33）；空檔清完呼叫 `NotifyEventGapMonstersCleared()`（不算 Refusal） |
-| `BossVisualFeedback` | 自己跳的「降落了／飛到空中」Toast **改由 BossHintDirector 負責** → B 刪除這幾行（I5 時 A 列出確認）|
+| `BossVisualFeedback` | 自己跳的「降落了／飛到空中」Toast **改由 BossHintDirector 負責** → ✅ A21 已刪除（A 代改；只保留地面投影光圈）|
 | `SimpleStoryNPC`、`StoryLocationController` | 舊版 `Input.GetKeyDown(E)` 違反規則 → B20 改成 `IInteractable` |
 
 ---

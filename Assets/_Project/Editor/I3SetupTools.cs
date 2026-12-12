@@ -11,7 +11,7 @@ using UnityEngine.UI;
 /// 2. RefusalMonsterSpawner 拖入 SmokeMonster_Small.prefab
 /// 3. 放教學用的發光位置與教學菸怪（群組 I3_Tutorial），並拖進 TutorialManager 的欄位
 /// 重複執行會先刪掉舊的 I3_Tutorial 再重放。
-/// 「I3 - GameScene 放入 C 的 UI」：放入 C 的 7 個 UI Prefab（已有就不重複放），MiniMap 拖入吸菸室。
+/// 「I3 - GameScene 放入 C 的 UI」：放入 C 的 5 個 UI Prefab（已有就不重複放；A21 拿掉已刪除的 HelpPromptUI、RulesIntroWindow），MiniMap 拖入吸菸室。
 /// MiniMap 是獨立畫布放最上層；其餘 6 個是子畫布，放在 GameUI_Canvas 底下並填滿畫面。
 /// 「I3 - 背包改成三格快捷欄」：重新排 C 的 InventoryUI.prefab（下方正中間三格，組長決定的樣式）。
 /// 「I3 - 對話框加上大頭貼」：C 的 DialogueUI.prefab 左上角加大頭貼框、翻頁提示改成左鍵。
@@ -170,10 +170,10 @@ public static class I3SetupTools
     /// <summary>C 的 UI Prefab（每個都有自己的 Canvas，放在場景最上層）。</summary>
     private static readonly string[] CUiPrefabNames =
     {
-        "InventoryUI", "DialogueUI", "HelpPromptUI", "RulesIntroWindow", "QteBarUI", "BossHealthBar", "MiniMap",
+        "InventoryUI", "DialogueUI", "QteBarUI", "BossHealthBar", "MiniMap",
     };
 
-    /// <summary>選單：把 C 的 7 個 UI Prefab 放進 GameScene（已有就跳過），MiniMap 拖入吸菸室。</summary>
+    /// <summary>選單：把 C 的 5 個 UI Prefab 放進 GameScene（已有就跳過），MiniMap 拖入吸菸室。</summary>
     [MenuItem("Tools/Smokee/I3 - GameScene 放入 C 的 UI")]
     public static void PlaceCUiMenu()
     {

@@ -9,7 +9,7 @@ using UnityEngine.UI;
 /// <summary>
 /// 12/03 Demo 前的調整（A）。對「目前開啟的 GameScene」做以下事情（不會自動存檔，檢查後請自己按 Ctrl+S）：
 /// 1. BOSS 揮拳預備時間改 1.5 秒（Boss.prefab 與場景裡的 BOSS）
-/// 2. 把 Play 時調過的 UI 數值寫進場景（RulesIntroWindow、BossHealthBar、QteBarUI；只改場景，不改 C 的 Prefab 檔）
+/// 2. 把 Play 時調過的 UI 數值寫進場景（BossHealthBar、QteBarUI；A21 拿掉已刪除的 RulesIntroWindow；只改場景，不改 C 的 Prefab 檔）
 /// 3. _Managers 底下放 PhaseLighting（光線與霧）、AmbientPedestrians（路人）＋走動範圍
 /// 4. 在地圖外圍放房子、樹、草地（全部在 Backdrop 底下；重新執行會先刪掉舊的 Backdrop 再放）
 /// 場景的改動可以用 Ctrl+Z 一次復原；Boss.prefab 的改動不能 Ctrl+Z（要復原請把 Melee Windup 改回 0.6）。
@@ -67,7 +67,7 @@ public static class DemoPolishTools
         End();
     }
 
-    /// <summary>選單 2：把 Play 時調過的 UI 數值寫進場景（RulesIntroWindow、BossHealthBar、QteBarUI）。</summary>
+    /// <summary>選單 2：把 Play 時調過的 UI 數值寫進場景（BossHealthBar、QteBarUI）。</summary>
     [MenuItem("Tools/Smokee/A - 1203 調整 2：UI 數值")]
     public static void RunUiValues()
     {
@@ -183,15 +183,7 @@ public static class DemoPolishTools
 
     private static void ApplyUiValues()
     {
-        // RulesIntroWindow（12/03 第二次調整的數值）
-        SetPosSize("RulesIntroWindow/Panel/Card", new Vector2(3f, 11f), new Vector2(2937.313f, 1660.229f));
-        SetScale("RulesIntroWindow/Panel/Card", 0.47f);
-        SetOffsets("RulesIntroWindow/Panel/Card/Title", 0f, 7f, 0f, -7f);
-        SetText("RulesIntroWindow/Panel/Card/Title", 108.45f, true);
-        SetOffsets("RulesIntroWindow/Panel/Card/Rules", 725.2812f, -61.99f, -60.71881f, -53.99f);
-        SetText("RulesIntroWindow/Panel/Card/Rules", 49.9f, null);
-        SetOffsets("RulesIntroWindow/Panel/Card/StartBattle/Label", 0f, 0f, 0f, 0f);
-        SetText("RulesIntroWindow/Panel/Card/StartBattle/Label", 67.3f, true);
+        // A21：RulesIntroWindow 已刪除（3.0 取消規則視窗），原本的數值拿掉
 
         // BossHealthBar
         SetOffsets("BossHealthBar/Panel/Title", 0f, 10f, 0f, -10f);

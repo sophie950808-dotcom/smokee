@@ -25,6 +25,7 @@ public class DevHotkeys : MonoBehaviour
         "F9 扣 20 HP　F10 回 10 HP\n" +
         "Shift+1 淨化設為 60%　Shift+2 進入第三階段\n" +
         "Shift+3 直接打倒 BOSS（沒有 BOSS 時模擬）　4 模擬結局播完\n" +
+        "Shift+7／8／9 跳到故事一／二／三（走正式流程，淨化值不補；故事演出中不能跳）\n" +
         "（A26：沒按 Shift 的 1／2／3 是遊戲的道具鍵）\n" +
         "── 道具（A13）──\n" +
         "5 給予三種道具（ItemRewards.Grant）\n" +
@@ -38,6 +39,8 @@ public class DevHotkeys : MonoBehaviour
         "\\ 在玩家前方生成一隻菸怪\n" +
         "── 寶箱（A17）──\n" +
         "O 直接打開寶箱　P 淨化設為 59.9%（599）\n" +
+        "── 結算（A18）──\n" +
+        "N 直接勝利結算（用目前用時與 HP）　M 直接失敗結算（HP 歸零，走正式失敗流程）\n" +
         "── 中斷狀態（A23）──\n" +
         "I 測試中斷 A 開／關　U 測試中斷 B 開／關（任何狀態都可以按）\n" +
         "── 打擊回饋（A28）──\n" +
@@ -295,6 +298,34 @@ public class DevHotkeys : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// A18：M 讓 HP 歸零，走正式的失敗流程（PlayerHealth.OnDied → GameManager 結算），結算資料和真的失敗一樣。
+    /// 新手教學中照規則不會結算（TutorialManager 補滿）；無敵、中斷中 HP 不會變，會在 Console 提示。
+    /// </summary>
+    private void DevKillPlayer(GameManager gameManager)
+    {
+        PlayerHealth playerHealth = GetPlayerHealth();
+        if (playerHealth == null)
+        {
+            Debug.LogWarning("[DevHotkeys] M：找不到 PlayerHealth，改用 DevForceEnd(false) 直接失敗結算。", this);
+            gameManager.DevForceEnd(false);
+            return;
+        }
+        if (playerHealth.DevInvincible)
+        {
+            Debug.LogWarning("[DevHotkeys] M：玩家無敵中，HP 不會歸零。請先按 - 關掉無敵。", this);
+            return;
+        }
+        if (gameManager.IsInterrupted)
+        {
+            Debug.LogWarning("[DevHotkeys] M：目前是中斷狀態（對話、過場、結局動畫…），HP 不會變。請等中斷結束再按。", this);
+            return;
+        }
+
+        Debug.Log("[DevHotkeys] M：HP 歸零（走正式失敗流程）。", this);
+        playerHealth.TakeDamage(playerHealth.CurrentHp + 1f, DamageSource.Dev);
+    }
+
     /// <summary>A28：震動強度 1 → 0.5 → 0 → 1 循環。</summary>
     private void CycleShakeIntensity()
     {
@@ -348,6 +379,18 @@ public class DevHotkeys : MonoBehaviour
             }
             return;
         }
+        if (keyboard.nKey.wasPressedThisFrame)
+        {
+            // A18：直接勝利結算（不經過 BOSS 與結局；BOSS 已被打倒時用打倒那一刻的 HP）
+            Debug.Log("[DevHotkeys] N：直接勝利結算。", this);
+            gameManager.DevForceEnd(true);
+            return;
+        }
+        if (keyboard.mKey.wasPressedThisFrame)
+        {
+            DevKillPlayer(gameManager);
+            return;
+        }
         // A26：1／2／3 是遊戲的道具鍵，開發者鍵改成 Shift + 1／2／3（DECISIONS 3.0-D6）
         bool shiftHeld = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
 
@@ -368,6 +411,24 @@ public class DevHotkeys : MonoBehaviour
             {
                 Debug.Log("[DevHotkeys] 場景裡沒有 BOSS，改用模擬（直接呼叫 GameManager.NotifyBossDefeated）。", this);
                 gameManager.NotifyBossDefeated();
+            }
+            return;
+        }
+        // A21：Shift + 7／8／9 跳到故事一／二／三（取代 B 的 StoryEventDirector 原本沒判斷 devMode 的 7／8／9）。
+        // 放在道具鍵（7／8）和 BOSS 鍵（9）前面並直接 return，按住 Shift 時不會同時觸發它們。
+        if (shiftHeld && (keyboard.digit7Key.wasPressedThisFrame
+                          || keyboard.digit8Key.wasPressedThisFrame
+                          || keyboard.digit9Key.wasPressedThisFrame))
+        {
+            int storyIndex = keyboard.digit7Key.wasPressedThisFrame ? 0
+                : keyboard.digit8Key.wasPressedThisFrame ? 1 : 2;
+            if (phaseManager != null)
+            {
+                phaseManager.DevJumpToStory(storyIndex);
+            }
+            else
+            {
+                Debug.LogWarning("[DevHotkeys] 場景裡沒有 PhaseManager，Shift+7／8／9 無效。", this);
             }
             return;
         }

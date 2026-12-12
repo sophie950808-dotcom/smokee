@@ -36,10 +36,14 @@
 - 我的 UI 打開時用自己的 key 呼叫 GameManager.SetInterrupted(key, true)（和 SetTimerPaused 相同）與 PlayerController.SetControlLock(key, true)；key 名稱見 INTERFACES 第 23 節
 - （A23）面板開著的期間就是中斷期間時，可以改成在面板根物件掛 InterruptWhileActive（啟用就中斷、停用就解除，不用自己呼叫），但還是要自己呼叫 SetControlLock；同一個面板不要「掛元件」又「自己呼叫」。解除沒申請過的 key、同一個 key 中斷超過 60 秒，Console 會跳黃字
 - MiniGameHost 負責宣告中斷；小遊戲只用滑鼠，不要讀 E；找不到 Prefab 時立刻呼叫 onFinished
-- 標記 [Obsolete] 的東西（OnRulesIntroRequested、NotifyRulesIntroClosed、RefusalSmokeMultiplier 等）會出現黃色警告，不要自己刪 A 的程式；RulesIntroWindow 由我在 C23 刪除
-- （I5，2026-12-12）我還沒做完的刪除（在 Unity Project 視窗刪，.meta 一起）：RulesIntroWindow、C12BossUITest、C13MiniMapTest、Editor/C12BossUISetup；等 B 拿掉 PrologueSequence 的備援後再刪 C2OpeningDialog、C2OpeningDialogPreview；HelpPromptUI 已經沒有人用，也可以刪
+- 標記 [Obsolete] 的東西（RefusalSmokeMultiplier 等）會出現黃色警告，不要自己刪 A 的程式；OnRulesIntroRequested、NotifyRulesIntroClosed 與 RulesIntroWindow 已在 A21 刪除，不要再使用
+- ✅（A21，2026-12-12，A 經 A 同意代做）已刪除：C2OpeningDialog、C2OpeningDialogPreview、Editor/C2OpeningDialogSetup、RulesIntroWindow、C12BossUITest、Editor/C12BossUISetup、C13MiniMapTest、Editor/C13MiniMapSetup、HelpPromptUI、C9HelpPromptTest、C9TestInteractable、Editor/C9HelpPromptSetup，以及 3 個舊 Prefab；TestScene_C 的舊測試物件也拿掉了；C11DialogueSetup、C1826Setup 拿掉引用它們的幾行。**請先拉 develop 再改這些檔案，不要加回去**。另外 A 代改 HotbarUI：第三階段用滾輪選到的格子會有黃色外框並放大（`SelectedOutlineColor` 可調）
 - （I5）B 是用「反射」（執行時用名稱找方法）呼叫我的 ChoiceUI.Show、NarrationUI.Show、MiniGameHost.Play、MedicalRecordUI.Show、NpcStatusIcon.SetState。改這些方法的名稱或參數不會出現紅字，但 B 的故事會默默改用暫代畫面，所以改之前一定要先通知 B（INTERFACES 第 25 節 d0）
 - （I5）故事三取消阿公身旁的菸怪；轉小音量是 B 的空白鍵小遊戲，不是我的小遊戲
+- （A18，2026-12-12）結算資料已完成，C14 直接用：監聽 GameManager.OnGameEnded(ScoreResult)，錯過就讀 GameManager.LastResult（State == Ended）。ScoreResult：IsWin、ClearTimeSeconds（用時）、RemainingHp、TotalScore（整數）、Grade（S／A／B／C／D）、Title（頭銜，已填好，不要自己寫死）、CanRetryFromPhase3、EndPhase
+  - **失敗時總分要顯示「—」**（資料裡是 0，看 IsWin 判斷），等第 D、頭銜「被菸霧吞沒」
+  - CanRetryFromPhase3 只在第三階段失敗時是 true → 顯示「從第三階段重新挑戰」，按下呼叫 GameManager.RetryFromPhase3()（A19 完成前只會印警告）；第一二階段失敗只顯示「重新開始」
+  - 勝利後可以前往 Credit；每個等第可以有不同的結算畫面（看 Grade）
 以下是 2.x 時的說明（仍有效，除非和上面衝突）：
 - 用時：每幀讀 GameManager.Instance.ElapsedTime（不要再讀 RemainingTime）；淨化：PurificationProgress（0–100）、OnProgressChanged
 - 第三階段（BOSS 戰）淨化進度固定停在 60%，打倒 BOSS 才變 100%；BOSS 戰的回饋看 BOSS 血條。淨化里程碑：PhaseManager.OnPurificationMilestone（參數 20、60、100）
@@ -48,7 +52,7 @@
 - 暫停選單：GameManager.SetPaused(false)、RestartToOpening()、ReturnToMainMenu()（不要自己 LoadScene）；結算：OnGameEnded、ScoreResult.CanRetryFromPhase3、RetryFromPhase3()、OnPhase3Retry
 - 對話框、視窗打開時：PlayerController.SetControlLock("自己的 key", true)、GameManager.SetTimerPaused("自己的 key", true)，關閉時改 false
 - DialogueUI.Show(lines, onFinished)、DialogueData（台詞資料）、DialogueLine（GameTypes 裡）；對話用滑鼠左鍵或空白鍵翻頁
-- HelpPromptUI.Show(question, onAccept, onRefuse)；「按 E」提示：PlayerInteractor.OnFocusChanged
+- （HelpPromptUI 已在 A21 刪除）「按 E」提示：PlayerInteractor.OnFocusChanged
 - （3.0 已取消，C23 刪除）RulesIntroWindow：監聽 PhaseManager.OnRulesIntroRequested，點擊後呼叫 PhaseManager.NotifyRulesIntroClosed()（A14 已串接：關掉後 BOSS 戰開始）。（A17：還沒有人監聽時 A 會自動跳過視窗；一旦監聽就一定要在關掉時呼叫 NotifyRulesIntroClosed()，否則 BOSS 戰不會開始）規則視窗內容提醒：菸炮已取消，BOSS 在地面和天上都吐菸圈（天上的菸圈落地會留下煙霧區），口嚼錠可清除 15 公尺內的煙霧區（不能清除菸圈）。（A16-1）BOSS 開打先在天上，天上 12 秒、地面 8 秒輪流；BOSS 在天上時近戰打不到，只能用噴霧
 - QteBarUI：監聽 SmokerNPC.OnQteStarted／OnQteProgress(NPC, 已按幾下, 總共幾下)／OnQteEnded(NPC, 是否成功)（A16-2 完成），剩餘時間每幀讀 SmokerNPC.ActiveQte 的 QteTimeRemaining、QteDuration（沒有每幀的事件）。QTE 失敗（超時、離開範圍）後玩家可以馬上重試，會再觸發一次 OnQteStarted
 - BossHealthBar：（3.0 改成 PhaseManager.OnPhaseChanged(Phase3) 顯示）BossHealth.OnBossHpChanged(目前, 最大) 更新、BossHealth.OnBossDefeated 隱藏（A14 已完成，BOSS 最大血量 150；回血也會觸發 OnBossHpChanged；A16-1 起 BOSS 每 1 秒自動回血一次，血條會往回漲）

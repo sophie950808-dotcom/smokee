@@ -60,12 +60,10 @@ public static class I4SetupTools
     {
         (typeof(InventoryUI), "InventoryUI", true),
         (typeof(DialogueUI), "DialogueUI", true),
-        (typeof(HelpPromptUI), "HelpPromptUI", true),
-        (typeof(RulesIntroWindow), "RulesIntroWindow", true),
+        // A21：HelpPromptUI、RulesIntroWindow、C2OpeningDialog 已刪除，從清單拿掉
         (typeof(QteBarUI), "QteBarUI", true),
         (typeof(BossHealthBar), "BossHealthBar", true),
         (typeof(ExposureWarning), "ExposureWarningText", true),
-        (typeof(C2OpeningDialog), "C2OpeningDialog", true),
         (typeof(HUD), "HUD", false),
         (typeof(ResultUI), "ResultScreen", false),
         (typeof(MiniMap), "MiniMap", false),

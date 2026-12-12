@@ -16,8 +16,8 @@ using UnityEngine.Rendering.Universal;
 ///
 /// 自動相容 C18：
 /// - 若場景已存在 C18 的 NarrationUI／ChoiceUI，自動呼叫它們。
-/// - 若 C18 尚未合併，自動退回使用現有的 DialogueUI（旁白）與 C2OpeningDialog（接受／拒絕視窗），
-///   不會產生編譯錯誤，可立即在 Unity Play Mode 測試完整流程。
+/// - 若 C18 尚未合併，旁白自動退回使用現有的 DialogueUI。
+/// - （A21，A 代改）接受／拒絕選項只用 C 的 ChoiceUI；C2OpeningDialog 備援已移除（C2OpeningDialog 由 A21 刪除）。
 /// </summary>
 public class PrologueSequence : MonoBehaviour
 {
@@ -119,9 +119,6 @@ public class PrologueSequence : MonoBehaviour
 
     [Header("場景引用（留空會自動尋找）")]
     [SerializeField] private PlayerController _playerController;
-    [Tooltip("C18 合併前使用的舊版開場視窗（C2OpeningDialog），留空會自動在場景尋找")]
-    [SerializeField] private C2OpeningDialog _fallbackOpeningDialog;
-
     [Tooltip("若場景完全沒有 DialogueUI／NarrationUI 時，每行旁白自動等待秒數")]
     [SerializeField] private float _fallbackLineSeconds = 2.5f;
 
@@ -134,20 +131,6 @@ public class PrologueSequence : MonoBehaviour
     private bool _hasActionLocks;
     private bool _routeChosen;
     private Coroutine _panCoroutine;
-
-    private void Awake()
-    {
-        if (_fallbackOpeningDialog == null)
-        {
-            _fallbackOpeningDialog = FindFirstObjectByType<C2OpeningDialog>(FindObjectsInactive.Include);
-        }
-
-        // 先暫時隱藏舊版開場視窗，避免場景載入第一幀閃出選擇框
-        if (_fallbackOpeningDialog != null)
-        {
-            _fallbackOpeningDialog.gameObject.SetActive(false);
-        }
-    }
 
     private void Start()
     {
@@ -568,14 +551,7 @@ public class PrologueSequence : MonoBehaviour
             return;
         }
 
-        // 2. 備援：C18 尚未合併前，顯示原本的 C2OpeningDialog
-        if (_fallbackOpeningDialog != null)
-        {
-            _fallbackOpeningDialog.gameObject.SetActive(true);
-            return;
-        }
-
-        Debug.LogWarning("[PrologueSequence] 場景中找不到 ChoiceUI 也找不到 C2OpeningDialog，無法顯示開場選項。", this);
+        Debug.LogWarning("[PrologueSequence] 場景中找不到 ChoiceUI（C 的 Interfaces），無法顯示開場選項。", this);
     }
 
     // ─────────────────────────── 操作鎖與中斷狀態管理 ───────────────────────────
