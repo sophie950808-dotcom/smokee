@@ -3,13 +3,14 @@
 > 擁有者：A（`docs/` 只有 A 能改）。C 做 Credit 頁（C28）時以這份為準。
 > 每次匯入新的外部素材（模型、特效、音效、字型、圖片），**匯入的人要告訴 A，由 A 補進這份清單**。
 > 「待確認」的欄位不要猜：請到素材的來源頁面查清楚再填。
-> 最後更新：2026-12-14（D01、D03–D05）
+> 最後更新：2026-12-14（D01、D03–D07）
 
 ## 一、自製素材（不需要標註）
 
 | 素材 | 路徑 | 作者 | 說明 |
 |---|---|---|---|
 | 香菸、菸蒂、尼古丁貼片、尼古丁口嚼錠、尼古丁戒菸噴霧 | `Assets/_Project/Prefabs/Items/`（Mesh 在 `Models/Items/`，材質在 `Materials/Items/`） | 本組（A，用 Editor 選單 `Tools/Smokee/A - D01-D05 建立道具模型` 以程式產生） | 低多邊形自製模型，沒有使用任何真實品牌的文字或標誌；噴霧只參考一般戒菸噴霧瓶的形狀 |
+| 老奶奶拐杖（D06）、小朋友棒棒糖（D07） | `Assets/_Project/Prefabs/Items/Item_Cane.prefab`、`Item_Lollipop.prefab`（Mesh 在 `Models/Items/`，材質在 `Materials/Items/`） | 本組（A，用 Editor 選單 `Tools/Smokee/A - D06-D07 建立 NPC 道具` 以程式產生） | 低多邊形自製模型，沒有使用任何真實品牌的文字或標誌；棒棒糖只參考一般彩虹螺旋棒棒糖的形狀 |
 
 ## 二、外部素材
 
@@ -22,4 +23,4 @@
 ## 三、注意事項
 - **Standard Unity Asset Store EULA**：可以用在作品裡、可以修改，但**不能把原始素材檔公開散布**。GitHub repo 必須維持 Private（私人），發表時只公開打包好的遊戲。
 - Unity 本身的套件（URP、TextMesh Pro、Input System）不需要列在這裡。
-- 已評估但**沒有使用**的素材（不需要標註）：Smiley's Low Poly Tabletop Items、Free Stylized Smoke Effects Pack、Polygonal's Low-Poly Particle Pack（2026-12-12／12-14 決定先不用）。
+- 已評估但**沒有使用**的素材（不需要標註）：Smiley's Low Poly Tabletop Items、Free Stylized Smoke Effects Pack、Polygonal's Low-Poly Particle Pack（2026-12-12／12-14 決定先不用）；Sketchfab「Crutches」（Mouch，CC BY 4.0，腋下拐杖、形狀不符）、Sketchfab「Lollipops」（Karolina Renkiewicz，付費、含真實品牌形狀）（2026-12-14 D06、D07 改為自製）。
