@@ -11,10 +11,17 @@ using UnityEngine;
 /// 產生的檔案：
 ///   Assets/_Project/Models/Items/    每個道具一個 Mesh（.asset）
 ///   Assets/_Project/Materials/Items/ URP Lit 材質（已經存在就不覆蓋，你調過的顏色會保留）
-///   Assets/_Project/Prefabs/Items/   Prefab（根物件 = 中心點／握持點，子物件 Model 放模型，沒有碰撞體、沒有腳本）
+///   Assets/_Project/Prefabs/Items/   Prefab（根物件 = 中心點／握持點，子物件 Model 放模型，沒有碰撞體；
+///                                    只有 Item_Cigarette 根物件掛 HeldCigarette：捏熄時掉到地上變菸蒂）
 /// 尺寸：以真實尺寸乘上 CartoonScale（卡通化放大倍率）。
 /// 方向：香菸、菸蒂沿 +Z（點燃端朝 +Z）；噴霧 +Y 朝上、噴嘴朝 +Z；貼片、口嚼錠平放、+Y 朝上。
 /// 不使用任何真實品牌的文字或標誌。
+///
+/// D06、D07（NPC 手持道具，另一個選單「Tools/Smokee/A - D06-D07 建立 NPC 道具」，不會重新產生 D01–D05）：
+///   Item_Cane（老奶奶的彎把手杖，ANI07）、Item_Lollipop（小朋友的彩虹螺旋棒棒糖，ANI08）。
+///   這兩個依角色比例直接用公分，不乘 CartoonScale（拐杖放大 1.5 倍會比老奶奶的一半還高）。
+///   拐杖：根物件 = 握把（杖身頂端），杖身朝 −Y、彎勾朝 +Z；子物件 TipPoint = 杖尖。
+///   棒棒糖：根物件 = 棍子被握住的位置，棍子朝 +Y（糖在上）、糖的正面朝 +Z；子物件 CandyCenter = 糖中心。
 /// </summary>
 public static class ItemModelTools
 {
@@ -59,8 +66,8 @@ public static class ItemModelTools
         EnsureFolder(MaterialFolder);
         EnsureFolder(PrefabFolder);
 
+        BuildCigaretteButt(); // 先做菸蒂：香菸的 HeldCigarette 要指向它
         BuildCigarette();
-        BuildCigaretteButt();
         BuildNicotinePatch();
         BuildNicotineGum();
         BuildNicotineSpray();
@@ -96,6 +103,14 @@ public static class ItemModelTools
 
         GameObject root = CreateRoot("Item_Cigarette", b.ToMesh("Mesh_Item_Cigarette"), new[] { filter, paper, ember, ash });
         AddAnchor(root, "SmokePoint", V(0f, 0f, 8.45f)); // 點燃端，給 B 的 V01 煙霧粒子當位置參考
+
+        // D01 第四段：捏熄時掉到地上變菸蒂（HeldCigarette.DropAllUnder）
+        HeldCigarette held = root.AddComponent<HeldCigarette>();
+        var serializedHeld = new SerializedObject(held);
+        serializedHeld.FindProperty("_buttPrefab").objectReferenceValue =
+            AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath("Item_CigaretteButt"));
+        serializedHeld.ApplyModifiedPropertiesWithoutUndo();
+
         SavePrefab(root);
     }
 
@@ -206,6 +221,156 @@ public static class ItemModelTools
 
         GameObject root = CreateRoot("Item_NicotineSpray", b.ToMesh("Mesh_Item_NicotineSpray"), new[] { body, accent, cap, button });
         AddAnchor(root, "SprayMuzzle", nozzleBase + new Vector3(0f, 0f, S(0.5f)));
+        SavePrefab(root);
+    }
+
+    // ─────────────────────────── D06、D07 NPC 手持道具 ───────────────────────────
+
+    /// <summary>公分換算成 Unity 單位（公尺），不乘卡通化倍率（NPC 手持道具依角色比例）。</summary>
+    private static float Cm(float cm) => cm * 0.01f;
+
+    private static Vector3 VCm(float xCm, float yCm, float zCm) => new Vector3(Cm(xCm), Cm(yCm), Cm(zCm));
+
+    /// <summary>建立（或重新產生）D06 拐杖、D07 棒棒糖的 Mesh、材質與 Prefab。不會動到 D01–D05。</summary>
+    [MenuItem("Tools/Smokee/A - D06-D07 建立 NPC 道具")]
+    public static void CreateNpcProps()
+    {
+        if (Shader.Find("Universal Render Pipeline/Lit") == null)
+        {
+            EditorUtility.DisplayDialog("建立 NPC 道具", "找不到 URP Lit Shader，已取消。請確認專案使用 URP。", "好");
+            return;
+        }
+
+        bool anyPrefabExists = File.Exists(PrefabPath("Item_Cane")) || File.Exists(PrefabPath("Item_Lollipop"));
+        if (anyPrefabExists &&
+            !EditorUtility.DisplayDialog("建立 NPC 道具",
+                "拐杖或棒棒糖的 Prefab 已經存在。要重新產生模型與 Prefab 嗎？\n\n" +
+                "・Prefab 的 GUID 不變，已經用到它的地方不會斷掉\n" +
+                "・你在 Prefab 裡手動加的子物件會被覆蓋\n" +
+                "・材質已經存在就不覆蓋（保留你調過的顏色）",
+                "重新產生", "取消"))
+        {
+            return;
+        }
+
+        EnsureFolder(ModelFolder);
+        EnsureFolder(MaterialFolder);
+        EnsureFolder(PrefabFolder);
+
+        BuildCane();
+        BuildLollipop();
+
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+
+        EditorUtility.DisplayDialog("建立 NPC 道具",
+            "完成！已產生 2 個 Prefab，放在 " + PrefabFolder + "：\n" +
+            "Item_Cane（拐杖）、Item_Lollipop（棒棒糖）\n\n" +
+            "請在 Project 視窗雙擊 Prefab 檢查外觀；材質在 " + MaterialFolder + " 可以直接改顏色。",
+            "好");
+        Selection.activeObject = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath("Item_Cane"));
+    }
+
+    /// <summary>
+    /// D06 老奶奶拐杖：單支、上端彎成問號形的木頭手杖＋深灰橡膠杖尖，總長約 80 cm。
+    /// 中心點在握把（杖身頂端、彎把開始的地方），杖身朝 −Y、彎勾朝 +Z，握把橫向是 X 軸。
+    /// </summary>
+    private static void BuildCane()
+    {
+        Material wood = GetOrCreateMaterial("M_Item_CaneWood", new Color(0.55f, 0.35f, 0.18f), 0f, 0.3f);
+        Material tip = GetOrCreateMaterial("M_Item_CaneTip", new Color(0.15f, 0.15f, 0.15f), 0f, 0.2f);
+
+        var b = new ItemMeshBuilder(2);
+        const int seg = 8;
+        float r = Cm(1.2f);
+
+        // 杖身：握把（y = 0）往下到 y = −76 cm
+        b.AddClosedCylinder(0, Vector3.zero, Vector3.down, 0f, Cm(76f), r, seg);
+        // 橡膠杖尖：y = −76 到 −80 cm，比杖身粗一點
+        b.AddFrustum(1, VCm(0f, -76f, 0f), Vector3.down, 0f, Cm(4f), Cm(1.5f), Cm(1.6f), seg);
+
+        // 彎把：在 YZ 平面畫一段圓弧，從杖身頂端往上、往前（+Z）彎，再往下勾（0° → 200°）
+        const float hookRadiusCm = 4.5f;
+        var points = new List<Vector3>();
+        const int arcSteps = 8;
+        for (int i = 0; i <= arcSteps; i++)
+        {
+            float a = 200f * i / arcSteps * Mathf.Deg2Rad;
+            points.Add(VCm(0f, hookRadiusCm * Mathf.Sin(a), hookRadiusCm * (1f - Mathf.Cos(a))));
+        }
+        for (int i = 0; i < points.Count - 1; i++)
+        {
+            Vector3 dir = points[i + 1] - points[i];
+            b.AddClosedCylinder(0, points[i], dir.normalized, 0f, dir.magnitude, r, seg);
+            b.AddSphere(0, points[i + 1], r, seg, 4); // 接頭補一顆小球，彎的地方才不會有縫
+        }
+        b.AddSphere(0, points[0], r, seg, 4);
+
+        GameObject root = CreateRoot("Item_Cane", b.ToMesh("Mesh_Item_Cane"), new[] { wood, tip });
+        AddAnchor(root, "TipPoint", VCm(0f, -80f, 0f)); // 杖尖，給 ANI07 或之後判斷命中參考
+        SavePrefab(root);
+    }
+
+    /// <summary>
+    /// D07 小朋友棒棒糖：一條粗糖條（直徑 1.5 cm）捲成 4.75 圈的螺旋（直徑約 15.6 cm，尾端停在棍子上），
+    /// 一圈緊貼一圈，糖條上有扭轉的彩虹條紋（紅、橙、黃、綠、藍、粉紅），白色棍子。中心點在棍子被握住的位置（離棍子底端 4 cm），
+    /// 棍子朝 +Y、糖的正面朝 +Z。
+    /// </summary>
+    private static void BuildLollipop()
+    {
+        Material white = GetOrCreateMaterial("M_Item_CandyWhite", new Color(0.98f, 0.96f, 0.93f), 0f, 0.6f);
+        Material stick = GetOrCreateMaterial("M_Item_LollipopStick", new Color(0.97f, 0.97f, 0.95f), 0f, 0.2f);
+        Material[] rainbow =
+        {
+            GetOrCreateMaterial("M_Item_CandyRed", new Color(0.95f, 0.2f, 0.25f), 0f, 0.6f),
+            GetOrCreateMaterial("M_Item_CandyOrange", new Color(1f, 0.55f, 0.1f), 0f, 0.6f),
+            GetOrCreateMaterial("M_Item_CandyYellow", new Color(1f, 0.88f, 0.15f), 0f, 0.6f),
+            GetOrCreateMaterial("M_Item_CandyGreen", new Color(0.3f, 0.8f, 0.3f), 0f, 0.6f),
+            GetOrCreateMaterial("M_Item_CandyBlue", new Color(0.2f, 0.5f, 0.95f), 0f, 0.6f),
+            GetOrCreateMaterial("M_Item_CandyPink", new Color(1f, 0.6f, 0.75f), 0f, 0.6f),
+        };
+
+        var b = new ItemMeshBuilder(2 + rainbow.Length);
+        // 糖中心：最外圈外緣在 y = 9.5 cm，棍子露出約 13.5 cm
+        Vector3 candyCenter = VCm(0f, 17.3f, 0f);
+
+        // 棍子：y = −4（底端）到 12.3 cm（插進最外圈的糖條裡）
+        b.AddClosedCylinder(1, VCm(0f, -4f, 0f), Vector3.up, 0f, Cm(16.3f), Cm(0.4f), 8);
+
+        // 粗糖條捲成的螺旋（在 XY 平面，正面朝 +Z）：糖條直徑 1.5 cm = 糖的厚度，一圈緊貼一圈
+        const float ropeRadiusCm = 0.75f;
+        const float pitchCm = 1.43f;         // 每繞一圈往外 1.43 cm（略小於糖條直徑，圈和圈貼緊）
+        const float startRadiusCm = 0.25f;   // 螺旋中心起點（貼近中心，中間不留洞）
+        const float turns = 4.75f;           // 繞 4.75 圈：從右邊（+X）開始，尾端剛好停在正下方的棍子上 → 直徑約 15.6 cm
+        const float stepCm = 0.35f;          // 沿糖條每 0.35 cm 一圈頂點（條紋斜線比較平順）
+        const float maxStepAngle = 20f * Mathf.Deg2Rad; // 靠近中心時每段最多轉 20 度，第一圈才不會有稜角
+        float endAngle = turns * Mathf.PI * 2f;
+        var centers = new List<Vector3>();
+        for (float angle = 0f; ; )
+        {
+            float radiusCm = startRadiusCm + pitchCm * angle / (Mathf.PI * 2f);
+            centers.Add(candyCenter + VCm(radiusCm * Mathf.Cos(angle), radiusCm * Mathf.Sin(angle), 0f));
+            if (angle >= endAngle) break;
+            angle = Mathf.Min(endAngle, angle + Mathf.Min(maxStepAngle, stepCm / radiusCm));
+        }
+
+        // 糖條橫切面 12 格：每種顏色 2 格 × 6 色（不夾白線）；每往前一圈頂點就轉一格 → 約 45 度斜斜繞著糖條的扭轉條紋
+        // 圈和圈互相重疊（pitch 小於糖條直徑），不需要後面墊圓盤
+        const int sides = 12;
+        b.AddSweptTube(centers, Vector3.forward, Cm(ropeRadiusCm), sides, (ring, side) =>
+        {
+            int k = (side + ring) % sides;
+            return 2 + k / 2;
+        });
+
+        // 螺旋中心起點、外圈尾端各補一顆球，頭尾是圓的（中心的球稍大，蓋住中心）
+        b.AddSphere(2, centers[0], Cm(0.9f), 12, 6);
+        b.AddSphere(2 + 4, centers[centers.Count - 1], Cm(ropeRadiusCm), 12, 6);
+
+        var materials = new List<Material> { white, stick };
+        materials.AddRange(rainbow);
+        GameObject root = CreateRoot("Item_Lollipop", b.ToMesh("Mesh_Item_Lollipop"), materials.ToArray());
+        AddAnchor(root, "CandyCenter", candyCenter); // 糖中心，給 ANI08 做飛行時參考
         SavePrefab(root);
     }
 
@@ -387,6 +552,52 @@ public static class ItemModelTools
             {
                 new Vector2(0f, t0), new Vector2(r0, t0), new Vector2(r1, t1), new Vector2(0f, t1),
             }, segments);
+        }
+
+        /// <summary>
+        /// 沿一條平面曲線（centers，都在同一個平面上，planeNormal 是平面的法線）掃出一條圓管，頭尾不封口。
+        /// 橫切面分成 sides 格，pickSub(第幾圈, 第幾格) 決定每一格用哪個 SubMesh（材質），可以做條紋。
+        /// </summary>
+        public void AddSweptTube(List<Vector3> centers, Vector3 planeNormal, float radius, int sides, System.Func<int, int, int> pickSub)
+        {
+            int last = centers.Count - 1;
+            Vector3 n = planeNormal.normalized;
+            var rings = new List<Vector3[]>();
+            for (int i = 0; i <= last; i++)
+            {
+                Vector3 tangent = (centers[Mathf.Min(i + 1, last)] - centers[Mathf.Max(i - 1, 0)]).normalized;
+                Vector3 side = Vector3.Cross(tangent, n).normalized;
+                var ring = new Vector3[sides];
+                for (int j = 0; j < sides; j++)
+                {
+                    float a = Mathf.PI * 2f * j / sides;
+                    ring[j] = centers[i] + (side * Mathf.Cos(a) + n * Mathf.Sin(a)) * radius;
+                }
+                rings.Add(ring);
+            }
+            for (int i = 0; i < last; i++)
+            {
+                Vector3 inside = (centers[i] + centers[i + 1]) * 0.5f;
+                for (int j = 0; j < sides; j++)
+                {
+                    int k = (j + 1) % sides;
+                    AddQuad(pickSub(i, j), rings[i][j], rings[i][k], rings[i + 1][k], rings[i + 1][j], inside);
+                }
+            }
+        }
+
+        /// <summary>低多邊形球：center 是球心，segments 是繞一圈的邊數，rings 是從下到上的段數。</summary>
+        public void AddSphere(int sub, Vector3 center, float radius, int segments, int rings)
+        {
+            var profile = new List<Vector2>();
+            for (int i = 0; i <= rings; i++)
+            {
+                float a = Mathf.PI * i / rings;
+                profile.Add(new Vector2(radius * Mathf.Sin(a), -radius * Mathf.Cos(a)));
+            }
+            profile[0] = new Vector2(0f, -radius);
+            profile[rings] = new Vector2(0f, radius);
+            AddLathe(sub, center, Vector3.up, profile, segments);
         }
 
         /// <summary>方塊：center 是中心、size 是長寬高，yawDeg 是繞 Y 軸旋轉的角度。</summary>

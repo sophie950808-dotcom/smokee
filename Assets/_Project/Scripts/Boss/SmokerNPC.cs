@@ -407,6 +407,7 @@ public class SmokerNPC : MonoBehaviour, IQteInteractable, IInteractCondition
         {
             _smokeSource.IsEmitting = false;
         }
+        HeldCigarette.DropAllUnder(transform); // D01：手上的香菸掉到地上變菸蒂
 
         int remaining = SmokingCount;
         Debug.Log("[SmokerNPC] " + _displayName + " 的菸被捏熄了！還在抽菸：" + remaining + " 位", this);

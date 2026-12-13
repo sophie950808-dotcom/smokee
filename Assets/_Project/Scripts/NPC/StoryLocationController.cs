@@ -121,6 +121,8 @@ public class StoryLocationController : MonoBehaviour, IInteractable
 
         if (smokerSmoke != null) smokerSmoke.Stop();
         if (secondarySmoke != null) secondarySmoke.Stop();
+        HeldCigarette.DropAllUnder(smokerNPC);    // D01（A 代改）：手上的香菸掉到地上變菸蒂
+        HeldCigarette.DropAllUnder(secondaryNPC);
 
         if (smokerNPC != null)
         {
@@ -521,6 +523,8 @@ public class StoryLocationController : MonoBehaviour, IInteractable
 
         yield return PlayDialogue(first);
         if (smokerSmoke != null) smokerSmoke.Stop();
+        HeldCigarette.DropAllUnder(smokerNPC);    // D01（A 代改）：手上的香菸掉到地上變菸蒂
+        HeldCigarette.DropAllUnder(secondaryNPC);
 
         // 12/03（A 修改）：吸菸者轉身背對玩家，一邊播「走向吸菸室」的台詞一邊往前走、慢慢淡出
         Coroutine walkAway = null;
