@@ -11,7 +11,8 @@ using UnityEngine;
 /// 產生的檔案：
 ///   Assets/_Project/Models/Items/    每個道具一個 Mesh（.asset）
 ///   Assets/_Project/Materials/Items/ URP Lit 材質（已經存在就不覆蓋，你調過的顏色會保留）
-///   Assets/_Project/Prefabs/Items/   Prefab（根物件 = 中心點／握持點，子物件 Model 放模型，沒有碰撞體、沒有腳本）
+///   Assets/_Project/Prefabs/Items/   Prefab（根物件 = 中心點／握持點，子物件 Model 放模型，沒有碰撞體；
+///                                    只有 Item_Cigarette 根物件掛 HeldCigarette：捏熄時掉到地上變菸蒂）
 /// 尺寸：以真實尺寸乘上 CartoonScale（卡通化放大倍率）。
 /// 方向：香菸、菸蒂沿 +Z（點燃端朝 +Z）；噴霧 +Y 朝上、噴嘴朝 +Z；貼片、口嚼錠平放、+Y 朝上。
 /// 不使用任何真實品牌的文字或標誌。
@@ -59,8 +60,8 @@ public static class ItemModelTools
         EnsureFolder(MaterialFolder);
         EnsureFolder(PrefabFolder);
 
+        BuildCigaretteButt(); // 先做菸蒂：香菸的 HeldCigarette 要指向它
         BuildCigarette();
-        BuildCigaretteButt();
         BuildNicotinePatch();
         BuildNicotineGum();
         BuildNicotineSpray();
@@ -96,6 +97,14 @@ public static class ItemModelTools
 
         GameObject root = CreateRoot("Item_Cigarette", b.ToMesh("Mesh_Item_Cigarette"), new[] { filter, paper, ember, ash });
         AddAnchor(root, "SmokePoint", V(0f, 0f, 8.45f)); // 點燃端，給 B 的 V01 煙霧粒子當位置參考
+
+        // D01 第四段：捏熄時掉到地上變菸蒂（HeldCigarette.DropAllUnder）
+        HeldCigarette held = root.AddComponent<HeldCigarette>();
+        var serializedHeld = new SerializedObject(held);
+        serializedHeld.FindProperty("_buttPrefab").objectReferenceValue =
+            AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath("Item_CigaretteButt"));
+        serializedHeld.ApplyModifiedPropertiesWithoutUndo();
+
         SavePrefab(root);
     }
 

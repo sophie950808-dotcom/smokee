@@ -1,6 +1,6 @@
 # INTERFACES.md — 共用介面規格（3.0／第三次檢核）
 
-> 更新日期：**2026-12-12（A18：結算資料定案——頭銜、總分整數、失敗總分記 0、`CanRetryFromPhase3` 第三階段失敗為 true、`ScoreSettings`）**；2026-12-12（I5：第 25 節依 B 的實作定案、故事三取消菸怪、刪除 `MonsterSize.Large`）**；2026-12-11（A28：打擊回饋 HitFeedback／CameraShake、OnHitResolved 開始觸發、HitInfo.Source）**；2026-12-09（A26：數字鍵 1／2／3 使用道具；A27：BOSS 登場流程改版、重新挑戰可跳過登場）；3.0 版本 2026-12-07（A22）。依據 **`docs/GDD_3.0.pdf`**（舊的 GDD_v3.1 已作廢，移到 `docs/archive/`）與 `docs/DECISIONS.md`。
+> 更新日期：**2026-12-14（D01：第 15 節新增 `HeldCigarette`，捏熄後香菸掉到地上變菸蒂）**；**2026-12-12（A18：結算資料定案——頭銜、總分整數、失敗總分記 0、`CanRetryFromPhase3` 第三階段失敗為 true、`ScoreSettings`）**；2026-12-12（I5：第 25 節依 B 的實作定案、故事三取消菸怪、刪除 `MonsterSize.Large`）**；2026-12-11（A28：打擊回饋 HitFeedback／CameraShake、OnHitResolved 開始觸發、HitInfo.Source）**；2026-12-09（A26：數字鍵 1／2／3 使用道具；A27：BOSS 登場流程改版、重新挑戰可跳過登場）；3.0 版本 2026-12-07（A22）。依據 **`docs/GDD_3.0.pdf`**（舊的 GDD_v3.1 已作廢，移到 `docs/archive/`）與 `docs/DECISIONS.md`。
 > 三人（以及三種 AI 工具）都必須照這份的名稱與參數寫程式。
 > **要改這份文件，先在群組講，由 A 更新並合併進 develop。**
 > C 使用 ChatGPT 時，每次請把這份文件（或相關段落）上傳／貼給 ChatGPT。
@@ -914,6 +914,19 @@ public static class ClearableSmoke {
 - 🆕A16 **失敗**（進度歸零、可以馬上重試）：超過時間、**玩家離開範圍或沒有面向 NPC**（轉視角轉開也算）、BOSS 戰不在進行（被打倒、遊戲結束）、NPC 被停用。暫停中、「暫停計時」中倒數停住。
 - E 鍵由 PlayerInteractor 讀，透過 `IQteInteractable.RegisterQtePress()` 交給正在 QTE 的 NPC（第 2 節）。**C 只負責顯示，不讀 E。**
 - QTE 期間鎖移動由 PlayerInteractor 負責（key `"Qte"`），SmokerNPC 不用自己鎖。
+
+### 🆕D01 手上的香菸 `HeldCigarette` `Scripts/Interaction/HeldCigarette.cs`（擁有者：A，2026-12-14）
+掛在 `Assets/_Project/Prefabs/Items/Item_Cigarette.prefab` 的根物件上（`Tools/Smokee/A - D01-D05 建立道具模型` 自動加上）。吸菸者手上的香菸一律放 `Item_Cigarette`，物件名稱 `HeldCigarette`。
+
+| 成員 | 說明 |
+|---|---|
+| `static void DropAllUnder(Transform root)` | 讓 `root` 底下（包含隱藏中的）所有手上的香菸掉到地上：離開手、約 0.5 秒落到腳邊地面、轉成平躺，落地後換成 `Item_CigaretteButt` 留在地上。`root` 是 null 時不做事 |
+| `void Drop()` | 只讓這一支掉落。重複呼叫只有第一次有效 |
+
+- 呼叫的地方：A 的 `SmokerNPC.Snuff()`（第三階段捏熄）；B 的 `StoryLocationController` 停止煙霧時（`PlaySceneAction` 與舊的結局演出，`smokerNPC`、`secondaryNPC` 都會掉，A 代改）。
+- Inspector：`_buttPrefab`（菸蒂 Prefab）、`_fallDuration`（0.5 秒）、`_forwardOffset`（往前 0.25 公尺）、`_groundSearchDistance`（往下找地面 5 公尺）。
+- 只有外觀演出：菸蒂沒有碰撞體，不影響暴露值、淨化進度。地面用往下的射線找（略過 Trigger 與拿著香菸的人）。
+- 放香菸的位置：`SmokerNPCVisual_○○.prefab`（B）與 GameScene 的 `NPC_Father`、`NPC_Friend a`、`NPC_Friend b`、`NPC_Grandpa`、車庫 `SmokingNPC`，由 `Tools/Smokee/A - D01 …` 兩個選單放好。**B 換 NPC 正式模型時，把 `HeldCigarette` 移到新模型的手上，不要刪掉**（掉落要靠它）。
 
 ---
 
