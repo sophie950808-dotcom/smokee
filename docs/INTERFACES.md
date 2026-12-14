@@ -1,6 +1,6 @@
 # INTERFACES.md — 共用介面規格（3.0／第三次檢核）
 
-> 更新日期：**2026-12-15（A19：從第三階段重新挑戰完成——第 22 節起點流程定案、`Phase3StartPoint`、`OnPhase3Retry` 開始觸發、背包由 A 呼叫 `Inventory.SetCount` 還原）**；**2026-12-14（D01：第 15 節新增 `HeldCigarette`，捏熄後香菸掉到地上變菸蒂）**；**2026-12-12（A18：結算資料定案——頭銜、總分整數、失敗總分記 0、`CanRetryFromPhase3` 第三階段失敗為 true、`ScoreSettings`）**；2026-12-12（I5：第 25 節依 B 的實作定案、故事三取消菸怪、刪除 `MonsterSize.Large`）**；2026-12-11（A28：打擊回饋 HitFeedback／CameraShake、OnHitResolved 開始觸發、HitInfo.Source）**；2026-12-09（A26：數字鍵 1／2／3 使用道具；A27：BOSS 登場流程改版、重新挑戰可跳過登場）；3.0 版本 2026-12-07（A22）。依據 **`docs/GDD_3.0.pdf`**（舊的 GDD_v3.1 已作廢，移到 `docs/archive/`）與 `docs/DECISIONS.md`。
+> 更新日期：**2026-12-15（ANI01–04：玩家動畫——第 8 節 PlayerController 新增唯讀成員與 `OnJumped`、新增第 33 節 `PlayerAnimationDriver`／`PlayerHandProps`／`StoryLocationController.OnPlayerSnuff`、第 25 節故事一改成玩家捏熄）**；**2026-12-15（A19：從第三階段重新挑戰完成——第 22 節起點流程定案、`Phase3StartPoint`、`OnPhase3Retry` 開始觸發、背包由 A 呼叫 `Inventory.SetCount` 還原）**；**2026-12-14（D01：第 15 節新增 `HeldCigarette`，捏熄後香菸掉到地上變菸蒂）**；**2026-12-12（A18：結算資料定案——頭銜、總分整數、失敗總分記 0、`CanRetryFromPhase3` 第三階段失敗為 true、`ScoreSettings`）**；2026-12-12（I5：第 25 節依 B 的實作定案、故事三取消菸怪、刪除 `MonsterSize.Large`）**；2026-12-11（A28：打擊回饋 HitFeedback／CameraShake、OnHitResolved 開始觸發、HitInfo.Source）**；2026-12-09（A26：數字鍵 1／2／3 使用道具；A27：BOSS 登場流程改版、重新挑戰可跳過登場）；3.0 版本 2026-12-07（A22）。依據 **`docs/GDD_3.0.pdf`**（舊的 GDD_v3.1 已作廢，移到 `docs/archive/`）與 `docs/DECISIONS.md`。
 > 三人（以及三種 AI 工具）都必須照這份的名稱與參數寫程式。
 > **要改這份文件，先在群組講，由 A 更新並合併進 develop。**
 > C 使用 ChatGPT 時，每次請把這份文件（或相關段落）上傳／貼給 ChatGPT。
@@ -542,6 +542,10 @@ public static class TaskHint {
 | 🆕 `void TeleportTo(Vector3 position, Quaternion rotation)` | **B 的 StoryTeleporter 用**：瞬間移動玩家（CharacterController 不能直接改 position） |
 | 🆕 `void SetCameraOverride(Transform cameraPoint)` / `void ClearCameraOverride()` | **B 的過場動畫用**：Main Camera 改跟著指定的點，不用再把 PlayerController 停用 |
 | `SetSpeedModifier` / `RemoveSpeedModifier` | 不變 |
+| 🆕ANI01 `bool IsGrounded { get; }` | 角色控制器啟用中而且站在地上（動畫用，只讀） |
+| 🆕ANI01 `Vector3 HorizontalVelocity { get; }` | 上一幀實際的水平速度（公尺／秒，y = 0）；控制器停用時為 0 |
+| 🆕ANI01 `float MoveSpeed { get; }` / `float RunMultiplier { get; }` | Inspector 的走路速度、跑步倍率（只讀） |
+| 🆕ANI01 `event Action OnJumped` | 起跳那一幀 ⇒ 玩家跳躍動畫 |
 
 ---
 
@@ -1554,7 +1558,7 @@ Director、PrologueSequence、OpeningSequence 用**類別名稱＋方法名稱�
 `ChoiceUI.Show(string, IReadOnlyList<string>, Action<int>)`、`NarrationUI.Show(NarrationData, Action)`、`NarrationUI.Show(IReadOnlyList<string>, NarrationStyle, Action)`、`MiniGameHost.Play(MiniGameType, Action)`、`MedicalRecordUI.Show(MedicalRecordData, Action)`、`NpcStatusIcon.SetState(NpcIconState)`（I5 已逐一比對，全部一致）。
 
 ### (d) 三段故事的步驟（給 B21–B23 參考，台詞內容在 C25 資料）
-- 故事一：RewardTalk(小男孩求救) → Dialogue → Choice(A=Accept／B=Accept) → Teleport → MiniGame(Coloring) → Dialogue → Dialogue(爸爸) → Interact(捏熄菸蒂) → Dialogue → Choice(Continue×2) → Dialogue → SceneAction(爸爸走向吸菸室) → RewardTalk(小男孩) → Dialogue → GiveItem(貼片) → ReturnToStreet
+- 故事一：RewardTalk(小男孩求救) → Dialogue → Choice(A=Accept／B=Accept) → Teleport → MiniGame(Coloring) → Dialogue → 🆕ANI04 **ApproachTarget(Story1_Dad，「和小男孩一起去找爸爸。」) → Dialogue(爸爸) → Interact(Story1_Dad，「靠近爸爸，按下 E 捏熄菸蒂。」) → SceneAction(PlayerSnuff) → Dialogue(遞畫)**（DECISIONS 3.0-D43）→ Choice(Continue×2) → Dialogue → SceneAction(爸爸走向吸菸室) → RewardTalk(小男孩) → Dialogue → GiveItem(貼片) → ReturnToStreet
 - 故事二：RewardTalk(女孩) → Dialogue → Choice(Accept／Refuse，**選項文字待 C25 補**) → Teleport → Interact(和朋友們對話) → Dialogue → MiniGame(WordRebuild) → Dialogue → Interact(按 E 查看就診紀錄) → MedicalRecord → Dialogue → SceneAction(朋友 A 走向吸菸室) → RewardTalk(女孩) → Dialogue → GiveItem(口嚼錠) → ReturnToStreet
 - 故事三：RewardTalk(老奶奶) → Dialogue → Choice(Accept／Refuse) → Teleport → Dialogue → MiniGame(PhotoAlbum) → Dialogue → ApproachTarget(阿公) → Narration(字幕) → Dialogue → Interact(阿公) → **VolumeMiniGame（空白鍵）** → Dialogue → **MiniGame(AlbumFlip)** → Dialogue → SceneAction(阿公走向巷口) → **RewardTalk(老奶奶)**（DECISIONS 3.0-D3 新增）→ Notice(獲得家傳藏寶圖) → ReturnToStreet（藏寶圖由 PhaseManager 在 `ReportEventCompleted(2)` 給）。🆕I5：取消 ClearMonsters(3)、轉小音量改空白鍵（DECISIONS 3.0-D33、D34）
 
@@ -1920,6 +1924,52 @@ public static class GameSettings {
 | 環境對話類型權重 | GDD 9.3 表 | AmbientDialogueManager（B） |
 | 塗色完成門檻 | 80% | Coloring 設定（C） |
 | BOSS（8.7） | 沿用 2.x 的值（菸炮已取消） | 不變 |
+
+---
+
+## 33. 🆕ANI01–04 玩家動畫（擁有者：A；`Scripts/Player/`）
+
+> 交接與操作細節：`docs/integration/ANI01-04_PlayerAnimation.md`。規則：DECISIONS 3.0-D44。
+> 兩個元件都掛在 `Player.prefab` 根物件（選單 `Tools/Smokee/A - ANI 4…` 已加好）。**找不到 Animator（玩家還是膠囊）時什麼都不做**，ART01 放入模型後自動生效。
+
+### `PlayerAnimationDriver` `Scripts/Player/PlayerAnimationDriver.cs`
+只讀取其他系統的狀態與事件，設定 Animator 參數；**不改任何遊戲數值與判定時間**。
+
+| 成員 | 說明 |
+|---|---|
+| `bool IsReady { get; }` | 有 Animator 與 Controller（= 有正式模型） |
+| `static bool TryPlayFaint(Transform player)` | 【給 B 的 OpeningSequence】播暈倒動畫並讓香菸掉落。回傳 true = 已播動畫，**呼叫方不要再旋轉玩家物件**；false = 沒有模型，照原本方式演出 |
+| `bool PlayFaint()` | 同上（實體方法） |
+
+| 觸發來源（只聽，不改） | 動作 |
+|---|---|
+| `PlayerController.OnJumped`、`HorizontalVelocity`、`IsGrounded` | 走跑跳 |
+| `PlayerAttack.OnAttack` | 揮拳（判定仍在按下那一幀） |
+| `PlayerEffects.OnSprayFired` | 噴霧 |
+| `ExposureSystem.IsMaxed`（`GameManager.IsInterrupted` 時不咳） | 咳嗽，每 4 秒 |
+| `RouteManager.OnRouteChosen(AcceptSmoke)` | 右手出現香菸、吸菸 |
+| `PlayerInteractor.OnQteModeChanged` | QTE 期間捏熄 |
+| `StoryLocationController.OnPlayerSnuff` | 故事一捏熄 1.1 秒 |
+| `PhaseManager.CurrentPhase == Phase3` 且 `Inventory.Instance.SelectedItem`（C，只讀） | 左手拿選到的道具 |
+| `PlayerController.IsFirstPerson` | 第一人稱時隱藏手上道具 |
+
+### `PlayerHandProps` `Scripts/Player/PlayerHandProps.cs`
+| 成員 | 說明 |
+|---|---|
+| `bool IsReady` / `ItemType? HeldItem` / `bool IsCigaretteVisible` / `Transform SprayMuzzle` | 狀態（只讀） |
+| `void SetHeldItem(ItemType? item)` | 手上拿哪個道具（null = 空手）。**只給 PlayerAnimationDriver** |
+| `void SetCigaretteVisible(bool visible)` | 右手香菸顯示／隱藏 |
+| `void SetHiddenByView(bool hidden)` | 第一人稱時全部隱藏 |
+| `void DropCigarette()` | 香菸掉到地上變菸蒂（用 `HeldCigarette.Drop()`） |
+
+### `StoryLocationController`（擁有者：B；🆕ANI04 A 代改）
+| 成員 | 說明 |
+|---|---|
+| 🆕 `static event Action<Transform> OnPlayerSnuff` | 參數：吸菸者。故事一玩家捏熄的那一刻 ⇒ 玩家捏熄動作（只有外觀） |
+| 🆕 `PlaySceneAction("PlayerSnuff")` | 停煙、`HeldCigarette.DropAllUnder(smokerNPC)`、發出 `OnPlayerSnuff`、鎖玩家 1.2 秒後解鎖；**吸菸者不走開**。其他 actionId 照舊（走開） |
+
+### B 的 `OpeningSequence`（🆕ANI03 A 代改）
+接受路線兩個玩家倒地的地方先呼叫 `PlayerAnimationDriver.TryPlayFaint(player)`；回傳 true 時不再旋轉、移動玩家物件（路人的手部演出不變）。
 
 ---
 

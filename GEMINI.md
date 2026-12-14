@@ -37,6 +37,11 @@
   - **在 GameScene 放一個空物件，掛上 A 的 `Phase3StartPoint`**（建議放在吸菸室旁的寶箱附近，物件的 Z 軸方向 = 玩家面向，Scene 視窗會畫橘色圓圈與箭頭）；場景裡只放一個。沒有放時玩家會留在車庫出生點
   - 在 GameScene 實測：結算後重新挑戰（開發者模式按 M 失敗、再按 R），確認故事 NPC、第一階段／空檔菸怪不會出現
   - B16 登場動畫：重新挑戰時會重播、玩家可以按左鍵跳過（`OnBossIntroSkipped`，見 INTERFACES 第 4 節）；BOSS 外觀、特效不用寫重設（場景是新的）
+- 🆕**ANI01–04（2026-12-15）玩家動畫：A 代改了 B 的 3 個檔案（經 A 同意，請 B 先拉 develop 再改這幾個檔案）**（INTERFACES 第 33 節、DECISIONS 3.0-D43、D44）：
+  - `OpeningSequence.cs`：接受路線兩個玩家倒地的地方先呼叫 `PlayerAnimationDriver.TryPlayFaint(player)`，回傳 true（玩家有模型）時不再旋轉玩家物件。**不要把旋轉改回無條件執行**
+  - `StoryLocationController.cs`：新增 `static event Action<Transform> OnPlayerSnuff` 與 `PlaySceneAction("PlayerSnuff")`（停煙、香菸掉落、吸菸者不走開）。其他 actionId 照舊
+  - `Story1_BoyAndDad.asset`：故事一改成玩家捏熄（走近爸爸 → 爸爸台詞 → 按 E 捏熄 → 捏熄演出 → 遞畫台詞）。**不要重跑 B21 故事一選單**（會蓋掉這次修改與之前手動改的內容）
+  - 玩家動畫只看玩家自己的模型；B 換 NPC 正式模型不影響玩家動畫
 
 ## B 必須照著 docs/INTERFACES.md 實作的介面（2.x 舊說明，v3.1，A11 更新：2026-11-25）
 **B 要看 INTERFACES.md 的：第 0 節（共用型別）、第 4 節（PhaseManager 給 B 的事件與方法）、第 5 節（教學發光）、第 6 節（TaskHint）、第 8 節（PlayerController 鎖操作、TeleportTo、SetCameraOverride）、第 11 節（SmokeSource 拒絕懲罰）、第 12 節（ItemRewards）、第 14–15 節（BOSS 事件）、第 17 節（B 擁有的類別）、第 18 節（三條流程）、第 22 節（第三階段起點）。**

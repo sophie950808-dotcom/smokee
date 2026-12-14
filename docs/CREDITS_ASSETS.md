@@ -3,7 +3,7 @@
 > 擁有者：A（`docs/` 只有 A 能改）。C 做 Credit 頁（C28）時以這份為準。
 > 每次匯入新的外部素材（模型、特效、音效、字型、圖片），**匯入的人要告訴 A，由 A 補進這份清單**。
 > 「待確認」的欄位不要猜：請到素材的來源頁面查清楚再填。
-> 最後更新：2026-12-15（P01–P10 人物模型、衣架、P10 一般路人換色）
+> 最後更新：2026-12-15（ANI01–04 玩家動畫：Mixamo、Hodaart 附的動畫）；2026-12-15（P01–P10 人物模型、衣架、P10 一般路人換色）
 
 ## 一、自製素材（不需要標註）
 
@@ -19,7 +19,8 @@
 |---|---|---|---|---|---|---|
 | Low Poly City FREE | 待確認（說明文件沒有寫發行者名稱） | Unity Asset Store（網址待確認） | Standard Unity Asset Store EULA（待到來源頁面確認） | EULA 不強制；建議在 Credit 頁列出 | `Assets/LowPolyCityFree/` | 待確認 |
 | Acoustic Guitar | 待確認（資料夾名稱是 `NOT_Lonely`，可能是發行者名稱） | Unity Asset Store（`.meta` 標示 `licenseType: Store`；網址待確認） | Standard Unity Asset Store EULA（待確認） | EULA 不強制；建議在 Credit 頁列出 | `Assets/NOT_Lonely/AcousticGuitar/` | B（2026-12-09 提交） |
-| Low Poly Character Collection 3（P01–P10 人物模型；縮放與 Prefab 由 A 用 `Tools/Smokee/A - P01…`／`P02-P10…` 選單製作，原始檔未修改；沒有經過 Mixamo 處理。🆕P10 一般路人 9 個 `Prefabs/Characters/Passersby/`：由 A 用 `Tools/Smokee/A - 路人外觀` 選單**複製色票貼圖換色**而來（`Materials/Characters/Passersby/`），屬於修改後的衍生素材，同樣適用本 EULA） | Hodaart | Unity Asset Store：https://assetstore.unity.com/packages/3d/characters/humanoids/low-poly-character-collection-3-388758 | Standard Unity Asset Store EULA（免費，商品頁標示） | EULA 不強制；建議在 Credit 頁列出 | `Assets/Hodaart/HodaartLowPolyCharacterCollection3/` | A（2026-12-15） |
+| Low Poly Character Collection 3（P01–P10 人物模型；縮放與 Prefab 由 A 用 `Tools/Smokee/A - P01…`／`P02-P10…` 選單製作，原始檔未修改；沒有經過 Mixamo 處理。🆕P10 一般路人 9 個 `Prefabs/Characters/Passersby/`：由 A 用 `Tools/Smokee/A - 路人外觀` 選單**複製色票貼圖換色**而來（`Materials/Characters/Passersby/`），屬於修改後的衍生素材，同樣適用本 EULA。🆕ANI01：玩家的待機、走、跑動畫使用本包附的 `Idle`、`Walking`、`Running`，未修改） | Hodaart | Unity Asset Store：https://assetstore.unity.com/packages/3d/characters/humanoids/low-poly-character-collection-3-388758 | Standard Unity Asset Store EULA（免費，商品頁標示） | EULA 不強制；建議在 Credit 頁列出 | `Assets/Hodaart/HodaartLowPolyCharacterCollection3/` | A（2026-12-15） |
+| Mixamo 動畫（ANI01–04 玩家動畫 13 個：倒退走／側走、倒退跑／側跑、跳、揮拳、吸菸、咳嗽、暈倒、噴霧、捏熄；`Anim_Player_WalkBack` 下載時附帶 Mixamo 角色 Y Bot，只用來建立 Avatar，遊戲畫面不出現） | Adobe | Mixamo：https://www.mixamo.com/ | Mixamo 使用條款（待確認：請到 Mixamo 的 FAQ 確認原文後補上） | 待確認 | `Assets/_Project/Models/Animations/Player/` | A（2026-12-15） |
 | Noto Sans TC（思源黑體 繁中） | Google | Google Fonts | SIL Open Font License 1.1 | OFL 不強制在畫面上標註，但**散布遊戲時要附上授權條款**（建議 Credit 頁標註字型名稱與 OFL） | `Assets/_Project/UI/Fonts/` | C |
 
 ## 三、注意事項
