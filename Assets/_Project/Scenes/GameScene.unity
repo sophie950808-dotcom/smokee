@@ -77051,9 +77051,9 @@ MonoBehaviour:
     portrait: {fileID: 0}
     passerbyTransform: {fileID: 0}
     attackProp: {fileID: 0}
-  - roleName: "\u7238\u7238"
+  - roleName: "\u5ABD\u5ABD"
     attackMethod: "\u62FF\u8863\u67B6\u6253"
-    line: "\u300C\u5152\u5B50\u963F\uFF01\u4F60\u600E\u9EBC\u5728\u62BD\u83F8\uFF01\u770B\u6211\u4E0D\u6253\u6B7B\u4F60\uFF01\u300D"
+    line: "\u300C\u4F60\u9019\u5B69\u5B50\uFF01\u6211\u525B\u66EC\u597D\u7684\u8863\u670D\u90FD\u662F\u83F8\u5473\uFF01\u770B\u6211\u4E0D\u6253\u6B7B\u4F60\uFF01\u300D"
     portrait: {fileID: 0}
     passerbyTransform: {fileID: 0}
     attackProp: {fileID: 0}

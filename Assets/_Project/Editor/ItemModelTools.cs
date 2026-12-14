@@ -22,6 +22,9 @@ using UnityEngine;
 ///   這兩個依角色比例直接用公分，不乘 CartoonScale（拐杖放大 1.5 倍會比老奶奶的一半還高）。
 ///   拐杖：根物件 = 握把（杖身頂端），杖身朝 −Y、彎勾朝 +Z；子物件 TipPoint = 杖尖。
 ///   棒棒糖：根物件 = 棍子被握住的位置，棍子朝 +Y（糖在上）、糖的正面朝 +Z；子物件 CandyCenter = 糖中心。
+///
+/// 衣架（開場媽媽的手持道具，ANI09；選單「Tools/Smokee/A - 衣架 建立 NPC 道具」，只產生衣架）：
+///   Item_Hanger：根物件 = 脖子（握持點），三角形朝 +Y、掛勾朝 −Y、正面朝 +Z；子物件 HitPoint = 橫桿中央。
 /// </summary>
 public static class ItemModelTools
 {
@@ -372,6 +375,103 @@ public static class ItemModelTools
         GameObject root = CreateRoot("Item_Lollipop", b.ToMesh("Mesh_Item_Lollipop"), materials.ToArray());
         AddAnchor(root, "CandyCenter", candyCenter); // 糖中心，給 ANI08 做飛行時參考
         SavePrefab(root);
+    }
+
+    // ─────────────────────────── 衣架（開場媽媽的手持道具，ANI09） ───────────────────────────
+
+    /// <summary>建立（或重新產生）衣架的 Mesh、材質與 Prefab。不會動到 D01–D07。</summary>
+    [MenuItem("Tools/Smokee/A - 衣架 建立 NPC 道具")]
+    public static void CreateHanger()
+    {
+        if (Shader.Find("Universal Render Pipeline/Lit") == null)
+        {
+            EditorUtility.DisplayDialog("建立衣架", "找不到 URP Lit Shader，已取消。請確認專案使用 URP。", "好");
+            return;
+        }
+
+        if (File.Exists(PrefabPath("Item_Hanger")) &&
+            !EditorUtility.DisplayDialog("建立衣架",
+                "衣架的 Prefab 已經存在。要重新產生模型與 Prefab 嗎？\n\n" +
+                "・Prefab 的 GUID 不變，已經用到它的地方不會斷掉\n" +
+                "・你在 Prefab 裡手動加的子物件會被覆蓋\n" +
+                "・材質已經存在就不覆蓋（保留你調過的顏色）",
+                "重新產生", "取消"))
+        {
+            return;
+        }
+
+        EnsureFolder(ModelFolder);
+        EnsureFolder(MaterialFolder);
+        EnsureFolder(PrefabFolder);
+
+        BuildHanger();
+
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+
+        EditorUtility.DisplayDialog("建立衣架",
+            "完成！已產生 Item_Hanger（衣架），放在 " + PrefabFolder + "。\n\n" +
+            "請在 Project 視窗雙擊 Prefab 檢查外觀；材質 M_Item_Hanger（塑膠）、M_Item_HangerHook（金屬掛勾）在 " +
+            MaterialFolder + " 可以直接改顏色。",
+            "好");
+        Selection.activeObject = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath("Item_Hanger"));
+    }
+
+    /// <summary>
+    /// 衣架：一般的塑膠三角衣架（寬 40 cm、高約 20 cm，管徑 1.4 cm）＋金屬掛勾（約 8 cm）。依角色比例用公分，不乘 CartoonScale。
+    /// 拿法是「握住脖子、衣架倒過來當棍子揮」：中心點在掛勾和衣架身體交接的脖子（握持點），
+    /// 三角形朝 +Y、橫桿在 y = 20 cm，掛勾朝 −Y（握在手裡）、勾尖彎向 +X；整個衣架畫在 XY 平面，正面朝 +Z。
+    /// 子物件 HitPoint = 橫桿中央，給 ANI09 或之後判斷命中參考。
+    /// </summary>
+    private static void BuildHanger()
+    {
+        Material plastic = GetOrCreateMaterial("M_Item_Hanger", new Color(0.45f, 0.72f, 0.95f), 0f, 0.5f);
+        Material hook = GetOrCreateMaterial("M_Item_HangerHook", new Color(0.78f, 0.78f, 0.8f), 0.8f, 0.6f);
+
+        var b = new ItemMeshBuilder(2);
+        const int seg = 8;
+        float bodyRadius = Cm(0.7f);
+        float hookRadius = Cm(0.35f);
+
+        // 衣架身體：脖子 → 左肩 → 左端 → 橫桿 → 右端 → 右肩 → 脖子（三角形，轉角有小圓角）
+        var body = new List<Vector3>
+        {
+            VCm(0f, 0f, 0f), VCm(0f, 2.5f, 0f),     // 脖子
+            VCm(-18.5f, 17.5f, 0f), VCm(-20f, 19.5f, 0f), // 左肩斜線到左端（轉角）
+            VCm(-19f, 20.5f, 0f),                     // 左端圓角
+            VCm(19f, 20.5f, 0f),                      // 橫桿
+            VCm(20f, 19.5f, 0f), VCm(18.5f, 17.5f, 0f), // 右端圓角到右肩斜線
+            VCm(0f, 2.5f, 0f),
+        };
+        AddPolylineTube(b, 0, body, bodyRadius, seg);
+
+        // 金屬掛勾：從脖子往下 4 cm，再彎一個半徑 2.5 cm 的勾（從左邊往下繞到右邊再往上，共 225°）
+        var hookPoints = new List<Vector3> { VCm(0f, 0f, 0f), VCm(0f, -4f, 0f) };
+        const float hookArcRadiusCm = 2.5f;
+        const int arcSteps = 9;
+        for (int i = 1; i <= arcSteps; i++)
+        {
+            float a = (180f + 225f * i / arcSteps) * Mathf.Deg2Rad;
+            hookPoints.Add(VCm(hookArcRadiusCm + hookArcRadiusCm * Mathf.Cos(a), -4f + hookArcRadiusCm * Mathf.Sin(a), 0f));
+        }
+        AddPolylineTube(b, 1, hookPoints, hookRadius, seg);
+
+        GameObject root = CreateRoot("Item_Hanger", b.ToMesh("Mesh_Item_Hanger"), new[] { plastic, hook });
+        AddAnchor(root, "HitPoint", VCm(0f, 20.5f, 0f));
+        SavePrefab(root);
+    }
+
+    /// <summary>沿一串點畫圓管：每段一個圓柱，接頭補一顆小球（轉彎處才不會有縫）。</summary>
+    private static void AddPolylineTube(ItemMeshBuilder b, int sub, List<Vector3> points, float radius, int seg)
+    {
+        b.AddSphere(sub, points[0], radius, seg, 4);
+        for (int i = 0; i < points.Count - 1; i++)
+        {
+            Vector3 dir = points[i + 1] - points[i];
+            if (dir.sqrMagnitude < 1e-10f) continue;
+            b.AddClosedCylinder(sub, points[i], dir.normalized, 0f, dir.magnitude, radius, seg);
+            b.AddSphere(sub, points[i + 1], radius, seg, 4);
+        }
     }
 
     // ─────────────────────────── 共用小工具 ───────────────────────────

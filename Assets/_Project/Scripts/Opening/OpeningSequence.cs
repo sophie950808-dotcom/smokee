@@ -33,7 +33,7 @@ public class OpeningSequence : MonoBehaviour
     {
         new PasserbyProfile { roleName = "老奶奶", attackMethod = "拿拐杖打", line = "「肖年欸！年紀輕輕就抽菸是想看我提早死翹翹嗎！」" },
         new PasserbyProfile { roleName = "小朋友", attackMethod = "拿棒棒糖丟", line = "「你好臭！你好臭！」" },
-        new PasserbyProfile { roleName = "爸爸", attackMethod = "拿衣架打", line = "「兒子阿！你怎麼在抽菸！看我不打死你！」" }
+        new PasserbyProfile { roleName = "媽媽", attackMethod = "拿衣架打", line = "「你這孩子！我剛曬好的衣服都是菸味！看我不打死你！」" }
     };
 
     [Header("角色與物件引用")]
