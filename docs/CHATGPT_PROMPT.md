@@ -42,7 +42,7 @@
 - （I5）故事三取消阿公身旁的菸怪；轉小音量是 B 的空白鍵小遊戲，不是我的小遊戲
 - （A18，2026-12-12）結算資料已完成，C14 直接用：監聽 GameManager.OnGameEnded(ScoreResult)，錯過就讀 GameManager.LastResult（State == Ended）。ScoreResult：IsWin、ClearTimeSeconds（用時）、RemainingHp、TotalScore（整數）、Grade（S／A／B／C／D）、Title（頭銜，已填好，不要自己寫死）、CanRetryFromPhase3、EndPhase
   - **失敗時總分要顯示「—」**（資料裡是 0，看 IsWin 判斷），等第 D、頭銜「被菸霧吞沒」
-  - CanRetryFromPhase3 只在第三階段失敗時是 true → 顯示「從第三階段重新挑戰」，按下呼叫 GameManager.RetryFromPhase3()（A19 完成前只會印警告）；第一二階段失敗只顯示「重新開始」
+  - CanRetryFromPhase3 只在第三階段失敗時是 true → 顯示「從第三階段重新挑戰」，按下呼叫 GameManager.RetryFromPhase3()（✅A19 已完成：會重新載入場景、直接從第三階段起點開始，背包由 A 呼叫我的 Inventory.SetCount 還原，我不用自己還原）；第一二階段失敗只顯示「重新開始」。結算畫面**不顯示**重新挑戰次數；用時（ClearTimeSeconds）已經是跨重新挑戰累計的值，直接顯示就好
   - 勝利後可以前往 Credit；每個等第可以有不同的結算畫面（看 Grade）
 以下是 2.x 時的說明（仍有效，除非和上面衝突）：
 - 用時：每幀讀 GameManager.Instance.ElapsedTime（不要再讀 RemainingTime）；淨化：PurificationProgress（0–100）、OnProgressChanged

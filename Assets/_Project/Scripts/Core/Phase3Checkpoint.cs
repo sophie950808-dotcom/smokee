@@ -93,7 +93,8 @@ public class Phase3Snapshot
 /// - 淨化進度從 60% 開始；新手教學與三個事件都視為已完成。
 /// - 沒有真正玩過就跳到第三階段：使用預設快照（HP 100，貼片、口嚼錠、噴霧各 1）。
 /// 規格見 docs/INTERFACES.md「第三階段起點」。
-/// 【A11】快照的存取已完成；還原與重新載入在 A19 完成。
+/// 【A11】快照的存取已完成。【A19 完成】重新挑戰：RequestRetry → 重新載入 → PhaseManager 套用起點 → ConsumePendingRetry；
+/// 開發者一開場就跳（RequestDevStart）走同一條路。
 /// </summary>
 public static class Phase3Checkpoint
 {
@@ -159,21 +160,59 @@ public static class Phase3Checkpoint
     }
 
     /// <summary>
-    /// 【只給 GameManager（A19）】要求下次載入場景時從第三階段起點開始，並記下要接續的用時。
-    /// 【A19 完成】目前只印 Log。
+    /// 這次待處理的起點是不是「開發者一開場就跳到第三階段」（A19／F4）。
+    /// true = 開發者跳關（登場動畫不能跳過、不算重新挑戰次數）；false = 真正的重新挑戰。沒有待處理時 false。
     /// </summary>
-    public static void RequestRetry(float elapsedAtFailure)
+    public static bool IsPendingDevStart => _isRetryPending && _isPendingDevStart;
+
+    private static bool _isPendingDevStart;
+
+    /// <summary>
+    /// 【只給 GameManager（A19）】要求下次載入場景時從第三階段起點開始，並記下要接續的用時、重新挑戰次數 +1。
+    /// 沒有快照時不會設定（回傳 false）。
+    /// </summary>
+    public static bool RequestRetry(float elapsedAtFailure)
     {
-        Debug.Log("[Phase3Checkpoint] RequestRetry(" + elapsedAtFailure.ToString("F1") + ") 尚未實作（A19）。");
+        if (_snapshot == null)
+        {
+            Debug.LogWarning("[Phase3Checkpoint] 沒有第三階段快照，不能重新挑戰。");
+            return false;
+        }
+
+        _isRetryPending = true;
+        _isPendingDevStart = false;
+        _carriedElapsedTime = Mathf.Max(0f, elapsedAtFailure);
+        _retryCount++;
+        Debug.Log("[Phase3Checkpoint] 要求從第三階段重新挑戰（第 " + _retryCount + " 次），接續用時 "
+                  + _carriedElapsedTime.ToString("F1") + " 秒。快照：" + _snapshot);
+        return true;
+    }
+
+    /// <summary>
+    /// 【只給 GameManager 的開發者跳關（A19／F4）】一開場就跳到第三階段：沒有快照時用預設快照，
+    /// 用時從 0 開始，不算重新挑戰次數。下次載入場景時從第三階段起點開始。
+    /// </summary>
+    public static void RequestDevStart()
+    {
+        if (_snapshot == null)
+        {
+            _snapshot = CreateDefault();
+            Debug.Log("[Phase3Checkpoint] 開發者跳到第三階段：使用預設快照：" + _snapshot);
+        }
+
+        _isRetryPending = true;
+        _isPendingDevStart = true;
+        _carriedElapsedTime = 0f;
     }
 
     /// <summary>
     /// 【只給 PhaseManager（A19）】場景載入後套用起點時呼叫：取消「待重新挑戰」標記。
-    /// 【A19 完成】目前只印 Log。
+    /// 累計用時、重新挑戰次數、快照都保留。
     /// </summary>
     public static void ConsumePendingRetry()
     {
-        Debug.Log("[Phase3Checkpoint] ConsumePendingRetry 尚未實作（A19）。");
+        _isRetryPending = false;
+        _isPendingDevStart = false;
     }
 
     /// <summary>清除快照與重新挑戰的資料（回到主選單、重新開始一整局時由 GameManager 呼叫）。</summary>
@@ -181,6 +220,7 @@ public static class Phase3Checkpoint
     {
         _snapshot = null;
         _isRetryPending = false;
+        _isPendingDevStart = false;
         _carriedElapsedTime = 0f;
         _retryCount = 0;
     }

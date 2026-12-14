@@ -1198,6 +1198,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 715369505}
   - {fileID: 2084894903}
   - {fileID: 1758417314}
   - {fileID: 2012911215}
@@ -40869,6 +40870,50 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2622712201488316151, guid: add1098d17f4cac4c8f9717e59e65f98, type: 3}
   m_PrefabInstance: {fileID: 640215140}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &715369504
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 715369505}
+  - component: {fileID: 715369506}
+  m_Layer: 0
+  m_Name: Phase3StartPoint
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &715369505
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 715369504}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0.9999151, z: -0, w: 0.013032191}
+  m_LocalPosition: {x: -1.4799995, y: -0.93694353, z: 3.2}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 25959110}
+  m_LocalEulerAnglesHint: {x: 0, y: -178.507, z: 0}
+--- !u!114 &715369506
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 715369504}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a9014bff6498d5a41a4a3dfc456df8d5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!1001 &715618522
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -55734,6 +55779,7 @@ MonoBehaviour:
   _speedRange: {x: 1, y: 1.6}
   _pauseRange: {x: 0.5, y: 3}
   _height: 1.7
+  _visualPrefabs: []
   _colors:
   - {r: 0.85, g: 0.35, b: 0.3, a: 1}
   - {r: 0.3, g: 0.55, b: 0.85, a: 1}

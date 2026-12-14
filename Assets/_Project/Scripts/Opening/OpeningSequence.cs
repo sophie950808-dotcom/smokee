@@ -570,19 +570,26 @@ public class OpeningSequence : MonoBehaviour
         }
         Debug.Log($"[接受路線] {profile.roleName}【{profile.attackMethod}】命中玩家！", this);
 
-        // 玩家倒地
+        // 玩家倒地（ANI03，A 代改）：玩家有模型與動畫時播暈倒動畫，不再旋轉整個玩家物件
+        bool playedFaintAnimation = PlayerAnimationDriver.TryPlayFaint(player);
         Quaternion startRotation = player.rotation;
         Vector3 startPosition = player.position;
         for (float t = 0f; t < 0.45f; t += Time.deltaTime)
         {
             float fraction = Mathf.SmoothStep(0f, 1f, t / 0.45f);
-            player.rotation = Quaternion.Slerp(startRotation, startRotation * Quaternion.Euler(-85f, 0f, 0f), fraction);
-            player.position = startPosition + Vector3.up * (0.4f * fraction);
+            if (!playedFaintAnimation)
+            {
+                player.rotation = Quaternion.Slerp(startRotation, startRotation * Quaternion.Euler(-85f, 0f, 0f), fraction);
+                player.position = startPosition + Vector3.up * (0.4f * fraction);
+            }
             if (activeHand != null) activeHand.localPosition = Vector3.Lerp(handHit, handRest, fraction);
             yield return null;
         }
-        player.rotation = startRotation * Quaternion.Euler(-85f, 0f, 0f);
-        player.position = startPosition + Vector3.up * 0.4f;
+        if (!playedFaintAnimation)
+        {
+            player.rotation = startRotation * Quaternion.Euler(-85f, 0f, 0f);
+            player.position = startPosition + Vector3.up * 0.4f;
+        }
         yield return new WaitForSeconds(0.6f);
 
         // 播放路人台詞（左鍵翻頁）
@@ -660,7 +667,8 @@ public class OpeningSequence : MonoBehaviour
             }
         }
 
-        if (player != null)
+        // ANI03（A 代改）：玩家有模型與動畫時播暈倒動畫，不再旋轉整個玩家物件
+        if (player != null && !PlayerAnimationDriver.TryPlayFaint(player))
         {
             float fallElapsed = 0f;
             Quaternion startRot = player.rotation;

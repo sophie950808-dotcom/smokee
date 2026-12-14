@@ -76,6 +76,21 @@ public class PlayerController : MonoBehaviour
     /// <summary>切換第一／第三人稱時觸發。參數：是否第一人稱。</summary>
     public event Action<bool> OnViewModeChanged;
 
+    /// <summary>（ANI01）角色是否站在地面上（角色控制器關閉時為 false）。只給動畫等外觀讀取。</summary>
+    public bool IsGrounded => _controller != null && _controller.enabled && _controller.isGrounded;
+
+    /// <summary>（ANI01）上一幀實際的水平移動速度（世界座標，公尺／秒；撞牆時會變小）。只給動畫等外觀讀取。</summary>
+    public Vector3 HorizontalVelocity => _horizontalVelocity;
+
+    /// <summary>（ANI01）走路速度（公尺／秒，Inspector 的 _moveSpeed）。</summary>
+    public float MoveSpeed => _moveSpeed;
+
+    /// <summary>（ANI01）奔跑速度倍率（Inspector 的 _runMultiplier）。</summary>
+    public float RunMultiplier => _runMultiplier;
+
+    /// <summary>（ANI01）玩家按空白鍵起跳的那一幀觸發（動畫播起跳用）。</summary>
+    public event Action OnJumped;
+
     // SetControlEnabled（舊方法）使用的 key
     private const string DefaultControlKey = "Default";
 
@@ -89,6 +104,7 @@ public class PlayerController : MonoBehaviour
     private float _yaw;
     private float _pitch;
     private float _verticalVelocity;
+    private Vector3 _horizontalVelocity; // ANI01：只記錄給動畫讀，不參與移動計算
     private readonly Dictionary<string, float> _speedModifiers = new Dictionary<string, float>();
     private readonly RaycastHit[] _cameraHits = new RaycastHit[16];
 
@@ -323,6 +339,7 @@ public class PlayerController : MonoBehaviour
         // 角色控制器被其他系統暫時關掉時（例如 B 的傳送）不移動，避免 Unity 印錯誤（I3）
         if (!_controller.enabled)
         {
+            _horizontalVelocity = Vector3.zero;
             return;
         }
 
@@ -362,6 +379,7 @@ public class PlayerController : MonoBehaviour
         {
             // 物理公式：要跳到高度 h，起跳速度 = √(2gh)
             _verticalVelocity = Mathf.Sqrt(2f * _gravity * _jumpHeight);
+            OnJumped?.Invoke();
         }
 
         _verticalVelocity -= _gravity * Time.deltaTime;
@@ -369,6 +387,10 @@ public class PlayerController : MonoBehaviour
         Vector3 velocity = moveDirection * speed;
         velocity.y = _verticalVelocity;
         _controller.Move(velocity * Time.deltaTime);
+
+        // ANI01：記錄實際移動速度給動畫（只讀出結果，不影響上面的移動）
+        Vector3 actual = _controller.velocity;
+        _horizontalVelocity = new Vector3(actual.x, 0f, actual.z);
 
         // 撞到天花板時停止往上
         if ((_controller.collisionFlags & CollisionFlags.Above) != 0 && _verticalVelocity > 0f)
@@ -452,6 +474,12 @@ public class PlayerController : MonoBehaviour
         }
 
         OnViewModeChanged?.Invoke(firstPerson);
+    }
+
+    private void OnDisable()
+    {
+        // ANI01：被其他系統關掉時（例如開場演出）不要留下舊的移動速度，動畫才會回到待機
+        _horizontalVelocity = Vector3.zero;
     }
 
     private void HandlePauseChanged(bool paused)
