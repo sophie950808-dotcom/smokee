@@ -87,7 +87,7 @@ public class PrologueSequence : MonoBehaviour
     [Tooltip("車庫佈景父物件（合照、舊吉他、面試通知、滿的菸灰缸）")]
     [SerializeField] private GameObject _garagePropsRoot;
 
-    [Tooltip("巷子裡的三位路人（曬衣奶奶、跑過的小朋友、下班的爸爸），第一幕開始時會確保顯示")]
+    [Tooltip("巷子裡的三位路人（曬衣奶奶、跑過的小朋友、下班的媽媽），第一幕開始時會確保顯示")]
     [SerializeField] private GameObject[] _alleyPassersby;
 
     [Header("車庫第一幕對話（企劃書 3.0 §3.1）")]
