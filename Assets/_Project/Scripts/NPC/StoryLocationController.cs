@@ -113,11 +113,34 @@ public class StoryLocationController : MonoBehaviour, IInteractable
         SetSmokerVisible(false);
     }
 
+    /// <summary>
+    /// （ANI04，A 代改）故事一 SceneAction「PlayerSnuff」：玩家捏熄吸菸者的菸的那一刻觸發（播玩家捏熄動作用）。
+    /// 參數：吸菸者（smokerNPC）。只有外觀，不影響淨化與故事流程。
+    /// </summary>
+    public static event System.Action<Transform> OnPlayerSnuff;
+
+    // ANI04（A 代改）：捏熄演出等多久再進下一步（秒），配合玩家捏熄動作的長度
+    private const float PlayerSnuffSeconds = 1.2f;
+
     /// <summary>B20／B21／B22 步驟序列 SceneAction 用：鎖住玩家移動，讓吸菸者正常走路離開視野（不模糊淡出、不穿牆），離開後才恢復玩家自由移動。</summary>
     public IEnumerator PlaySceneAction(string actionId)
     {
         isCinematicPlaying = true;
         SetPlayerControl(false);
+
+        // ANI04（A 代改，DECISIONS：故事一照企劃書 6.4 由玩家捏熄）：
+        // 「PlayerSnuff」= 玩家捏熄菸蒂：停煙、香菸掉到地上變菸蒂、通知玩家播捏熄動作；吸菸者留在原地（不走開）
+        if (actionId == "PlayerSnuff")
+        {
+            if (smokerSmoke != null) smokerSmoke.Stop();
+            HeldCigarette.DropAllUnder(smokerNPC);
+            OnPlayerSnuff?.Invoke(smokerNPC);
+            yield return new WaitForSeconds(PlayerSnuffSeconds);
+
+            SetPlayerControl(true);
+            isCinematicPlaying = false;
+            yield break;
+        }
 
         if (smokerSmoke != null) smokerSmoke.Stop();
         if (secondarySmoke != null) secondarySmoke.Stop();
