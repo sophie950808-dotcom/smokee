@@ -84,6 +84,40 @@ public static class CharacterModelTools
         Selection.activeObject = AssetDatabase.LoadAssetAtPath<GameObject>(spec.PrefabPath);
     }
 
+    /// <summary>P02–P10：依序建立其他九個角色的純外觀 Prefab（一個失敗就停下來，前面成功的會保留）。</summary>
+    [MenuItem("Tools/Smokee/A - P02-P10 建立 NPC 外觀")]
+    public static void CreateNpcVisuals()
+    {
+        var specs = new CharacterSpec[Specs.Length - 1];
+        System.Array.Copy(Specs, 1, specs, 0, specs.Length);
+        if (!ConfirmOverwrite(specs)) return;
+
+        var report = new StringBuilder();
+        var summary = new StringBuilder();
+        int done = 0;
+        foreach (CharacterSpec spec in specs)
+        {
+            EditorUtility.DisplayProgressBar("建立 NPC 外觀", spec.Code + " " + spec.Label, (float)done / specs.Length);
+            bool ok = BuildCharacter(spec, report, out Result result);
+            report.AppendLine();
+            if (!ok)
+            {
+                summary.AppendLine($"✗ {spec.Code} {spec.Label}：失敗，已停止（後面的角色沒有建立）");
+                break;
+            }
+            summary.AppendLine($"✓ {spec.Code} {spec.Label}：{result.Height:0.00} m（縮放 {result.Scale:0.000}）");
+            done++;
+        }
+        EditorUtility.ClearProgressBar();
+        AssetDatabase.SaveAssets();
+
+        Debug.Log("[P02-P10 建立 NPC 外觀 詳細報告]\n" + report);
+        EditorUtility.DisplayDialog("P02-P10 建立 NPC 外觀",
+            summary + "\n詳細報告（骨架、眼睛高度、手部骨頭）印在 Console，可以複製貼給 Claude。\n" +
+            "建好後再執行一次「A - 建立角色測試場景」，所有角色會排成一排。",
+            "好");
+    }
+
     /// <summary>建立（或重建）暫時的角色測試場景：地板、燈光、已建立的角色外觀、道具比例參考、CharacterController 參考線框、第一／第三人稱攝影機。</summary>
     [MenuItem("Tools/Smokee/A - 建立角色測試場景")]
     public static void CreateTestScene()

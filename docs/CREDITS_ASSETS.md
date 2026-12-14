@@ -3,7 +3,7 @@
 > 擁有者：A（`docs/` 只有 A 能改）。C 做 Credit 頁（C28）時以這份為準。
 > 每次匯入新的外部素材（模型、特效、音效、字型、圖片），**匯入的人要告訴 A，由 A 補進這份清單**。
 > 「待確認」的欄位不要猜：請到素材的來源頁面查清楚再填。
-> 最後更新：2026-12-15（P01–P09 人物模型）
+> 最後更新：2026-12-15（P01–P10 人物模型、衣架）
 
 ## 一、自製素材（不需要標註）
 
@@ -11,6 +11,7 @@
 |---|---|---|---|
 | 香菸、菸蒂、尼古丁貼片、尼古丁口嚼錠、尼古丁戒菸噴霧 | `Assets/_Project/Prefabs/Items/`（Mesh 在 `Models/Items/`，材質在 `Materials/Items/`） | 本組（A，用 Editor 選單 `Tools/Smokee/A - D01-D05 建立道具模型` 以程式產生） | 低多邊形自製模型，沒有使用任何真實品牌的文字或標誌；噴霧只參考一般戒菸噴霧瓶的形狀 |
 | 老奶奶拐杖（D06）、小朋友棒棒糖（D07） | `Assets/_Project/Prefabs/Items/Item_Cane.prefab`、`Item_Lollipop.prefab`（Mesh 在 `Models/Items/`，材質在 `Materials/Items/`） | 本組（A，用 Editor 選單 `Tools/Smokee/A - D06-D07 建立 NPC 道具` 以程式產生） | 低多邊形自製模型，沒有使用任何真實品牌的文字或標誌；棒棒糖只參考一般彩虹螺旋棒棒糖的形狀 |
+| 衣架（開場媽媽的道具，ANI09） | `Assets/_Project/Prefabs/Items/Item_Hanger.prefab`（Mesh 在 `Models/Items/`，材質在 `Materials/Items/`） | 本組（A，用 Editor 選單 `Tools/Smokee/A - 衣架 建立 NPC 道具` 以程式產生） | 低多邊形自製模型，只參考一般塑膠三角衣架的形狀 |
 
 ## 二、外部素材
 
@@ -18,7 +19,7 @@
 |---|---|---|---|---|---|---|
 | Low Poly City FREE | 待確認（說明文件沒有寫發行者名稱） | Unity Asset Store（網址待確認） | Standard Unity Asset Store EULA（待到來源頁面確認） | EULA 不強制；建議在 Credit 頁列出 | `Assets/LowPolyCityFree/` | 待確認 |
 | Acoustic Guitar | 待確認（資料夾名稱是 `NOT_Lonely`，可能是發行者名稱） | Unity Asset Store（`.meta` 標示 `licenseType: Store`；網址待確認） | Standard Unity Asset Store EULA（待確認） | EULA 不強制；建議在 Credit 頁列出 | `Assets/NOT_Lonely/AcousticGuitar/` | B（2026-12-09 提交） |
-| Low Poly Character Collection 3（P01–P09 人物模型） | Hodaart | Unity Asset Store：https://assetstore.unity.com/packages/3d/characters/humanoids/low-poly-character-collection-3-388758 | Standard Unity Asset Store EULA（免費，商品頁標示） | EULA 不強制；建議在 Credit 頁列出 | `Assets/Hodaart/HodaartLowPolyCharacterCollection3/` | A（2026-12-15） |
+| Low Poly Character Collection 3（P01–P10 人物模型；縮放與 Prefab 由 A 用 `Tools/Smokee/A - P01…`／`P02-P10…` 選單製作，原始檔未修改；沒有經過 Mixamo 處理） | Hodaart | Unity Asset Store：https://assetstore.unity.com/packages/3d/characters/humanoids/low-poly-character-collection-3-388758 | Standard Unity Asset Store EULA（免費，商品頁標示） | EULA 不強制；建議在 Credit 頁列出 | `Assets/Hodaart/HodaartLowPolyCharacterCollection3/` | A（2026-12-15） |
 | Noto Sans TC（思源黑體 繁中） | Google | Google Fonts | SIL Open Font License 1.1 | OFL 不強制在畫面上標註，但**散布遊戲時要附上授權條款**（建議 Credit 頁標註字型名稱與 OFL） | `Assets/_Project/UI/Fonts/` | C |
 
 ## 三、注意事項
