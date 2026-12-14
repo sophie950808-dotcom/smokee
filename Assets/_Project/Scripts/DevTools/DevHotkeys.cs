@@ -23,7 +23,7 @@ public class DevHotkeys : MonoBehaviour
         "J 擊敗一隻空檔菸怪（+25；沒有 B 的生成器時用假菸怪模擬）\n" +
         "F11 空檔剩餘設為 3 秒\n" +
         "F9 扣 20 HP　F10 回 10 HP\n" +
-        "Shift+1 淨化設為 60%　Shift+2 進入第三階段\n" +
+        "Shift+1 淨化設為 60%　Shift+2 進入第三階段（開場中按：預設快照、重新載入，A19）\n" +
         "Shift+3 直接打倒 BOSS（沒有 BOSS 時模擬）　4 模擬結局播完\n" +
         "Shift+7／8／9 跳到故事一／二／三（走正式流程，淨化值不補；故事演出中不能跳）\n" +
         "（A26：沒按 Shift 的 1／2／3 是遊戲的道具鍵）\n" +
@@ -41,6 +41,8 @@ public class DevHotkeys : MonoBehaviour
         "O 直接打開寶箱　P 淨化設為 59.9%（599）\n" +
         "── 結算（A18）──\n" +
         "N 直接勝利結算（用目前用時與 HP）　M 直接失敗結算（HP 歸零，走正式失敗流程）\n" +
+        "── 重新挑戰（A19）──\n" +
+        "R 結算後從第三階段重新挑戰（= 結算畫面按鈕；只有第三階段失敗後有效）\n" +
         "── 中斷狀態（A23）──\n" +
         "I 測試中斷 A 開／關　U 測試中斷 B 開／關（任何狀態都可以按）\n" +
         "── 打擊回饋（A28）──\n" +
@@ -288,8 +290,31 @@ public class DevHotkeys : MonoBehaviour
             }
         }
 
-        if (gameManager.State == GameState.Opening)
+        if (gameManager.State == GameState.Ended)
         {
+            // A19：R = 結算畫面的「從第三階段重新挑戰」（C14 的按鈕還沒接上時測試用）
+            if (keyboard.rKey.wasPressedThisFrame)
+            {
+                Debug.Log("[DevHotkeys] R：從第三階段重新挑戰（GameManager.RetryFromPhase3）。", this);
+                gameManager.RetryFromPhase3();
+            }
+        }
+        else if (gameManager.State == GameState.Opening)
+        {
+            // A19：開場中按 Shift+2 → 用預設快照、重新載入場景，直接從第三階段起點開始
+            bool shiftHeldInOpening = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
+            if (shiftHeldInOpening && keyboard.digit2Key.wasPressedThisFrame)
+            {
+                if (PhaseManager.Instance != null)
+                {
+                    PhaseManager.Instance.DevJumpToPhase3();
+                }
+                else
+                {
+                    Debug.LogWarning("[DevHotkeys] 場景裡沒有 PhaseManager，Shift+2 無效。", this);
+                }
+                return;
+            }
             HandleOpeningKeys(keyboard);
         }
         else if (gameManager.State == GameState.Playing)

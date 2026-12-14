@@ -1,6 +1,6 @@
 # INTERFACES.md — 共用介面規格（3.0／第三次檢核）
 
-> 更新日期：**2026-12-14（D01：第 15 節新增 `HeldCigarette`，捏熄後香菸掉到地上變菸蒂）**；**2026-12-12（A18：結算資料定案——頭銜、總分整數、失敗總分記 0、`CanRetryFromPhase3` 第三階段失敗為 true、`ScoreSettings`）**；2026-12-12（I5：第 25 節依 B 的實作定案、故事三取消菸怪、刪除 `MonsterSize.Large`）**；2026-12-11（A28：打擊回饋 HitFeedback／CameraShake、OnHitResolved 開始觸發、HitInfo.Source）**；2026-12-09（A26：數字鍵 1／2／3 使用道具；A27：BOSS 登場流程改版、重新挑戰可跳過登場）；3.0 版本 2026-12-07（A22）。依據 **`docs/GDD_3.0.pdf`**（舊的 GDD_v3.1 已作廢，移到 `docs/archive/`）與 `docs/DECISIONS.md`。
+> 更新日期：**2026-12-15（A19：從第三階段重新挑戰完成——第 22 節起點流程定案、`Phase3StartPoint`、`OnPhase3Retry` 開始觸發、背包由 A 呼叫 `Inventory.SetCount` 還原）**；**2026-12-14（D01：第 15 節新增 `HeldCigarette`，捏熄後香菸掉到地上變菸蒂）**；**2026-12-12（A18：結算資料定案——頭銜、總分整數、失敗總分記 0、`CanRetryFromPhase3` 第三階段失敗為 true、`ScoreSettings`）**；2026-12-12（I5：第 25 節依 B 的實作定案、故事三取消菸怪、刪除 `MonsterSize.Large`）**；2026-12-11（A28：打擊回饋 HitFeedback／CameraShake、OnHitResolved 開始觸發、HitInfo.Source）**；2026-12-09（A26：數字鍵 1／2／3 使用道具；A27：BOSS 登場流程改版、重新挑戰可跳過登場）；3.0 版本 2026-12-07（A22）。依據 **`docs/GDD_3.0.pdf`**（舊的 GDD_v3.1 已作廢，移到 `docs/archive/`）與 `docs/DECISIONS.md`。
 > 三人（以及三種 AI 工具）都必須照這份的名稱與參數寫程式。
 > **要改這份文件，先在群組講，由 A 更新並合併進 develop。**
 > C 使用 ChatGPT 時，每次請把這份文件（或相關段落）上傳／貼給 ChatGPT。
@@ -101,7 +101,7 @@ public struct ScoreResult {
     public float  TotalScore;         // ✅A18 0–100，四捨五入到整數；失敗記 0（結算畫面顯示「—」）
     public string Grade;              // "S" "A" "B" "C" "D"（失敗固定 "D"）
     public string Title;              // ✅A18 頭銜：S 無菸守護者、A 清淨行動派、B 街頭淨化員、C 菸霧見習生、D 還在咳嗽中、失敗 被菸霧吞沒
-    public bool   CanRetryFromPhase3; // ✅A18 失敗而且結束時在第三階段 → true（ResultUI 顯示「從第三階段重新挑戰」；A19 完成前按了只印警告）
+    public bool   CanRetryFromPhase3; // ✅A18 失敗而且結束時在第三階段 → true（ResultUI 顯示「從第三階段重新挑戰」→ `RetryFromPhase3()`，✅A19）
     public GamePhase EndPhase;        // 🆕 結束時在哪個階段
 }
 ```
@@ -294,9 +294,11 @@ public interface IQteInteractable : IInteractable {
 | `event Action<ScoreResult> OnGameEnded` | 勝利（結局動畫播完）或失敗（HP 歸零） |
 | `void RestartToOpening()` | **C 的暫停選單／結算畫面「重新開始」呼叫** → 清除第三階段快照、重新載入 GameScene，回到開場選擇 |
 | `void ReturnToMainMenu()` | **C 的暫停選單「返回主選單」呼叫** → 清除第三階段快照、載入 MainMenu |
-| `bool CanRetryFromPhase3 { get; }` | ✅A18 結算時是否可以從第三階段重新挑戰：失敗、而且結束時在第三階段才是 true；遊戲沒結束時 false。和 `LastResult.CanRetryFromPhase3` 相同（A19 完成前按鈕只會印警告） |
-| `void RetryFromPhase3()` | **C 的結算畫面按鈕呼叫**（A19 完成）。流程見第 22 節 |
-| `event Action OnPhase3Retry` | （A19）從第三階段起點開始時。意思見第 22 節 |
+| `bool CanRetryFromPhase3 { get; }` | ✅A18 結算時是否可以從第三階段重新挑戰：失敗、而且結束時在第三階段才是 true；遊戲沒結束時 false。和 `LastResult.CanRetryFromPhase3` 相同 |
+| `void RetryFromPhase3()` | **C 的結算畫面按鈕呼叫**（✅A19）。只有遊戲結束、`CanRetryFromPhase3` 為 true 時有作用（其他時候只印 Log、什麼都不做）。流程見第 22 節 |
+| `event Action OnPhase3Retry` | （✅A19）**已經**從第三階段起點開始時（場景已重新載入、HP 與道具已還原、玩家已在起點），緊接著進入第三階段。重新挑戰、開發者一開場就跳都會觸發。意思見第 22 節 |
+| 🆕A19 `bool BeginFromPhase3Checkpoint(Phase3Snapshot s, float carriedElapsedTime)` | 【只給 PhaseManager】場景載入後套用第三階段起點，見第 22 節 |
+| 🆕A19 `void DevStartFromPhase3()` | 【只給開發者工具】開場中直接跳到第三階段（預設快照、重新載入） |
 | `void FinishWithVictory()` | 【只給 PhaseManager 用】結局動畫結束 → 勝利結算（BOSS 沒被打倒時無效） |
 | `void BeginRun()` | 【只給 PhaseManager 用】新手教學開始 → 進入 Playing |
 | `void ResetRunForPhase1()` | 【只給 PhaseManager 用】教學結束 → 用時、HP、暴露值、淨化重設 ⇒ `OnRunReset` |
@@ -331,7 +333,7 @@ public interface IQteInteractable : IInteractable {
 - **空檔 20 秒**（`_eventGapSeconds` 40 → 20）；**清完提前**：`NotifyEventGapMonstersCleared()`（已存在，B 的 SmokeMonsterSpawner 在「這次空檔生成的 2 隻都被打倒」時呼叫）→ 立刻結束空檔、下一位 NPC 求救。空檔外呼叫會被忽略。
 - **取消規則介紹視窗（✅A27）**：登場演出結束 → 直接開戰。`OnRulesIntroRequested`、`NotifyRulesIntroClosed()` 已在 **A21 刪除**。`OnBossFightStarted` **每場只觸發一次**（重複回報會被忽略）。
 - **缺少的部分自動跳過（✅A27）**：沒有人監聽 `OnBossIntroRequested`（B16 接上前）→ Console 印「（BOSS 登場動畫 B16 尚未接上，已跳過）」並直接開戰；沒有人監聽 `ItemRewards.OnItemPresentRequested`（C19 接上前）→ 印「（道具取得畫面 C19 尚未接上，已跳過）」並直接往下。
-- **重新挑戰時登場可以跳過（✅A27，DECISIONS 3.0-D17）**：重新挑戰照樣播登場動畫，但右下角顯示「按左鍵跳過」；第一次進入第三階段不能跳過。A 的 PhaseManager 讀左鍵（暫停選單開著時不算），跳過後鎖住操作一幀（key `"BossIntroSkip"`），避免這一下左鍵變成攻擊。A19 進入第三階段時呼叫 `StartPhase3(isRetry: true)`（private，A19 在 PhaseManager 內呼叫）。
+- **重新挑戰時登場可以跳過（✅A27，DECISIONS 3.0-D17）**：重新挑戰照樣播登場動畫，但右下角顯示「按左鍵跳過」；第一次進入第三階段不能跳過。A 的 PhaseManager 讀左鍵（暫停選單開著時不算），跳過後鎖住操作一幀（key `"BossIntroSkip"`），避免這一下左鍵變成攻擊。✅A19 重新挑戰時 PhaseManager 呼叫 `StartPhase3(isRetry: true)`；開發者一開場就跳視為第一次進入（`isRetry: false`，不能跳過）。
 - 拒絕只在故事二、三（index 1、2）：`ReportHelpRefused(0)` 照舊忽略。故事一的選項 B **B 不要呼叫** `ReportHelpRefused`（DECISIONS 3.0-R2）。
 
 #### 新增成員
@@ -360,7 +362,7 @@ public interface IQteInteractable : IInteractable {
 | ~~`OnRulesIntroRequested`~~ | ✅ A21 已刪除 |
 | `OnPhaseChanged(Phase3)` | 🆕3.0 **C 的 BOSS 血條改聽這個顯示**（GDD 8.2：登場動畫第 1 步就亮出血條）。不要聽 `OnBossIntroRequested`（一聽就要負責回報） |
 
-> A22 狀態：新增成員已可用。✅A24：故事完成 +100、空檔 20 秒＋清完提前、類別制已生效。✅A27：取消規則視窗、缺少的步驟自動跳過、重新挑戰可跳過登場（A19 接上重新挑戰後才會出現）。
+> A22 狀態：新增成員已可用。✅A24：故事完成 +100、空檔 20 秒＋清完提前、類別制已生效。✅A27：取消規則視窗、缺少的步驟自動跳過、重新挑戰可跳過登場（✅A19 已接上；B16 登場動畫接上後才看得到「按左鍵跳過」）。
 >
 > 🆕A24 補充：
 > - 空檔秒數的欄位改名為 **`_storyGapSeconds`**（預設 20）。舊欄位 `_eventGapSeconds` 在場景存的 40 會被忽略，不用改場景。
@@ -792,7 +794,7 @@ SmokeRing.prefab（A）         BossSmokeRing（沒有碰撞體，用程式判�
 - 🆕A16-2 **捏熄最後一位吸菸 NPC 的那一下**（`SmokerNPC.OnAnySnuffed` 而且 `SmokingCount == 0`，BOSS 在地面或天上）：狀態立刻變成 `Final`，在天上就用 1.5 秒降到地面；之後永久在地面、不切換、不回血、不吐菸圈、改物理攻擊、轉向玩家；自己的 7 公尺煙霧保留；任務提示「打倒大煙怪！」。已經飛出去的菸圈、煙霧區保留到自然消失。場景裡一開始就沒有吸菸 NPC 時**不會**進入 Final。
 - **打倒時（BossHealth 歸零）的順序**：`BossAttack.StopAndClearAll()`（停止攻擊、移除場上菸圈，不觸發口嚼錠特效）→ 停止冒煙 → 清掉 `Boss` 任務提示 → `OnStateChanged(Defeated)` → `GameManager.NotifyBossDefeated()`。
 - 遊戲暫停（Esc）、「暫停計時」中：BOSS 的狀態計時、吐菸圈、菸圈飛行全部停止（菸圈停在空中）。
-- 收到 `GameManager.OnPhase3Retry` 自己重設成 `Inactive`、滿血（A19）。
+- 重新挑戰會重新載入場景，BOSS 本來就是全新的（`Inactive`、滿血），**不用**監聽 `OnPhase3Retry`（✅A19）。
 
 ### `BossHealth`（實作 `IHittable`、🆕A14 `IBossDamageable`）
 | 成員 | 說明 |
@@ -950,7 +952,7 @@ public class ScoreSettings : ScriptableObject {
     string GetTitle(bool isWin, string grade);                         // 頭銜文字（Inspector 可改）
 }
 ```
-- **ScoreCalculator 不讀計時器、不讀 PlayerHealth**：用時與計分用的 HP 一律由呼叫的人傳入。目前由 GameManager 結算時傳入本次的用時與 HP（勝利 = 打倒 BOSS 那一刻的 HP）；**A19** 改傳跨重新挑戰累計的用時、最後一次打倒 BOSS 時的 HP。`CanRetryFromPhase3`、`EndPhase` 由 GameManager 填。
+- **ScoreCalculator 不讀計時器、不讀 PlayerHealth**：用時與計分用的 HP 一律由呼叫的人傳入。GameManager 結算時傳入用時與 HP：✅A19 用時是**跨重新挑戰累計**的值（重新挑戰時從失敗那一刻接續）；勝利的 HP = 打倒 BOSS 那一刻的 HP（打倒後這一局就結束，所以就是「最後一次打倒 BOSS 時的 HP」）。`CanRetryFromPhase3`、`EndPhase` 由 GameManager 填。
 - GameManager Inspector 的 `scoreSettings` 留空 = 用預設值（不用改場景也能運作）；A20 調數值時建立設定檔並拖進去。
 - 總分 = 血量分 × 0.6 + 用時分 × 0.4，**四捨五入到整數（.5 進位）後再評等第**（A18，例：89.8 → 90 → S；89.44 → 89 → A）。
 - 血量分 = HP ÷ 最大 HP × 100（不四捨五入）。
@@ -1072,7 +1074,7 @@ public class ScoreSettings : ScriptableObject {
 - 滾輪切換、右鍵使用（C 讀；**兩個都要**先檢查 `PlayerController.IsActionAllowed(PlayerAction.UseItem)`，新手教學期間會被鎖）→ `PlayerEffects.TryUseItem(type)` → 回傳 `Consumed` 才減 1（結果表見第 12 節）。
 - 噴霧冷卻：`SprayCooldownRemaining ÷ SprayCooldown`；「此道具將於第三階段使用」A 已自動顯示 Toast（A26），背包不用再顯示（要做音效可聽 `OnItemUseRejected`）。
 - 背包只放 3 種道具（`ItemType` A13 起只剩這 3 個）；藏寶圖不放進背包。
-- 重新挑戰（**A11 改**）：背包快照改由 A 的 `Phase3Checkpoint` 保存，**C 不用自己記**。C 需要提供 `GetCount(ItemType)` 與 🆕【待 C 確認】`void SetCount(ItemType type, int count)`，見第 22 節。
+- 重新挑戰（**A11 改**）：背包快照改由 A 的 `Phase3Checkpoint` 保存，**C 不用自己記**。C 提供 `GetCount(ItemType)` 與 ✅`SetCount(ItemType, int)`（C 已完成）；✅A19 **由 A 的 GameManager 呼叫 `SetCount` 還原**，C 不用監聽 `OnPhase3Retry` 還原背包。見第 22 節。
 - `HealthItemData` 欄位至少：`ItemType Type`、`string DisplayName`、`Sprite Icon`、`string InfoText`。
 
 ### `MiniMap`（擁有者：C，C13）
@@ -1177,7 +1179,7 @@ public class ScoreSettings : ScriptableObject {
     （教學中 HP 歸零 → TutorialManager 補滿重來 ⇒ OnTutorialRestarted，不結算）
     第三階段失敗 → result.CanRetryFromPhase3 = true
 [C] 按「從第三階段重新挑戰」→ GameManager.RetryFromPhase3()
-[A]（A19）記下用時 → 重新載入 GameScene → 直接從第三階段起點開始（第 22 節）
+[A]（✅A19）記下用時 → 重新載入 GameScene → 等一幀 → 直接從第三階段起點開始（第 22 節）
     HP、背包還原成第一次的快照、用時接續 ⇒ OnPhase3Retry ⇒ OnBossIntroRequested（重播登場，🆕A27 可按左鍵跳過）⇒ OnBossFightStarted（3.0 沒有規則視窗）
 ```
 
@@ -1296,21 +1298,26 @@ public class ScoreSettings : ScriptableObject {
 
 ---
 
-## 22. 🆕A11 第三階段起點 `Scripts/Core/Phase3Checkpoint.cs`（擁有者：A；A11 快照存取，A19 還原與重新載入，F4 開發者一開場就跳）
+## 22. 🆕A11 第三階段起點 `Scripts/Core/Phase3Checkpoint.cs`（擁有者：A；A11 快照存取，✅A19 還原與重新載入，✅A19／F4 開發者一開場就跳）
 
-> 🆕3.0：重新挑戰時**所有動態提示都重播**，提示紀錄不存進快照（DECISIONS 3.0 #12）。`Inventory.SetCount` 仍【待 C 確認】。
+> 🆕3.0：重新挑戰時**所有動態提示都重播**，提示紀錄不存進快照（DECISIONS 3.0-D12）。✅A19：`Inventory.SetCount` C 已完成，由 A 呼叫。
 
-「從第三階段重新挑戰」（A19）和「開發者跳到第三階段」（F4）共用**同一個**起點流程。
+「從第三階段重新挑戰」（A19）和「開發者跳到第三階段」（F4）共用**同一個**起點流程與**同一份**快照。
 
-### 規則（GDD 10.3、DECISIONS）
+### 規則（GDD 11.3、DECISIONS）
 | 項目 | 重新挑戰時 |
 |---|---|
-| HP、道具 | 還原成「**第一次**」進入第三階段時的快照；之後再重試也一樣用第一次的 |
-| 用時 | **持續累計**，接著失敗那一刻繼續算 |
-| 結算的血量分 | 以最後一次成功打倒 BOSS 時的 HP 計算 |
+| 誰可以重新挑戰 | 只有**第三階段失敗**（`CanRetryFromPhase3`）；其他時候 `RetryFromPhase3()` 只印 Log、什麼都不做。**次數不限**（DECISIONS 3.0-D41） |
+| HP、道具 | 還原成「**第一次**」進入第三階段時的快照（寶箱的噴霧進背包之後才存）；之後再重試也一樣用第一次的 |
+| 用時 | **持續累計**，接著失敗那一刻繼續算（失敗那一場的時間也算）；載入場景、登場動畫期間不算 |
+| 結算的血量分 | 打倒 BOSS 那一刻的 HP（打倒後這一局就結束，所以就是「最後一次打倒 BOSS 時的 HP」） |
 | 淨化進度 | 從 60% 開始；新手教學與三個事件都視為已完成 |
-| 開發者一開場就跳到第三階段（沒有真正玩過） | 使用**預設快照**：HP 100，尼古丁貼片 1、尼古丁口嚼錠 1、尼古丁戒菸噴霧 1 |
-| 開發者在第一、二階段中跳過去（A11 的按鍵 2） | 和正常進入一樣，用當下真實的 HP；在場景內切換，不重新載入 |
+| BOSS 登場 | 重播，可按左鍵跳過（3.0-D17）；開發者一開場就跳視為第一次進入，不能跳過 |
+| 動態提示 | 全部重播（3.0-D12） |
+| 重新挑戰次數 | 結算畫面**不顯示**，只在 DevOverlay 顯示（3.0-D41） |
+| 二手菸暴露秒數（`SmokeSeconds`） | **不累計**，每次重新載入歸零（3.0 結算畫面沒有這一項、也不計分；3.0-D41） |
+| 開發者一開場就跳到第三階段（開場中按 Shift+2） | 沒有快照時用**預設快照**：HP 100，貼片 1、口嚼錠 1、噴霧 1；用時從 0 開始；不算重新挑戰次數 |
+| 開發者在第一、二階段中跳過去（Shift+2） | 和正常進入一樣，用當下真實的 HP 與道具（沒有噴霧先補一個）；在場景內切換，不重新載入 |
 
 ### (a) 快照資料
 ```csharp
@@ -1318,8 +1325,8 @@ public class ScoreSettings : ScriptableObject {
 
 [Serializable] public class Phase3Snapshot {
     public float Hp;                 // 第一次進入第三階段時的 HP
-    public List<ItemStack> Items;    // 背包內容
-    public bool  ItemsCaptured;      // 道具有沒有真的記下來（A17 起讀 C 的 Inventory.GetCount；場景沒有背包時是 false，還原時不要動背包）
+    public List<ItemStack> Items;    // 背包內容（三種都記，0 個也記）
+    public bool  ItemsCaptured;      // 道具有沒有真的記下來（場景沒有背包時是 false，還原時不要動背包）
     public float ElapsedAtEntry;     // 第一次進入時的用時（參考用）
     public bool  IsDefault;          // 開發者預設快照
 }
@@ -1330,40 +1337,48 @@ public class ScoreSettings : ScriptableObject {
 public static class Phase3Checkpoint {
     public static bool HasSnapshot { get; }
     public static Phase3Snapshot Snapshot { get; }        // 回傳複製品；沒有時 null
-    public static bool  IsRetryPending { get; }           // 下一次載入 GameScene 要直接從第三階段起點開始（A19）
-    public static float CarriedElapsedTime { get; }       // 重新挑戰要接續的用時（A19）
-    public static int   RetryCount { get; }               // 重新挑戰次數（A19）
+    public static bool  IsRetryPending { get; }           // 下一次載入 GameScene 要直接從第三階段起點開始（B 的開場、序章看這個跳過）
+    public static bool  IsPendingDevStart { get; }        // ✅A19 待處理的是「開發者一開場就跳」（不是真正的重新挑戰）
+    public static float CarriedElapsedTime { get; }       // 重新挑戰要接續的用時
+    public static int   RetryCount { get; }               // 重新挑戰次數
     public static bool  SaveFirstEntry(Phase3Snapshot s); // 【只給 PhaseManager】已經有快照就不覆蓋，回傳 false
     public static Phase3Snapshot CreateDefault();         // 預設快照
-    public static void  RequestRetry(float elapsed);      // 【A19】目前只印 Log
-    public static void  ConsumePendingRetry();            // 【A19】目前只印 Log
+    public static bool  RequestRetry(float elapsed);      // ✅A19【只給 GameManager】沒有快照回傳 false；次數 +1
+    public static void  RequestDevStart();                // ✅A19【只給 GameManager 的開發者跳關】沒有快照就存預設快照
+    public static void  ConsumePendingRetry();            // ✅A19【只給 PhaseManager】套用起點時取消待處理標記
     public static void  Clear();
 }
 ```
 - static 類別，**重新載入場景後資料還在**（不像 TaskHint 會在載入場景時清空）。
-- 清除時機：`GameManager.RestartToOpening()`、`ReturnToMainMenu()`、每次按 Play。
-- 存快照的時機：`PhaseManager` 進入第三階段時（`EnterPhase3`、開發者按鍵 2）。
-- 🆕A17 寶箱先 `Grant(NicotineSpray)` 才呼叫 `EnterPhase3`；開發者按鍵 2 跳過寶箱時，背包沒有噴霧會先補一個。快照記下三種道具的數量（0 個也記）。
+- 清除時機：`GameManager.RestartToOpening()`、`ReturnToMainMenu()`、每次按 Play。動態提示紀錄不在這裡，重新載入場景就清空。
+- 存快照的時機：`PhaseManager` 進入第三階段時（寶箱 `EnterPhase3`、開發者 Shift+2）。
+- 🆕A17 寶箱先 `Grant(NicotineSpray)` 才呼叫 `EnterPhase3`；開發者 Shift+2 跳過寶箱時，背包沒有噴霧會先補一個。
 
-### (c) 起點流程：重新載入 GameScene（A19 實作）
-1. C 的結算畫面按「從第三階段重新挑戰」→ `GameManager.RetryFromPhase3()`
-2. `Phase3Checkpoint.RequestRetry(目前用時)` → 重新載入 GameScene
-3. 場景載入後，PhaseManager **等一個 frame**（讓所有物件的 Start 都跑完、監聽都接好）
-4. 跳過開場、教學、第一、二階段：GameManager 進入 Playing、用時 = `CarriedElapsedTime`、HP = 快照、暴露值 0、淨化 600 並鎖住
-5. ⇒ `GameManager.OnPhase3Retry`（**意思：已經從第三階段起點開始了**。C 還原背包；B 把玩家放到第三階段起點）
-6. → PhaseManager `StartPhase3(isRetry: true)`（✅A27 已預留）→ `Phase = Phase3` ⇒ `OnBossIntroRequested`（重播登場；右下角「按左鍵跳過」⇒ `OnBossIntroSkipHintChanged(true)`）→ 播完或跳過 ⇒ `OnBossFightStarted` → BOSS 戰（3.0 沒有規則視窗）
+### (c) 起點流程：重新載入 GameScene（✅A19）
+1. C 的結算畫面按「從第三階段重新挑戰」→ `GameManager.RetryFromPhase3()`（開發者：結算後按 **R**）
+2. `Phase3Checkpoint.RequestRetry(目前用時)` → 重新載入 GameScene（開發者一開場就跳：`DevStartFromPhase3()` → `RequestDevStart()` → 重新載入）
+3. 場景載入後：B 的序章、開場看到 `IsRetryPending` 不播放；GameManager 不跑開發者自動開始；PhaseManager **等一個 frame**（讓所有物件的 Start 都跑完、監聽都接好）
+4. PhaseManager：`ConsumePendingRetry()` → `TutorialManager.HideTutorialMonsterForPhase3Start()`（車庫裡的教學菸怪收起來）
+5. `GameManager.BeginFromPhase3Checkpoint(快照, 接續用時)`：進入 Playing、用時 = 接續用時、`PlayerHealth.ResetHp(快照 HP)`、`ExposureSystem.ResetExposure()`、`Inventory.SetCount` ×3、開啟玩家操作（RouteManager 開場時關掉的）、玩家移到 `Phase3StartPoint`（沒有就留在出生點）
+6. ⇒ `GameManager.OnPhase3Retry`（**意思：已經從第三階段起點開始了**）
+7. → PhaseManager `StartPhase3(isRetry: 重新挑戰 true／開發者跳關 false)` → 淨化 600 鎖住 → 吸菸 NPC 出現 → `Phase = Phase3` ⇒ `OnBossIntroRequested`（重播登場；重新挑戰時右下角「按左鍵跳過」）→ 播完或跳過 ⇒ `OnBossFightStarted`（快捷欄滑入）→ BOSS 戰
 
-選重新載入的原因：場景內要重設的東西太多（BOSS、吸菸 NPC、菸圈、故事 NPC、菸怪、寶箱、特效、UI），容易漏；重新載入後每個物件都是全新的。缺點是開場相關的系統要判斷「這次要跳過」。
+選重新載入的原因：場景內要重設的東西太多（BOSS、吸菸 NPC、菸圈、煙霧區、QTE、道具冷卻、提示紀錄、故事 NPC、菸怪、寶箱、特效、UI），容易漏；重新載入後每個物件都是全新的。B、C 的 UI 與場景物件**不用寫重設方法**。
 
-### (d) 需要 B、C 配合的介面【待組員確認，確認前不要實作】
-| 誰 | 要提供什麼 | 用途 |
+### (d) 🆕A19 `Phase3StartPoint`（`Scripts/Core/Phase3StartPoint.cs`，擁有者：A）
+- 只有位置與方向，沒有邏輯（Scene 視窗畫橘色圓圈與箭頭）。重新挑戰、開發者一開場就跳時，玩家放到這裡。
+- **B 在 GameScene 放一個空物件掛上它**，建議放在吸菸室旁的寶箱附近（和正常打開寶箱時玩家所在的位置差不多）；場景裡只放一個。
+
+### (e) B、C 配合狀況
+| 誰 | 內容 | 狀態 |
 |---|---|---|
-| C `Inventory` | ✅ `int GetCount(ItemType type)`（C7 已提供，A17 已使用）| A 存快照時讀貼片、口嚼錠、噴霧的數量 |
-| C `Inventory` | 🆕 `void SetCount(ItemType type, int count)` | 收到 `OnPhase3Retry` 時，A 依快照設定背包（或由 C 自己讀 `Phase3Checkpoint.Snapshot` 設定，二選一） |
-| C 開場對話框（C2OpeningDialog） | `Phase3Checkpoint.IsRetryPending` 為 true 時不要顯示 | 重新挑戰不經過開場 |
-| B | 第三階段玩家起始位置：A 寫一個標記元件 🆕 `Phase3StartPoint`（只有位置，沒有邏輯），**B 在 GameScene 放一個空物件掛上去** | 重新挑戰、開發者跳關時把玩家放到這裡 |
-| B `OpeningSequence` | `IsRetryPending` 為 true 時：車庫門直接是開的、朋友不點菸、不播開場 | 重新挑戰不經過開場 |
-| B 故事 NPC、菸怪生成 | 重新挑戰時不會收到 Phase1、Phase2 的事件，應該本來就不會出現，**請 B 確認** | |
+| C `Inventory` | `GetCount`、`SetCount` | ✅ 已完成；A 呼叫 |
+| C `ResultUI`（C14） | `CanRetryFromPhase3` 為 true 顯示按鈕 → `RetryFromPhase3()` | C14 合併時接上 |
+| C 快捷欄、BOSS 血條、提示 UI | 收到 `OnPhase3Retry` 隱藏／清空 | ✅ 已有（重新載入後本來就是新的） |
+| B `PrologueSequence`、`OpeningSequence` | `IsRetryPending` 為 true：不播序章與開場、車庫門直接開、朋友不點菸 | ✅ B 已完成 |
+| B GameScene | 放一個 `Phase3StartPoint` | 【待 B】 |
+| B 故事 NPC、菸怪生成 | 重新挑戰時不會收到第一、二階段的事件，不會出現（A 看程式是這樣）| 【請 B 在 GameScene 實測確認】 |
+| B16 BOSS 登場 | 監聽 `OnBossIntroSkipped` 立刻結束動畫 | B16 接上時處理 |
 
 ---
 
@@ -1657,7 +1672,7 @@ public static class GameSettings {
 - 只在 BOSS 戰中（`OnBossFightStarted` 之後、`OnBossDefeated`／`OnGameEnded` 之前）運作。
 - 🆕A29 **不送新提示的時候**：中斷（`IsInterrupted`）、Esc 暫停、**QTE 進行中**（`SmokerNPC.ActiveQte != null`）、遊戲結束。冷卻與開戰延遲在中斷、暫停時停（QTE 期間照常計時）。
 - 🆕A29 **不補顯示**：一次性事件（被打中、攻擊 BOSS、降落、最終局面）在不能送的期間發生就丟掉；持續狀態（低血量、煙霧區密集）每 0.25 秒檢查，恢復後條件還成立就會出現。
-- **重新挑戰時全部重播**（DECISIONS 3.0-D12）：重新載入場景後紀錄自然清空，不存進 `Phase3Checkpoint`。A19 不用呼叫任何清除方法。
+- **重新挑戰時全部重播**（DECISIONS 3.0-D12）：重新載入場景後紀錄自然清空，不存進 `Phase3Checkpoint`。✅A19 確認：不用呼叫任何清除方法。
 - 提示文字、顯示位置、秒數、要閃哪一格**放在 C 的資料**（第 29 節 DynamicHintData，C 已建立 7 個 `Hint_*.asset`）；次數、冷卻、門檻放在 A 的 Inspector。
 - 🆕A29 Inspector：`_rules`（每列：提示編號、最多次數、冷卻秒數；列表沒有的提示當作「1 次、沒有冷卻」）、`_battleStartDelay` 1、`_denseRadius` 15、`_denseCount` 3、`_lowHpRatio` 0.5、`_stateCheckInterval` 0.25、`_playerHealth`（沒拖會自動找）。
 
@@ -1750,7 +1765,7 @@ public static class GameSettings {
 | `BossHealthBar` | 改聽 `OnPhaseChanged(Phase3)` 顯示（不要聽 `OnRulesIntroRequested`）|
 | `C2OpeningDialog` | 改用 ChoiceUI；✅ **A21 已刪除** |
 | `HelpPromptUI` | 故事改用 ChoiceUI 後不再使用；✅ **A21 已刪除** |
-| `Inventory` | 🆕3.0 監聽 `PlayerEffects.OnItemHotkeyPressed`；🆕3.0【待 C 確認】`SetCount(ItemType, int)`（A19 重新挑戰用，沿用 2.x） |
+| `Inventory` | 🆕3.0 監聽 `PlayerEffects.OnItemHotkeyPressed`；✅`SetCount(ItemType, int)`（A19 重新挑戰時由 A 呼叫） |
 | `HUD` | 任務名稱（例：《我們不是朋友嗎？》）：B 用 `TaskHint.SetTask("StoryEvent", …)`，HUD 不用改 |
 
 ---

@@ -15,6 +15,7 @@ using UnityEngine.InputSystem;
 ///        空檔 20 秒（_storyGapSeconds），空檔菸怪清完提前結束（B 的生成器呼叫 NotifyEventGapMonstersCleared）。
 /// 【A27 完成】取消規則介紹視窗：登場演出結束（或 B16 還沒接上）→ 直接開戰（OnBossFightStarted 只觸發一次）；
 ///        重新挑戰時登場動畫可以「按左鍵跳過」（StartPhase3(isRetry: true)，A19 呼叫）。
+/// 【A19 完成】從第三階段重新挑戰：場景重新載入後（Phase3Checkpoint.IsRetryPending）等一幀，直接從第三階段起點開始。
 /// </summary>
 public class PhaseManager : MonoBehaviour
 {
@@ -283,6 +284,48 @@ public class PhaseManager : MonoBehaviour
         {
             _subscribedRouteManager.OnOpeningFinished += HandleOpeningFinished;
         }
+
+        // A19：從第三階段重新挑戰（或開發者一開場就跳）→ 等一幀，讓所有物件的 Start 都跑完、監聽都接好，再套用起點
+        if (Phase3Checkpoint.IsRetryPending)
+        {
+            StartCoroutine(BeginFromPhase3CheckpointNextFrame());
+        }
+    }
+
+    /// <summary>
+    /// A19：場景重新載入後從第三階段起點開始：
+    /// 藏起教學菸怪 → GameManager 還原 HP、道具、用時、玩家位置（OnPhase3Retry）→ StartPhase3（重新挑戰時登場可跳過）。
+    /// </summary>
+    private System.Collections.IEnumerator BeginFromPhase3CheckpointNextFrame()
+    {
+        yield return null;
+
+        bool isDevStart = Phase3Checkpoint.IsPendingDevStart;
+        Phase3Snapshot snapshot = Phase3Checkpoint.Snapshot;
+        float carriedElapsedTime = Phase3Checkpoint.CarriedElapsedTime;
+        Phase3Checkpoint.ConsumePendingRetry();
+
+        GameManager gameManager = GameManager.Instance;
+        if (gameManager == null || snapshot == null)
+        {
+            Debug.LogWarning("[PhaseManager] 要從第三階段起點開始，但場景裡沒有 GameManager 或沒有快照，已取消。", this);
+            yield break;
+        }
+
+        // 教學不會進行：車庫裡的教學菸怪收起來，不留在場上
+        if (TutorialManager.Instance != null)
+        {
+            TutorialManager.Instance.HideTutorialMonsterForPhase3Start();
+        }
+
+        Debug.Log("[PhaseManager] 從第三階段起點開始（" + (isDevStart ? "開發者跳關" : "第 " + Phase3Checkpoint.RetryCount + " 次重新挑戰") + "）。", this);
+        if (!gameManager.BeginFromPhase3Checkpoint(snapshot, carriedElapsedTime))
+        {
+            yield break;
+        }
+
+        // 開發者跳關視為第一次進入（登場不能跳過）；真正的重新挑戰可以按左鍵跳過（DECISIONS 3.0-D17）
+        StartPhase3(isRetry: !isDevStart);
     }
 
     private void OnDestroy()
@@ -626,7 +669,7 @@ public class PhaseManager : MonoBehaviour
     /// <summary>
     /// 【只給 A 的 DevTools】直接跳到第三階段。
     /// 【A11】遊戲進行中（第一、二階段）：在場景內直接切到第三階段，快照用當下真實的 HP。
-    /// 【F4／A19】一開場就跳（預設快照、重新載入場景）之後完成。
+    /// 【A19】開場中（還沒開始）：GameManager.DevStartFromPhase3()，用預設快照、重新載入場景，走和重新挑戰相同的起點流程。
     /// </summary>
     public void DevJumpToPhase3()
     {
@@ -635,11 +678,16 @@ public class PhaseManager : MonoBehaviour
         {
             return;
         }
+        if (gameManager.State == GameState.Opening && _currentPhase == GamePhase.Opening)
+        {
+            gameManager.DevStartFromPhase3();
+            return;
+        }
         if (gameManager.State != GameState.Playing
             || (_currentPhase != GamePhase.Phase1 && _currentPhase != GamePhase.Phase2))
         {
-            Debug.Log("[PhaseManager] 開發者跳到第三階段：目前只支援第一、二階段（目前 " + _currentPhase
-                      + "）；一開場就跳過去在 F4／A19 完成。", this);
+            Debug.Log("[PhaseManager] 開發者跳到第三階段：只支援開場中、第一、二階段（目前 " + _currentPhase
+                      + "）；教學中請先按 F1。", this);
             return;
         }
 

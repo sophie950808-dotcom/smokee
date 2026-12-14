@@ -33,6 +33,10 @@
   - **不要提交 `ProjectSettings/`**（只有 A 能改；I5 已把 Version Control 改回 `Visible Meta Files`）
   - ✅（A21，A 代改）`PrologueSequence` 的 C2OpeningDialog 備援已拿掉，開場選項只用 C 的 ChoiceUI；C2OpeningDialog、RulesIntroWindow、HelpPromptUI 由 A 的選單 `Tools/Smokee/A21 - 清理舊 UI` 刪除（GameScene 裡的舊物件也一起拿掉）。**請 B 先拉 develop 再改 GameScene**；✅（A21，A 代改）`BossVisualFeedback` 起飛／降落／最終局面 Toast 已刪除（照企劃書 8.3），只保留投影光圈；**不要加回去**。GameScene 的動態提示由 A 的選單 `Tools/Smokee/A21 - GameScene 放入動態提示` 放入 Interfaces＋BossHintDirector
   - B 用反射呼叫 C 的 UI（INTERFACES 第 25 節 d0），C 改參數時不會紅字、只會退回暫代畫面
+- 🆕**A19（2026-12-15）從第三階段重新挑戰已完成**（INTERFACES 第 22 節）：重新挑戰 = **重新載入 GameScene**，直接從第三階段起點開始（開場、序章照 B 現在的寫法看 `Phase3Checkpoint.IsRetryPending` 跳過，**B 已完成，不用改**）。B 要做的：
+  - **在 GameScene 放一個空物件，掛上 A 的 `Phase3StartPoint`**（建議放在吸菸室旁的寶箱附近，物件的 Z 軸方向 = 玩家面向，Scene 視窗會畫橘色圓圈與箭頭）；場景裡只放一個。沒有放時玩家會留在車庫出生點
+  - 在 GameScene 實測：結算後重新挑戰（開發者模式按 M 失敗、再按 R），確認故事 NPC、第一階段／空檔菸怪不會出現
+  - B16 登場動畫：重新挑戰時會重播、玩家可以按左鍵跳過（`OnBossIntroSkipped`，見 INTERFACES 第 4 節）；BOSS 外觀、特效不用寫重設（場景是新的）
 
 ## B 必須照著 docs/INTERFACES.md 實作的介面（2.x 舊說明，v3.1，A11 更新：2026-11-25）
 **B 要看 INTERFACES.md 的：第 0 節（共用型別）、第 4 節（PhaseManager 給 B 的事件與方法）、第 5 節（教學發光）、第 6 節（TaskHint）、第 8 節（PlayerController 鎖操作、TeleportTo、SetCameraOverride）、第 11 節（SmokeSource 拒絕懲罰）、第 12 節（ItemRewards）、第 14–15 節（BOSS 事件）、第 17 節（B 擁有的類別）、第 18 節（三條流程）、第 22 節（第三階段起點）。**
@@ -42,7 +46,7 @@
 - 第三階段淨化進度**固定 60%**，打倒 BOSS 才 100%；淨化里程碑事件 `PhaseManager.OnPurificationMilestone(20/60/100)`
 - 事件回報要照順序：先 `ReportEventAccepted(n)` 才能 `ReportEventCompleted(n)`；拒絕後重新接受也是呼叫 `ReportEventAccepted(n)`；事件一不能拒絕；編號、順序不對會被忽略並印黃色警告
 - A11 已經（經 A 同意）代改 `Opening/OpeningSequence.cs`：拒絕路線**車庫門開好就呼叫 `NotifyOpeningFinished()`**、移除 OnGUI 的「新手引導」文字。B 請先拉 develop 再改這支檔案
-- 第三階段起點（第 22 節）需要 B 配合的部分【待確認】：在 GameScene 放第三階段玩家起點（A 會做標記元件 `Phase3StartPoint`）；重新挑戰時（`Phase3Checkpoint.IsRetryPending`）開場不播放
+- 第三階段起點（第 22 節）：✅A19 `Phase3StartPoint` 已建立，請 B 在 GameScene 放一個；重新挑戰時（`Phase3Checkpoint.IsRetryPending`）開場不播放（B 已完成）
 
 **A12 的變動（2026-11-30，B 要注意，見 INTERFACES 第 5 節）**
 - 新手教學完成。B 在 GameScene：GameManager 物件掛 `PhaseManager`、`TutorialManager`，把這三樣拖進 TutorialManager：① 車庫外的空物件（地面高度，`_moveTarget`）② 一隻 `SmokeMonster_Small`（`_tutorialMonster`，不要放在生成器點位上）③ `Prefabs/Tutorial/TutorialMarker.prefab`（`_markerPrefab`）

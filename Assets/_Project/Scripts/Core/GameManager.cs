@@ -150,7 +150,7 @@ public class GameManager : MonoBehaviour
     /// <summary>
     /// 結算時是否可以「從第三階段重新挑戰」：失敗、而且結束時在第三階段才是 true（A18）。
     /// 遊戲還沒結束時是 false。和 LastResult.CanRetryFromPhase3 相同。
-    /// （A19 完成前，按下重新挑戰只會在 Console 印警告。）
+    /// 為 true 時 C 的結算畫面顯示「從第三階段重新挑戰」，按下呼叫 RetryFromPhase3()（A19）。
     /// </summary>
     public bool CanRetryFromPhase3 => _canRetryFromPhase3;
 
@@ -181,12 +181,12 @@ public class GameManager : MonoBehaviour
     /// <summary>新手教學結束、第一階段開始時觸發：用時歸零、HP 補滿、暴露值與淨化歸零。</summary>
     public event Action OnRunReset;
 
-#pragma warning disable 67 // A19 才會觸發
     /// <summary>
-    /// 從第三階段重新挑戰開始時觸發。【A19 完成】詳細時機見 docs/INTERFACES.md「第三階段起點」。
+    /// （A19）已經從第三階段起點開始時觸發（重新挑戰、開發者一開場就跳到第三階段）：
+    /// 場景已重新載入，HP 與道具已還原成快照、用時已接續、玩家已放到起點；緊接著 PhaseManager 進入第三階段（BOSS 登場）。
+    /// C 的 UI 收到時隱藏快捷欄、BOSS 血條、清空提示排隊。詳見 docs/INTERFACES.md「第三階段起點」。
     /// </summary>
     public event Action OnPhase3Retry;
-#pragma warning restore 67
 
     /// <summary>勝利或失敗結算時觸發（每局只觸發一次）。</summary>
     public event Action<ScoreResult> OnGameEnded;
@@ -243,7 +243,15 @@ public class GameManager : MonoBehaviour
             Debug.LogWarning("[GameManager] 找不到 PlayerHealth：HP 歸零不會判定失敗，結算時 HP 以 100 計算。", this);
         }
 
-        if (_devMode && _devAutoStart != DevAutoStartMode.Off)
+        if (Phase3Checkpoint.IsRetryPending)
+        {
+            // A19：這次要從第三階段起點開始，由 PhaseManager 處理，不跑開發者自動開始
+            if (_devMode && _devAutoStart != DevAutoStartMode.Off)
+            {
+                Debug.Log("[GameManager] 從第三階段起點開始，已忽略 devAutoStart。", this);
+            }
+        }
+        else if (_devMode && _devAutoStart != DevAutoStartMode.Off)
         {
             // 所有 Awake 都比 Start 早執行，所以這裡 RouteManager.Instance 已經設定好了
             if (RouteManager.Instance != null)
@@ -588,6 +596,12 @@ public class GameManager : MonoBehaviour
     public void RestartToOpening()
     {
         Phase3Checkpoint.Clear();
+        ReloadActiveScene();
+    }
+
+    /// <summary>重新載入目前場景（重新開始、重新挑戰共用）。</summary>
+    private void ReloadActiveScene()
+    {
         Time.timeScale = 1f;
         Scene scene = SceneManager.GetActiveScene();
         if (scene.buildIndex >= 0)
@@ -616,12 +630,130 @@ public class GameManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 從第三階段重新挑戰（C 的結算畫面按鈕呼叫）：記下目前用時 → 重新載入 GameScene → 直接從第三階段起點開始。
-    /// 【A19 完成】目前沒有作用。
+    /// 從第三階段重新挑戰（C 的結算畫面按鈕呼叫）：記下目前用時 → 重新載入 GameScene → 直接從第三階段起點開始
+    /// （HP、道具還原成第一次進入第三階段時的快照；用時接續累計）。
+    /// 只有遊戲已結束、而且 CanRetryFromPhase3 是 true（第三階段失敗）時有作用；其他情況只印 Log，什麼都不做。
     /// </summary>
     public void RetryFromPhase3()
     {
-        Debug.LogWarning("[GameManager] RetryFromPhase3 尚未實作（A19）。", this);
+        if (_state != GameState.Ended || !_canRetryFromPhase3)
+        {
+            Debug.Log("[GameManager] 現在不能從第三階段重新挑戰（只有第三階段失敗後可以；狀態 " + _state
+                      + "，CanRetryFromPhase3 " + _canRetryFromPhase3 + "），已忽略。", this);
+            return;
+        }
+        if (!Phase3Checkpoint.RequestRetry(_elapsedTime))
+        {
+            return;
+        }
+
+        ReloadActiveScene();
+    }
+
+    /// <summary>
+    /// 【只給開發者工具用，B、C 不要使用】一開場就跳到第三階段（F4／A19）：沒有快照時用預設快照
+    /// （HP 100、三種道具各 1），重新載入場景後走和重新挑戰相同的起點流程（用時從 0 開始，不算重新挑戰次數）。
+    /// 只在開發者模式、Opening 狀態有效。
+    /// </summary>
+    public void DevStartFromPhase3()
+    {
+        if (!_devMode || _state != GameState.Opening)
+        {
+            return;
+        }
+
+        Debug.Log("[GameManager] 開發者一開場就跳到第三階段（重新載入場景）。", this);
+        Phase3Checkpoint.RequestDevStart();
+        ReloadActiveScene();
+    }
+
+    /// <summary>
+    /// 【只給 PhaseManager 使用（A19）】場景重新載入後，從第三階段起點開始：
+    /// 進入 Playing、用時 = 接續的用時、HP 與道具還原成快照、暴露值歸零、開啟玩家操作並放到 Phase3StartPoint，
+    /// 最後觸發 OnPhase3Retry。之後由 PhaseManager 進入第三階段（淨化 600 鎖住、BOSS 登場）。
+    /// 只在 Opening 狀態有效；回傳是否成功。
+    /// </summary>
+    public bool BeginFromPhase3Checkpoint(Phase3Snapshot snapshot, float carriedElapsedTime)
+    {
+        if (_state != GameState.Opening || snapshot == null)
+        {
+            Debug.LogWarning("[GameManager] 只有 Opening 狀態、有快照時才能從第三階段起點開始（目前 " + _state + "）。", this);
+            return false;
+        }
+
+        _state = GameState.Playing;
+        _elapsedTime = Mathf.Max(0f, carriedElapsedTime);
+        Time.timeScale = 1f;
+
+        if (_playerHealth != null)
+        {
+            _playerHealth.ResetHp(snapshot.Hp);
+        }
+        if (_exposureSystem != null)
+        {
+            _exposureSystem.ResetExposure();
+        }
+
+        RestoreInventory(snapshot);
+        PlacePlayerAtPhase3Start();
+
+        Debug.Log("[GameManager] 從第三階段起點開始：用時 " + _elapsedTime.ToString("F1") + " 秒、快照 " + snapshot, this);
+        OnPhase3Retry?.Invoke();
+        return true;
+    }
+
+    /// <summary>A19：依快照設定 C 的背包（快照沒有記下道具、或場景沒有背包時不動）。</summary>
+    private void RestoreInventory(Phase3Snapshot snapshot)
+    {
+        if (!snapshot.ItemsCaptured)
+        {
+            Debug.Log("[GameManager] 快照沒有記下道具，不還原背包。", this);
+            return;
+        }
+
+        Inventory inventory = Inventory.Instance;
+        if (inventory == null)
+        {
+            Debug.LogWarning("[GameManager] 場景裡沒有背包（Inventory），道具沒有還原。", this);
+            return;
+        }
+
+        ItemType[] types = { ItemType.NicotinePatch, ItemType.NicotineGum, ItemType.NicotineSpray };
+        foreach (ItemType type in types)
+        {
+            int count = 0;
+            foreach (ItemStack stack in snapshot.Items)
+            {
+                if (stack.Type == type)
+                {
+                    count = stack.Count;
+                }
+            }
+            inventory.SetCount(type, count);
+        }
+    }
+
+    /// <summary>A19：開啟玩家操作（RouteManager 開場時關掉的），並放到 Phase3StartPoint（沒有就留在出生點）。</summary>
+    private void PlacePlayerAtPhase3Start()
+    {
+        if (_playerController == null)
+        {
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+            return;
+        }
+
+        _playerController.SetControlEnabled(true);
+
+        Phase3StartPoint startPoint = FindFirstObjectByType<Phase3StartPoint>();
+        if (startPoint != null)
+        {
+            _playerController.TeleportTo(startPoint.transform.position, startPoint.transform.rotation);
+        }
+        else
+        {
+            Debug.LogWarning("[GameManager] 場景裡沒有 Phase3StartPoint，玩家留在原本的出生點。", this);
+        }
     }
 
     /// <summary>【只給 PhaseManager 使用】結局動畫播完 → 勝利結算（血量分用打倒 BOSS 當下的 HP）。</summary>
@@ -752,7 +884,8 @@ public class GameManager : MonoBehaviour
         _canRetryFromPhase3 = !isWin && endPhase == GamePhase.Phase3;
 
         // A18：計分用的用時與 HP 由這裡傳給 ScoreCalculator。
-        // 【A19】改成傳入跨重新挑戰累計的用時（目前 _elapsedTime 已含接續的用時）與最後一次打倒 BOSS 時的 HP
+        // A19：_elapsedTime 是跨重新挑戰累計的用時（重新挑戰時從失敗那一刻接續）；
+        // 打倒 BOSS 後這一局就結束，所以 _victoryHp 就是「最後一次打倒 BOSS 時的 HP」
         _lastResult = ScoreCalculator.Calculate(isWin, GetScoreHp(isWin), GetMaxHp(), _elapsedTime, GetSmokeSeconds(), _scoreSettings);
         _lastResult.CanRetryFromPhase3 = _canRetryFromPhase3;
         _lastResult.EndPhase = endPhase;

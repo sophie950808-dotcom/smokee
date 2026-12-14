@@ -159,7 +159,7 @@ public class DevOverlay : MonoBehaviour
             GetScorePreviewText(gameManager) +
             interruptText +
             "任務提示：" + (string.IsNullOrEmpty(currentTask) ? "（無）" : currentTask) + "\n" +
-            "第三階段快照：" + (Phase3Checkpoint.HasSnapshot ? Phase3Checkpoint.Snapshot.ToString() : "（無）") + "\n" +
+            GetPhase3CheckpointText() +
             "HP：" + hpText + "\n" +
             "暴露值：" + exposureText + "\n" +
             "最近短暫提示：" + _lastToast + "\n" +
@@ -606,6 +606,40 @@ public class DevOverlay : MonoBehaviour
             ? qte.DisplayName + " " + qte.QtePresses + "/" + qte.QteRequired + " 下，剩 " + qte.QteTimeRemaining.ToString("F1") + " 秒"
             : "（沒有）");
         return text + "\n";
+    }
+
+    /// <summary>A19：第三階段快照（HP、三種道具數量）、重新挑戰次數、接續的累計用時。</summary>
+    private static string GetPhase3CheckpointText()
+    {
+        string snapshotText = "（無）";
+        Phase3Snapshot snapshot = Phase3Checkpoint.Snapshot;
+        if (snapshot != null)
+        {
+            string items = "道具未記錄";
+            if (snapshot.ItemsCaptured)
+            {
+                items = "貼片 " + GetSnapshotCount(snapshot, ItemType.NicotinePatch)
+                        + "／口嚼錠 " + GetSnapshotCount(snapshot, ItemType.NicotineGum)
+                        + "／噴霧 " + GetSnapshotCount(snapshot, ItemType.NicotineSpray);
+            }
+            snapshotText = "HP " + snapshot.Hp.ToString("F0") + "｜" + items + (snapshot.IsDefault ? "｜預設快照" : "");
+        }
+
+        return "第三階段快照：" + snapshotText + "\n" +
+               "重新挑戰：" + Phase3Checkpoint.RetryCount + " 次｜接續的累計用時 " + FormatTime(Phase3Checkpoint.CarriedElapsedTime)
+               + (Phase3Checkpoint.IsRetryPending ? "｜等待套用起點" : "") + "\n";
+    }
+
+    private static int GetSnapshotCount(Phase3Snapshot snapshot, ItemType type)
+    {
+        foreach (ItemStack stack in snapshot.Items)
+        {
+            if (stack.Type == type)
+            {
+                return stack.Count;
+            }
+        }
+        return 0;
     }
 
     private static string FormatTime(float seconds)
