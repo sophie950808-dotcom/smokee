@@ -98,6 +98,11 @@ public class StoryStep
 
     [Header("道具交付")]
     public ItemType RewardItem = ItemType.NicotinePatch;
+
+    // 【D12，A 經使用者授權修改 B 的檔案，2026-12-15】Notice 提示視窗可以顯示一張圖
+    [Header("提示視窗圖片（D12）")]
+    [Tooltip("Notice 提示視窗要顯示的圖片（例如故事三的家傳藏寶圖）；留空就不顯示圖片，畫面和以前一樣")]
+    public Texture2D Image;
 }
 
 /// <summary>

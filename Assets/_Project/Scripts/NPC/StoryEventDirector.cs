@@ -64,6 +64,8 @@ public class StoryEventDirector : MonoBehaviour
     private string _fallbackNoticeTitle = "";
     private string _fallbackNoticeBody = "";
     private string _fallbackNoticeButton = "確認";
+    // 【D12，A 經使用者授權修改】提示視窗的圖片（例如藏寶圖）；null = 不顯示圖片
+    private Texture2D _fallbackNoticeImage;
     private Action _fallbackNoticeCallback;
 
     // B23 故事三：抓時機按空白鍵調小阿公手機音量小遊戲狀態
@@ -311,7 +313,8 @@ public class StoryEventDirector : MonoBehaviour
                     yield return ShowFallbackNoticeRoutine(
                         string.IsNullOrEmpty(step.Prompt) ? "提示" : step.Prompt,
                         step.InteractPrompt ?? "",
-                        "確認");
+                        "確認",
+                        step.Image);
                     break;
 
                 case StoryStepType.VolumeMiniGame:
@@ -650,8 +653,9 @@ public class StoryEventDirector : MonoBehaviour
         if (pc != null) pc.SetControlLock("VolumeMiniGame", false);
     }
 
-    private IEnumerator ShowFallbackNoticeRoutine(string title, string body, string buttonText)
+    private IEnumerator ShowFallbackNoticeRoutine(string title, string body, string buttonText, Texture2D image = null)
     {
+        _fallbackNoticeImage = image;
         PlayerController pc = player != null ? player.GetComponent<PlayerController>() : FindFirstObjectByType<PlayerController>();
         if (pc != null) pc.SetControlLock("StoryFallbackUI", true);
         if (GameManager.Instance != null) GameManager.Instance.SetInterrupted("StoryFallbackUI", true);
@@ -669,6 +673,7 @@ public class StoryEventDirector : MonoBehaviour
 
         while (!done) yield return null;
 
+        _fallbackNoticeImage = null;
         if (GameManager.Instance != null) GameManager.Instance.SetInterrupted("StoryFallbackUI", false);
         if (pc != null) pc.SetControlLock("StoryFallbackUI", false);
     }
@@ -1351,10 +1356,28 @@ public class StoryEventDirector : MonoBehaviour
         {
             float bw = Mathf.Min(680, Screen.width - 40);
             float bh = 230;
+
+            // 【D12】有圖片時：視窗加高，圖片放在標題下方，照原比例縮放（最大約 540 × 360，也不超過畫面高度的一半）
+            float imgW = 0f, imgH = 0f;
+            if (_fallbackNoticeImage != null && _fallbackNoticeImage.width > 0 && _fallbackNoticeImage.height > 0)
+            {
+                float aspect = (float)_fallbackNoticeImage.width / _fallbackNoticeImage.height;
+                imgW = Mathf.Min(540f, bw - 60f);
+                imgH = imgW / aspect;
+                float maxH = Mathf.Min(360f, Screen.height * 0.5f);
+                if (imgH > maxH) { imgH = maxH; imgW = imgH * aspect; }
+                bh += imgH + 12f;
+            }
+
             float bx = (Screen.width - bw) / 2f;
             float by = (Screen.height - bh) / 2f;
 
             GUI.Box(new Rect(bx, by, bw, bh), "");
+
+            if (imgH > 0f)
+            {
+                GUI.DrawTexture(new Rect(bx + (bw - imgW) / 2f, by + 64, imgW, imgH), _fallbackNoticeImage, ScaleMode.ScaleToFit);
+            }
 
             GUIStyle titleStyle = new GUIStyle(GUI.skin.label)
             {
@@ -1373,7 +1396,8 @@ public class StoryEventDirector : MonoBehaviour
                 wordWrap = true
             };
             bodyStyle.normal.textColor = Color.white;
-            GUI.Label(new Rect(bx + 30, by + 64, bw - 60, 86), _fallbackNoticeBody, bodyStyle);
+            float bodyY = imgH > 0f ? by + 64 + imgH + 12f : by + 64;
+            GUI.Label(new Rect(bx + 30, bodyY, bw - 60, 86), _fallbackNoticeBody, bodyStyle);
 
             if (GUI.Button(new Rect(bx + (bw - 260) / 2f, by + bh - 62, 260, 44), _fallbackNoticeButton))
             {
