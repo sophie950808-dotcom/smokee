@@ -146,6 +146,14 @@ public class NpcAnimationDriver : MonoBehaviour
     [SerializeField] private float _speedDampTime = 0.15f;
     [Tooltip("一幀移動超過這個距離（公尺）視為瞬間移動，不算走路")]
     [SerializeField] private float _teleportDistance = 2f;
+    [Tooltip("（12/16）吸菸中走路時，暫時收起上半身的拿菸姿勢，讓手臂跟著走路擺動（香菸還在右手）；停下來再回到拿菸、吸一口")]
+    [SerializeField] private bool _relaxArmsWhileWalking = true;
+    [Tooltip("速度超過這個值（公尺／秒）開始算走路、收起拿菸姿勢")]
+    [SerializeField] private float _relaxArmsStartSpeed = 0.5f;
+    [Tooltip("速度低於這個值（公尺／秒）算停下、回到拿菸姿勢（比上面小，避免來回切換）")]
+    [SerializeField] private float _relaxArmsStopSpeed = 0.25f;
+    [Tooltip("（12/16）上半身沒有動作時，上半身層權重降到 0（手臂交給待機／走路動畫）；有動作時升回 1。這是淡入淡出的秒數")]
+    [SerializeField] private float _upperWeightFadeSeconds = 0.2f;
 
     [Header("遞菸")]
     [Tooltip("遞菸時轉向對象的秒數（0 = 不轉）")]
@@ -229,6 +237,7 @@ public class NpcAnimationDriver : MonoBehaviour
     private Transform _socket;
     private AnimatorOverrideController _override;
     private int _upperLayer = -1;
+    private int _emptyHash; // 上半身層的空狀態（沒有動作）
     private int _smokeHoldHash;
     private int _smokePuffHash;
     private float _puffTimer;
@@ -237,6 +246,7 @@ public class NpcAnimationDriver : MonoBehaviour
     private bool _hadCigarette;
     private Vector3 _lastPosition;
     private bool _hasLastPosition;
+    private bool _armsRelaxed; // 吸菸中正在走路：上半身暫時不播拿菸姿勢
     private Transform _offerTarget;
     private float _offerTurnTimer;
     private Action _actionFinished;
@@ -265,6 +275,7 @@ public class NpcAnimationDriver : MonoBehaviour
     private void Awake()
     {
         _smokeHoldHash = Animator.StringToHash(StateSmokeHold);
+        _emptyHash = Animator.StringToHash("Empty");
         _smokePuffHash = Animator.StringToHash(StateSmokePuff);
         _smokerNpc = GetComponentInParent<SmokerNPC>();
 
@@ -331,9 +342,9 @@ public class NpcAnimationDriver : MonoBehaviour
             return;
         }
         _animator.SetFloat(ParamSmokeSpeed, _smokeSpeed);
-        _animator.SetBool(ParamSmoking, IsSmoking);
+        _animator.SetBool(ParamSmoking, IsSmoking && !_armsRelaxed);
         _animator.SetBool(ParamOffering, IsOffering);
-        if (IsSmoking && !IsOffering)
+        if (IsSmoking && !IsOffering && !_armsRelaxed)
         {
             _animator.Play(_smokeHoldHash, _upperLayer, UnityEngine.Random.value);
         }
@@ -477,6 +488,30 @@ public class NpcAnimationDriver : MonoBehaviour
         UpdateOfferTurn();
         UpdateActionOnce();
         UpdateAttack();
+        UpdateUpperLayerWeight();
+    }
+
+    /// <summary>
+    /// （12/16）上半身層停在空狀態（Empty，或正要切到 Empty）時權重慢慢降到 0，手臂交給全身層的待機／走路動畫；
+    /// 有上半身動作（吸菸、遞菸、ANI06、動手）時升回 1。
+    /// 原因：上半身層權重一直是 1，空狀態又沒有動畫且不寫回預設值，人形骨架的手臂會停在彎曲的固定姿勢，走路時不擺。
+    /// </summary>
+    private void UpdateUpperLayerWeight()
+    {
+        if (_upperLayer < 0)
+        {
+            return;
+        }
+        bool toEmpty = _animator.IsInTransition(_upperLayer)
+            ? _animator.GetNextAnimatorStateInfo(_upperLayer).shortNameHash == _emptyHash
+            : _animator.GetCurrentAnimatorStateInfo(_upperLayer).shortNameHash == _emptyHash;
+        float target = toEmpty ? 0f : 1f;
+        float step = _upperWeightFadeSeconds > 0f ? Time.deltaTime / _upperWeightFadeSeconds : 1f;
+        float weight = _animator.GetLayerWeight(_upperLayer);
+        if (!Mathf.Approximately(weight, target))
+        {
+            _animator.SetLayerWeight(_upperLayer, Mathf.MoveTowards(weight, target, step));
+        }
     }
 
     private void LateUpdate()
@@ -504,6 +539,35 @@ public class NpcAnimationDriver : MonoBehaviour
         {
             _animator.SetFloat(ParamSpeed, speed, _speedDampTime, Time.deltaTime);
         }
+        UpdateWalkingArms();
+    }
+
+    /// <summary>
+    /// （12/16）吸菸中走路 → 上半身回到全身的走路動作（手臂擺動，香菸還拿在右手）；停下 → 回到拿菸姿勢。
+    /// 遞菸、動手時不處理。吸一口只在拿菸姿勢時才會發生，所以走路時不會吸。
+    /// </summary>
+    private void UpdateWalkingArms()
+    {
+        bool relax = false;
+        if (_relaxArmsWhileWalking && IsSmoking && !IsOffering && !IsAttacking)
+        {
+            float speed = _animator.GetFloat(ParamSpeed);
+            relax = _armsRelaxed ? speed > _relaxArmsStopSpeed : speed > _relaxArmsStartSpeed;
+        }
+        if (relax == _armsRelaxed)
+        {
+            return;
+        }
+        _armsRelaxed = relax;
+        if (!IsSmoking)
+        {
+            return;
+        }
+        _animator.SetBool(ParamSmoking, !relax);
+        if (relax)
+        {
+            _animator.ResetTrigger(ParamPuff);
+        }
     }
 
     /// <summary>開始吸菸（循環）：顯示香菸，從隨機的位置開始播，之後每隔隨機秒數吸一口。沒有香菸時不做事。</summary>
@@ -519,6 +583,7 @@ public class NpcAnimationDriver : MonoBehaviour
             return;
         }
         IsSmoking = true;
+        _armsRelaxed = false; // 走路中的話，下一幀 UpdateWalkingArms 會再收起拿菸姿勢
         _puffTimer = UnityEngine.Random.Range(_puffIntervalRange.x, _puffIntervalRange.y) * UnityEngine.Random.value;
         if (!AnimatorLive)
         {
@@ -536,6 +601,7 @@ public class NpcAnimationDriver : MonoBehaviour
     public void StopSmoking(CigaretteEnd end)
     {
         IsSmoking = false;
+        _armsRelaxed = false;
         if (AnimatorLive)
         {
             _animator.SetBool(ParamSmoking, false);

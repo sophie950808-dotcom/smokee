@@ -317,6 +317,20 @@ public class AmbientPedestrians : MonoBehaviour
         return false;
     }
 
+    /// <summary>
+    /// 在路人走動範圍內隨機找一個可以站的平地點（12/16 新增）。
+    /// B26 街道環境 NPC（AmbientNpcWanderAndIdle）用這個和路人走同一塊範圍；找不到或沒設範圍時回傳 false。
+    /// </summary>
+    public bool TryGetRandomWalkPoint(out Vector3 point)
+    {
+        if (_area == null)
+        {
+            point = Vector3.zero;
+            return false;
+        }
+        return TryRandomPoint(out point);
+    }
+
     /// <summary>在範圍內隨機找一個平地點（和範圍物件同高度附近、上方沒東西）。</summary>
     private bool TryRandomPoint(out Vector3 point)
     {

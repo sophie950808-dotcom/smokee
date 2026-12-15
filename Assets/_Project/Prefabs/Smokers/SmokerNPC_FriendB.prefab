@@ -130,6 +130,37 @@ MonoBehaviour:
   _speedDampTime: 0.15
   _teleportDistance: 2
   _offerTurnSeconds: 0.35
+  _attackProp: {fileID: 0}
+  _attackKind: 0
+  _attackPropVisibleOnStart: 1
+  _attackTurnSeconds: 0.25
+  _cane:
+    Speed: 0.8
+    KeyTime: 0.43
+    AttackDistance: 1.1
+    PropPosition: {x: 0, y: 0, z: 0}
+    PropEuler: {x: 0, y: 0, z: 180}
+  _lollipop:
+    Speed: 1.1
+    KeyTime: 0.4
+    AttackDistance: 3
+    PropPosition: {x: 0, y: 0, z: 0}
+    PropEuler: {x: 0, y: 0, z: 0}
+  _hanger:
+    Speed: 1
+    KeyTime: 0.43
+    AttackDistance: 1
+    PropPosition: {x: 0, y: 0, z: 0}
+    PropEuler: {x: 0, y: 0, z: 0}
+  _impactShakeSeconds: 0.15
+  _impactShakeAmplitude: 0.05
+  _throwSpeed: 6
+  _throwArcHeight: 0.6
+  _throwAimHeight: 1.1
+  _throwSpinDegrees: 720
+  _bounceBackSpeed: 1.2
+  _bounceUpSpeed: 1.5
+  _groundLingerSeconds: 5
 --- !u!1001 &1218703913036289561
 PrefabInstance:
   m_ObjectHideFlags: 0

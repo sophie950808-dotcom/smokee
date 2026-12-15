@@ -55,6 +55,17 @@ public class CigaretteAndExhaleVfx : MonoBehaviour
 
         // A 代改（V14）：找手上的香菸與頭部骨架
         _heldCigarette = GetComponentInChildren<HeldCigarette>(true);
+        if (_heldCigarette != null && _cigaretteStickObj != null)
+        {
+            // A 代改（12/16）：手上已經有真的香菸時，藏起備用的白色小香菸（不然嘴邊會多一支浮著的菸）；火星照舊跟著菸頭
+            foreach (Transform part in _cigaretteStickObj.transform)
+            {
+                if (part.gameObject != _emberObj && part.TryGetComponent(out Renderer partRenderer))
+                {
+                    partRenderer.enabled = false;
+                }
+            }
+        }
         Animator animator = GetComponentInChildren<Animator>(true);
         if (animator != null && animator.isHuman)
         {
