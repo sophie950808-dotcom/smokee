@@ -1,6 +1,6 @@
 # INTERFACES.md — 共用介面規格（3.0／第三次檢核）
 
-> 更新日期：**2026-12-16（V13／V14：口嚼錠清除與捏熄菸蒂特效——第 34 節新增 V13、V14，第 14 節 `ClearableSmoke.OnSmokeCleared`、第 15 節 `HeldCigarette.OnAnyDropped`／`TipPosition`）**；**2026-12-16（V05／V07／V11／V12：淨化特效——新增第 34 節 `PurifyFx`／`PurifyFxSpawner`／`HealEdgeGlow`／`TutorialGlow`，第 5 節發光提示改成 V07、第 12 節噴霧與貼片特效改由 A 播放）**；**2026-12-15（D12：第 25 節 `StoryStep` 新增 `Image`，Notice 提示視窗可顯示藏寶圖）**；**2026-12-15（ANI01–04：玩家動畫——第 8 節 PlayerController 新增唯讀成員與 `OnJumped`、新增第 33 節 `PlayerAnimationDriver`／`PlayerHandProps`／`StoryLocationController.OnPlayerSnuff`、第 25 節故事一改成玩家捏熄）**；**2026-12-15（A19：從第三階段重新挑戰完成——第 22 節起點流程定案、`Phase3StartPoint`、`OnPhase3Retry` 開始觸發、背包由 A 呼叫 `Inventory.SetCount` 還原）**；**2026-12-14（D01：第 15 節新增 `HeldCigarette`，捏熄後香菸掉到地上變菸蒂）**；**2026-12-12（A18：結算資料定案——頭銜、總分整數、失敗總分記 0、`CanRetryFromPhase3` 第三階段失敗為 true、`ScoreSettings`）**；2026-12-12（I5：第 25 節依 B 的實作定案、故事三取消菸怪、刪除 `MonsterSize.Large`）**；2026-12-11（A28：打擊回饋 HitFeedback／CameraShake、OnHitResolved 開始觸發、HitInfo.Source）**；2026-12-09（A26：數字鍵 1／2／3 使用道具；A27：BOSS 登場流程改版、重新挑戰可跳過登場）；3.0 版本 2026-12-07（A22）。依據 **`docs/GDD_3.0.pdf`**（舊的 GDD_v3.1 已作廢，移到 `docs/archive/`）與 `docs/DECISIONS.md`。
+> 更新日期：**2026-12-16（ANI07–09：第 35 節 NPC 動畫——開場路人揮拐杖、丟棒棒糖、揮衣架；ANI05 的 NpcAnimationDriver 一併補上）**；**2026-12-16（V13／V14：口嚼錠清除與捏熄菸蒂特效——第 34 節新增 V13、V14，第 14 節 `ClearableSmoke.OnSmokeCleared`、第 15 節 `HeldCigarette.OnAnyDropped`／`TipPosition`）**；**2026-12-16（V05／V07／V11／V12：淨化特效——新增第 34 節 `PurifyFx`／`PurifyFxSpawner`／`HealEdgeGlow`／`TutorialGlow`，第 5 節發光提示改成 V07、第 12 節噴霧與貼片特效改由 A 播放）**；**2026-12-15（D12：第 25 節 `StoryStep` 新增 `Image`，Notice 提示視窗可顯示藏寶圖）**；**2026-12-15（ANI01–04：玩家動畫——第 8 節 PlayerController 新增唯讀成員與 `OnJumped`、新增第 33 節 `PlayerAnimationDriver`／`PlayerHandProps`／`StoryLocationController.OnPlayerSnuff`、第 25 節故事一改成玩家捏熄）**；**2026-12-15（A19：從第三階段重新挑戰完成——第 22 節起點流程定案、`Phase3StartPoint`、`OnPhase3Retry` 開始觸發、背包由 A 呼叫 `Inventory.SetCount` 還原）**；**2026-12-14（D01：第 15 節新增 `HeldCigarette`，捏熄後香菸掉到地上變菸蒂）**；**2026-12-12（A18：結算資料定案——頭銜、總分整數、失敗總分記 0、`CanRetryFromPhase3` 第三階段失敗為 true、`ScoreSettings`）**；2026-12-12（I5：第 25 節依 B 的實作定案、故事三取消菸怪、刪除 `MonsterSize.Large`）**；2026-12-11（A28：打擊回饋 HitFeedback／CameraShake、OnHitResolved 開始觸發、HitInfo.Source）**；2026-12-09（A26：數字鍵 1／2／3 使用道具；A27：BOSS 登場流程改版、重新挑戰可跳過登場）；3.0 版本 2026-12-07（A22）。依據 **`docs/GDD_3.0.pdf`**（舊的 GDD_v3.1 已作廢，移到 `docs/archive/`）與 `docs/DECISIONS.md`。
 > 三人（以及三種 AI 工具）都必須照這份的名稱與參數寫程式。
 > **要改這份文件，先在群組講，由 A 更新並合併進 develop。**
 > C 使用 ChatGPT 時，每次請把這份文件（或相關段落）上傳／貼給 ChatGPT。
@@ -2053,6 +2053,41 @@ public static class GameSettings {
 - 貼片＋受傷：V06 暗角變紅（B）＋ V12 邊緣綠光（A 的 UI），兩者分開畫。
 - 🆕口嚼錠：B 的 `ItemVfxFeedback` 口嚼錠波紋（綠色圓柱）和 V13 是同一個效果，✅**已刪除**（2026-12-16 A 決定並代改，DECISIONS 3.0-D52），只保留提示文字。B 的煙霧區外觀（`SmokeZoneVisual`）被清掉時沒有自己的消失特效，V13 光點不會和它重複。
 - 🆕捏熄：B 的 V01 `CigaretteAndExhaleVfx`（✅2026-12-16 A 代改）也聽 `HeldCigarette.OnAnyDropped`：香菸一掉落就熄滅、**不冒熄滅白煙**，熄滅的火星與細煙只有 V14；平常火星、細煙跟著 `HeldCigarette.TipPosition`，吐煙從 Humanoid 頭部前方（見 DECISIONS 3.0-D53）。
+
+## 35. 🆕NPC 動畫（ANI05、ANI07–09；擁有者：A；`Scripts/Interaction/NpcAnimationDriver.cs`、`ThrownProp.cs`）
+
+> 交接細節見 `docs/integration/ANI07-09_NpcAttack.md`。Controller：`Assets/_Project/Models/Animations/NPC/NpcAnimator.controller`（選單 `Tools/Smokee/A - ANI07-09 2` 或 `A - ANI05 2` 重建，兩個一樣）。
+> 掛在 NPC 根物件，模型（Humanoid Animator）放在底下任何一層。**Root Motion 關閉，NPC 的位置一律由程式移動**；走、跑由 driver 量根物件速度自動切換。找不到 Animator／Avatar／Controller 時所有方法都不會出錯（回呼會立刻被呼叫）。
+
+### a. ANI05（吸菸、遞菸、通用欄位）
+| 成員 | 說明 |
+|---|---|
+| `void StartSmoking()`／`StopSmoking(CigaretteEnd end)` | 拿著菸待機＋每 4～8 秒吸一口；停止時香菸 `Drop`／`Hide`／`Keep` |
+| `void OfferCigarette(Transform target)`／`EndOffer(bool keepSmoking)` | 遞菸，伸出去後停住直到收回 |
+| `void PlayAction(AnimationClip clip, bool loop, Action onFinished = null)`／`StopAction()` | 給 B 的 ANI06：上半身播任意片段（片段放 B 自己的資料夾） |
+| `event Action<NpcAnimationDriver> OnExhale` | 吸一口播完、吐煙的那一刻 |
+| `bool IsReady`、`IsSmoking`、`IsOffering`、`HasCigarette`；`Transform CigaretteTip`、`MouthPoint` | 狀態與位置 |
+
+### b. 🆕ANI07–09（開場路人動手）
+| 成員 | 說明 |
+|---|---|
+| `bool SwingCane(Transform target, Action onHit = null, Action onFinished = null)` | ANI07 老奶奶揮拐杖。`onHit` = 揮到命中的那一刻 |
+| `bool ThrowLollipop(Transform target, Action onHit = null, Action onFinished = null)` | ANI08 小朋友丟棒棒糖。放手時複製一支沿拋物線飛向 target，`onHit` = 棒棒糖打到 target 的那一刻；之後彈開落地、停留後消失 |
+| `bool SwingHanger(Transform target, Action onHit = null, Action onFinished = null)` | ANI09 媽媽揮衣架 |
+| `bool PlayAttack(Transform target, Action onHit = null, Action onFinished = null)` | 依 `AttackKind` 自動選上面其中一個 |
+| `static bool TryPlayAttack(Transform npc, Transform target, Action onHit, Action onFinished = null)` | **給 B 的開場用**：npc 能動手 → 播並回傳 true；否則 false、什麼都不做（請用原本的演出） |
+| `static float GetAttackDistance(Transform npc, float fallback)` | 能動手時回傳建議停下的距離（拐杖 1.1、棒棒糖 3、衣架 1.0 公尺），否則 fallback |
+| `event Action<NpcAnimationDriver, NpcAttackMoment> OnAttackMoment` | `Impact`（拐杖、衣架命中）、`Release`（棒棒糖放手）、`ProjectileHit`（棒棒糖打到）、`Finished`（播完）。**B 的音效、特效請接這個事件** |
+| `NpcAttackKind AttackKind`（`None`／`Cane`／`Lollipop`／`Hanger`）、`bool CanAttack`、`IsAttacking`、`float AttackDistance`、`Transform AttackProp` | 狀態 |
+| `void SetAttackProp(Transform prop, NpcAttackKind kind = None)`、`ResetAttackProp()` | 換道具／道具拿回手上並清掉場上的棒棒糖 |
+| `static bool ComputeRightGrip(Animator, out Vector3, out Quaternion)` | 右手握把位置（相對手骨）：+Y 朝大拇指側、+Z 朝手指 |
+
+- **道具綁手**：Inspector `_attackProp` 留空時，自動找根物件底下名稱以 **`AttackProp_`** 開頭的物件（GameScene 開場三位路人的 `AttackProp_Item_Cane／Lollipop／Hanger` 就是），移到右手骨頭下的 `AttackSocket_R`。動手方式依名稱含 `Cane／Lollipop／Hanger` 判斷，也可在 Inspector `_attackKind` 指定。每種道具的位置角度在 Inspector「Cane／Lollipop／Hanger → Prop Position／Prop Euler」調整。
+- **關鍵時間點**：driver 讀上半身層動畫播放進度（0～1），到 Inspector 的 `Key Time` 時發事件（**不用 Animation Event**，和 ANI05 吐煙同一種做法）。
+- **命中鏡頭震動**：命中時 driver 自己呼叫 `CameraShake.Shake(0.15, 0.05)`【可調，Inspector「命中時的鏡頭震動」，0 = 不震】，B 不用再震。
+- Animator 參數（B 不用直接設）：`Attack`（Trigger）、`AttackType`（Int：1 拐杖／2 棒棒糖／3 衣架）、`AttackSpeed`（Float）；上半身層狀態 `SwingCane`、`ThrowLollipop`、`SwingHanger`。
+- **`ThrownProp`**（A，`Scripts/Interaction/ThrownProp.cs`）：被丟出去的道具，由 driver 自動加上，不用手動掛。`Launch(...)` 參數見程式註解。
+- **A 代改 B 的 `OpeningSequence.RouteA_PunchAndRestartRoutine`（2026-12-16，經 A 同意）**：跑向玩家時停在 `GetAttackDistance(...)`；動手時先 `TryPlayAttack(...)`，等 `onHit` 才往下播玩家暈倒；回傳 false 時照舊推 `attackProp`。
 
 ## 附錄：2.x（第二次檢核）更新紀錄
 

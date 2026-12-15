@@ -87,6 +87,11 @@ public class NpcAnimationDriver : MonoBehaviour
         [Tooltip("道具相對握把插座的角度（度）")]
         public Vector3 PropEuler = Vector3.zero;
 
+        /// <summary>建立一份預設設定（Unity 序列化用）。</summary>
+        public AttackSettings()
+        {
+        }
+
         /// <summary>建立一份設定。</summary>
         public AttackSettings(float speed, float keyTime, float attackDistance, Vector3 propEuler)
         {
@@ -1205,6 +1210,7 @@ public class NpcAnimationDriver : MonoBehaviour
                 ApplyScaledOffset(MouthPoint, MouthPoint.parent, _mouthOffset, Vector3.zero);
             }
             ApplyCigarettePose(IsOffering);
+            ApplyAttackPropPose();
         }
     }
 #endif

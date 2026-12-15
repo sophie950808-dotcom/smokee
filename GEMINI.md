@@ -53,6 +53,11 @@
   - V14：A 在捏熄的那一刻於香菸菸頭播小火星＋細煙（故事一、第三階段 QTE）。✅**A 已代改（經 A 同意，2026-12-16）`CigaretteAndExhaleVfx.cs`（V01），請 B 先拉 develop 再改這個檔案**：① 火星與細煙改成跟著 NPC 手上香菸（`HeldCigarette`）的菸頭，原本寫死的位置在換模型後會浮在頭上；吐煙改從 Humanoid 頭部前方（Inspector 新增 `_mouthForwardFromHead`、`_mouthDownFromHead`）；② 手上的香菸一掉落（捏熄、走開）就熄滅、不冒熄滅白煙（煙由 V14 負責），故事一爸爸捏熄後火光不熄的問題一起修好。找不到香菸、模型不是 Humanoid 時照舊用 `_cigaretteOffset`／`_mouthOffset`
   - 煙霧區外觀 `SmokeZoneVisual` 不用改（被清掉時直接消失，A 的白色光點補上消失的感覺）
   - GameScene 不用改
+- 🆕**ANI07–09（2026-12-16）開場路人動手動畫由 A 製作**（INTERFACES 第 35 節、DECISIONS 3.0-D54）。B 要知道的：
+  - ✅**A 已代改（經 A 同意）`OpeningSequence.cs` 的 `RouteA_PunchAndRestartRoutine`，請 B 先拉 develop 再改這個檔案**：路人跑到 `NpcAnimationDriver.GetAttackDistance(...)` 就停（小朋友停在 3 公尺丟棒棒糖）；動手改成 `NpcAnimationDriver.TryPlayAttack(passerby, player, onHit)`，等命中才讓玩家暈倒；回傳 false（路人沒有模型）時照舊把 `attackProp` 往前推。**不要把 `attackProp` 的 localPosition 推動改回無條件執行**（道具已綁在手骨頭上）
+  - 開場三位路人的道具（`AttackProp_Item_Cane／Lollipop／Hanger`）遊戲開始時會被 A 的程式移到右手，**B 不用、也不要再手動擺位置**
+  - 音效、特效請接 `NpcAnimationDriver.OnAttackMoment`（`Impact` 命中、`Release` 放手、`ProjectileHit` 棒棒糖打到、`Finished` 播完）；命中鏡頭震動 A 已經做了
+  - GameScene 不用改
 
 ## B 必須照著 docs/INTERFACES.md 實作的介面（2.x 舊說明，v3.1，A11 更新：2026-11-25）
 **B 要看 INTERFACES.md 的：第 0 節（共用型別）、第 4 節（PhaseManager 給 B 的事件與方法）、第 5 節（教學發光）、第 6 節（TaskHint）、第 8 節（PlayerController 鎖操作、TeleportTo、SetCameraOverride）、第 11 節（SmokeSource 拒絕懲罰）、第 12 節（ItemRewards）、第 14–15 節（BOSS 事件）、第 17 節（B 擁有的類別）、第 18 節（三條流程）、第 22 節（第三階段起點）。**
