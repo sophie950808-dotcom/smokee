@@ -12,6 +12,7 @@
 | 香菸、菸蒂、尼古丁貼片、尼古丁口嚼錠、尼古丁戒菸噴霧 | `Assets/_Project/Prefabs/Items/`（Mesh 在 `Models/Items/`，材質在 `Materials/Items/`） | 本組（A，用 Editor 選單 `Tools/Smokee/A - D01-D05 建立道具模型` 以程式產生） | 低多邊形自製模型，沒有使用任何真實品牌的文字或標誌；噴霧只參考一般戒菸噴霧瓶的形狀 |
 | 老奶奶拐杖（D06）、小朋友棒棒糖（D07） | `Assets/_Project/Prefabs/Items/Item_Cane.prefab`、`Item_Lollipop.prefab`（Mesh 在 `Models/Items/`，材質在 `Materials/Items/`） | 本組（A，用 Editor 選單 `Tools/Smokee/A - D06-D07 建立 NPC 道具` 以程式產生） | 低多邊形自製模型，沒有使用任何真實品牌的文字或標誌；棒棒糖只參考一般彩虹螺旋棒棒糖的形狀 |
 | 衣架（開場媽媽的道具，ANI09） | `Assets/_Project/Prefabs/Items/Item_Hanger.prefab`（Mesh 在 `Models/Items/`，材質在 `Materials/Items/`） | 本組（A，用 Editor 選單 `Tools/Smokee/A - 衣架 建立 NPC 道具` 以程式產生） | 低多邊形自製模型，只參考一般塑膠三角衣架的形狀 |
+| 手機（D10 女孩、D11 阿公）、手機螢幕圖、阿公看的 AI 短劇 3 張畫面、藏寶圖暫代圖 | `Assets/_Project/Prefabs/Items/Item_Phone_Girl.prefab`、`Item_Phone_Grandpa.prefab`；圖片在 `Materials/Items/Textures/` | 本組（A，用 Editor 選單 `Tools/Smokee/A - D10-D11 建立手機`、`A - D11 產生短劇畫面並設定阿公手機`、`A - D12 藏寶圖圖片設定到故事三` 以程式產生） | 沒有真實品牌、醫院或標誌；短劇劇情與台詞是本組原創，畫面中的角色是 Hodaart「Low Poly Character Collection 3」的路人外觀（見第二節，EULA 允許用在作品中） |
 
 ## 二、外部素材
 
