@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 2915141024675589635}
   - component: {fileID: 1948413906514416720}
   - component: {fileID: 8649749704993962099}
+  - component: {fileID: 8127737450770288037}
   m_Layer: 0
   m_Name: SmokerNPC_Dad
   m_TagString: Untagged
@@ -95,6 +96,40 @@ MonoBehaviour:
   _snuffAngle: 90
   _qteRequiredPresses: 8
   _qteDuration: 3.5
+  _wanderInBossFight: 1
+  _wanderRadius: 4
+  _wanderSpeed: 1.1
+  _wanderPauseRange: {x: 1, y: 3}
+  _wanderStopNearPlayer: 3
+--- !u!114 &8127737450770288037
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2937007131381776187}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6e643871cc6113846b822f7cba33ed74, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _animator: {fileID: 0}
+  _controller: {fileID: 9100000, guid: 1b20efe8dc6efdb4cb6eddb97f64b5a7, type: 2}
+  _cigarettePrefab: {fileID: 0}
+  _smokeOnStart: 0
+  _cigaretteVisibleOnStart: 1
+  _socketPosition: {x: 0, y: 0.07, z: 0.02}
+  _socketEuler: {x: 0, y: 0, z: 0}
+  _cigarettePosition: {x: 0, y: 0, z: 0}
+  _cigaretteEuler: {x: 0, y: 0, z: 0}
+  _offerCigaretteEuler: {x: 0, y: 0, z: 0}
+  _mouthOffset: {x: 0, y: 0.06, z: 0.11}
+  _puffIntervalRange: {x: 4, y: 8}
+  _smokeSpeedRange: {x: 0.9, y: 1.1}
+  _exhaleAtNormalizedTime: 0.95
+  _speedDampTime: 0.15
+  _teleportDistance: 2
+  _offerTurnSeconds: 0.35
 --- !u!1001 &4306855130286447102
 PrefabInstance:
   m_ObjectHideFlags: 0

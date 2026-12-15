@@ -138,12 +138,12 @@ public class AmbientDialogueManager : MonoBehaviour
         AmbientPedestrians spawner = FindFirstObjectByType<AmbientPedestrians>(FindObjectsInactive.Include);
         if (spawner == null || spawner.transform.childCount == 0) return;
 
+        // A 代改（P10，12/15）：路人不拿菸，不分配 Smoker（吸菸者台詞只給 4 位故事吸菸 NPC）
         AmbientNpcType[] cycle =
         {
             AmbientNpcType.Passerby,
             AmbientNpcType.Quitter,
             AmbientNpcType.Hint,
-            AmbientNpcType.Smoker,
             AmbientNpcType.Passerby
         };
 
@@ -156,12 +156,25 @@ public class AmbientDialogueManager : MonoBehaviour
             {
                 dlg = child.gameObject.AddComponent<AmbientDialogue>();
                 dlg.NpcType = cycle[idx % cycle.Length];
-                dlg.BubbleOffset = new Vector3(0f, 1.35f, 0f);
+                dlg.BubbleOffset = new Vector3(0f, BubbleHeightAbove(child), 0f);
             }
             idx++;
         }
 
         _pedestriansAttached = true;
+    }
+
+    /// <summary>
+    /// A 代改（P10）：對話泡泡放在路人頭頂上方 0.3 公尺。
+    /// 路人模型的原點在腳底、膠囊路人的原點在身體中間，所以用外觀的實際高度計算，不寫死 1.35。
+    /// </summary>
+    private static float BubbleHeightAbove(Transform pedestrian)
+    {
+        Renderer[] renderers = pedestrian.GetComponentsInChildren<Renderer>();
+        if (renderers.Length == 0) return 1.35f;
+        Bounds bounds = renderers[0].bounds;
+        foreach (Renderer r in renderers) bounds.Encapsulate(r.bounds);
+        return bounds.max.y - pedestrian.position.y + 0.3f;
     }
 
     public Transform GetPlayerTransform()
