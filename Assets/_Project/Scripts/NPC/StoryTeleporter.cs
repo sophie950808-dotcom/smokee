@@ -108,8 +108,16 @@ public class StoryTeleporter : MonoBehaviour
             bool npcCcWasEnabled = npcCc != null && npcCc.enabled;
             if (npcCc != null) npcCc.enabled = false;
             Vector3 right = targetRot * Vector3.right;
-            npc.position = targetPos + right * 1.5f;
-            npc.rotation = targetRot;
+            // 【A 經使用者授權修改 B 的檔案，2026-12-15】NPC 換成角色模型後發現：
+            // 原本把 NPC 的中心點放在玩家腳底高度 → 下半身插進地面；而且面向和玩家相同 → 背對玩家。
+            // 改成：腳底踩在地面上、轉向面對玩家。
+            float footOffset = MeasureFootOffset(npc);
+            Vector3 npcPos = targetPos + right * 1.5f;
+            npcPos.y = FindGroundY(npcPos, targetPos.y, npc, player) + footOffset;
+            npc.position = npcPos;
+            Vector3 face = targetPos - npcPos;
+            face.y = 0f;
+            npc.rotation = face.sqrMagnitude > 0.001f ? Quaternion.LookRotation(face) : targetRot;
             if (npcCc != null) npcCc.enabled = npcCcWasEnabled;
         }
 
@@ -140,5 +148,34 @@ public class StoryTeleporter : MonoBehaviour
             GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
             GUI.color = oldColor;
         }
+    }
+
+    /// <summary>NPC 根物件到腳底（碰撞體最低點）的高度；量不到就回傳 0。</summary>
+    private static float MeasureFootOffset(Transform npc)
+    {
+        bool any = false;
+        float minY = float.MaxValue;
+        foreach (Collider c in npc.GetComponentsInChildren<Collider>())
+        {
+            if (!c.enabled || c.isTrigger) continue;
+            minY = Mathf.Min(minY, c.bounds.min.y);
+            any = true;
+        }
+        return any ? Mathf.Max(0f, npc.position.y - minY) : 0f;
+    }
+
+    /// <summary>從 pos 上方往下找地面（略過 NPC 和玩家自己）；找不到就用 fallbackY（玩家落地點的高度）。</summary>
+    private static float FindGroundY(Vector3 pos, float fallbackY, Transform npc, Transform player)
+    {
+        float best = fallbackY;
+        float bestDiff = float.MaxValue;
+        foreach (RaycastHit h in Physics.RaycastAll(pos + Vector3.up * 3f, Vector3.down, 8f, ~0, QueryTriggerInteraction.Ignore))
+        {
+            if (h.transform.IsChildOf(npc) || (player != null && h.transform.IsChildOf(player))) continue;
+            if (h.normal.y < 0.7f) continue;
+            float diff = Mathf.Abs(h.point.y - fallbackY); // 選最接近玩家落地高度的地面，避免抓到屋頂或地下室
+            if (diff < bestDiff) { bestDiff = diff; best = h.point.y; }
+        }
+        return best;
     }
 }
