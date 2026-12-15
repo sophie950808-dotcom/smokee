@@ -17,6 +17,9 @@ public sealed class C27AmbientDialogueSetup : EditorWindow
     private const string TestRoot = "C27_AmbientDialogueTest";
     private const string FontPath = "Assets/_Project/UI/Fonts/NotoSansTC-VariableFont_wght SDF.asset";
     private AmbientDialogueBubble _preview;
+    private AmbientDialogueDatabase _database;
+    private int _entryIndex;
+    [NonSerialized] private GUIStyle _entryTextStyle;
 
     /// <summary>只在 TestScene_C 新增測試氣泡；已存在的範本及測試物件保留原設定。</summary>
     [MenuItem("Smokee/C27/1 建立氣泡範本與測試物件")]
@@ -67,6 +70,9 @@ public sealed class C27AmbientDialogueSetup : EditorWindow
     private void OnGUI()
     {
         EditorGUILayout.HelpBox("先在 TestScene_C 執行建立選單，再手動按 Play。此視窗只預覽氣泡，不模擬 B25 的觸發、冷卻或資料庫。", MessageType.Info);
+        if (!_database) _database = AssetDatabase.LoadAssetAtPath<AmbientDialogueDatabase>(C27AmbientDialogueData.DatabasePath);
+        _database = (AmbientDialogueDatabase)EditorGUILayout.ObjectField("預覽台詞資料", _database, typeof(AmbientDialogueDatabase), false);
+        AmbientDialogueEntry selected = DrawEntrySelector();
         if (!EditorApplication.isPlaying || EditorSceneManager.GetActiveScene().path != TestScene)
         {
             EditorGUILayout.LabelField("等待 TestScene_C 進入 Play Mode。");
@@ -88,8 +94,53 @@ public sealed class C27AmbientDialogueSetup : EditorWindow
         }
         if (GUILayout.Button("短句：顯示 4 秒")) Preview("啊——好想抽菸啊……");
         if (GUILayout.Button("長句：檢查中文換行")) Preview("我只是出來買個晚餐，怎麼還要吸二手菸？");
+        using (new EditorGUI.DisabledScope(selected == null || string.IsNullOrWhiteSpace(selected.Text)))
+            if (GUILayout.Button("顯示選定正式台詞：4 秒")) Preview(selected.Text);
         if (GUILayout.Button("立即開始淡出")) _preview.Hide();
         EditorGUILayout.HelpBox("每次結束、被新句取代或物件停用時，Console 應只出現一次該句的結束通知。Play Mode 的測試位置不會儲存。", MessageType.None);
+    }
+
+    private AmbientDialogueEntry DrawEntrySelector()
+    {
+        if (!_database || _database.Entries == null || _database.Entries.Count == 0)
+        {
+            EditorGUILayout.HelpBox("請先使用 Smokee/C27/3 建立正式85句台詞資料。", MessageType.Info);
+            return null;
+        }
+        int count = _database.Entries.Count;
+        _entryIndex = Mathf.Clamp(_entryIndex, 0, count - 1);
+        string[] options = new string[count];
+        for (int i = 0; i < count; i++)
+        {
+            var entry = _database.Entries[i];
+            // Unity 6000.0.43f1 的編輯器字型圖集有已知斷言問題（UUM-85059）。
+            // 選單只繪製 ID，不把全部 85 句中文交給編輯器的預設字型計算。
+            options[i] = entry == null ? "(empty)" : entry.Id;
+        }
+        _entryIndex = EditorGUILayout.Popup("正式台詞", _entryIndex, options);
+        using (new EditorGUILayout.HorizontalScope())
+        {
+            if (GUILayout.Button("上一句")) _entryIndex = (_entryIndex + count - 1) % count;
+            if (GUILayout.Button("下一句")) _entryIndex = (_entryIndex + 1) % count;
+        }
+        AmbientDialogueEntry selected = _database.Entries[_entryIndex];
+        if (selected == null) return null;
+        if (_entryTextStyle == null)
+        {
+            _entryTextStyle = new GUIStyle(EditorStyles.wordWrappedLabel)
+            {
+                font = AssetDatabase.LoadAssetAtPath<Font>("Assets/_Project/UI/Fonts/NotoSansTC-VariableFont_wght.ttf"),
+                fontSize = 14
+            };
+        }
+        // 使用專案字型與視窗自己的樣式，避免改動全域 EditorStyles。
+        EditorGUILayout.LabelField(selected.Text, _entryTextStyle, GUILayout.MinHeight(40f));
+        EditorGUILayout.LabelField("出現階段", selected.MinPhase + " - " + selected.MaxPhase, _entryTextStyle);
+        EditorGUILayout.LabelField("故事條件", selected.Quest + " (Story " + (selected.StoryIndex + 1) + ")", _entryTextStyle);
+        EditorGUILayout.LabelField("持有道具", selected.Item == AmbientItemRequirement.Specific
+            ? selected.RequiredItem.ToString() : selected.Item.ToString(), _entryTextStyle);
+        EditorGUILayout.Space();
+        return selected;
     }
 
     private void OnInspectorUpdate() { Repaint(); }
