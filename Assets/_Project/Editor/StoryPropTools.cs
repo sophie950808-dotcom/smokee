@@ -29,6 +29,13 @@ using UnityEngine;
 ///   _03（「下集更精彩」）。不會動到目前開著的場景。
 ///   接著把阿公手機的螢幕材質換成第 1 張，並在 Item_Phone_Grandpa 的 Screen 掛上 PhoneScreenSlideshow（輪播）。
 ///   內容是本組原創；角色模型來自 Hodaart 素材包（Standard Unity Asset Store EULA，可以用在作品裡）。
+///
+/// D09 全家福、D12 藏寶圖的紙片（選單「Tools/Smokee/A - D09-D12 建立畫與藏寶圖紙片」）：
+///   Item_FamilyDrawing（30 × 18.75 公分，16:10）、Item_TreasureMap（30 × 20 公分，3:2），厚 0.2 公分。
+///   方向：圖案朝 +Z、上緣朝 +Y；根物件 = 下緣中央（手拿的位置）。子物件 Model = 紙（背面與側邊），Art = 正面的圖。
+///   全家福：有 C 的 Tex_Item_FamilyDrawing_Color.png 就用它，沒有就產生暫代圖 Tex_Item_FamilyDrawing_Placeholder.png
+///   （米白紙、蠟筆風的爸爸牽小男孩、太陽、樹、草地）。藏寶圖：用 Tex_Item_TreasureMap.png（沒有就先產生暫代圖）。
+///   每次執行都會把正面材質換成目前的圖，所以 C 交圖、你描好藏寶圖之後，再執行一次就會換上。
 /// </summary>
 public static class StoryPropTools
 {
@@ -272,6 +279,237 @@ public static class StoryPropTools
         mesh.SetTriangles(new[] { 0, 1, 2, 0, 2, 3 }, 0);
         mesh.RecalculateBounds();
         return mesh;
+    }
+
+    // ─────────────────────────── D09 全家福、D12 藏寶圖紙片 ───────────────────────────
+
+    private const string DrawingColorPath = TextureFolder + "/Tex_Item_FamilyDrawing_Color.png";
+    private const string DrawingPlaceholderPath = TextureFolder + "/Tex_Item_FamilyDrawing_Placeholder.png";
+    private const int DrawingTexWidth = 1280, DrawingTexHeight = 800;
+    private const float PaperThicknessCm = 0.2f;
+
+    /// <summary>建立（或重新產生）小男孩的全家福與老奶奶的藏寶圖紙片 Prefab。</summary>
+    [MenuItem("Tools/Smokee/A - D09-D12 建立畫與藏寶圖紙片")]
+    public static void CreatePaperProps()
+    {
+        if (Shader.Find("Universal Render Pipeline/Lit") == null)
+        {
+            EditorUtility.DisplayDialog("建立紙片", "找不到 URP Lit Shader，已取消。請確認專案使用 URP。", "好");
+            return;
+        }
+        bool exists = File.Exists(PrefabPath("Item_FamilyDrawing")) || File.Exists(PrefabPath("Item_TreasureMap"));
+        if (exists && !EditorUtility.DisplayDialog("建立紙片",
+                "紙片的 Prefab 已經存在。要重新產生模型與 Prefab 嗎？\n\n" +
+                "・Prefab 的 GUID 不變，已經用到它的地方不會斷掉\n" +
+                "・正面的圖會換成目前資料夾裡的圖（C 的正式全家福、你描好的藏寶圖）",
+                "重新產生", "取消"))
+        {
+            return;
+        }
+
+        EnsureFolder(ModelFolder);
+        EnsureFolder(MaterialFolder);
+        EnsureFolder(PrefabFolder);
+        EnsureFolder(TextureFolder);
+
+        // 全家福：C 的彩色版優先，沒有就用暫代圖
+        bool hasDrawing = File.Exists(DrawingColorPath);
+        string drawingPath = hasDrawing ? DrawingColorPath : DrawingPlaceholderPath;
+        if (!hasDrawing && !File.Exists(DrawingPlaceholderPath))
+        {
+            WriteTextureSized(DrawingPlaceholderPath, DrawFamilyDrawingPlaceholder(), DrawingTexWidth, DrawingTexHeight);
+        }
+        ApplyPaperImportSettings(drawingPath);
+
+        // 藏寶圖：沿用 D12 的圖，沒有就先產生暫代圖
+        bool hasMap = File.Exists(TreasureMapPath);
+        if (!hasMap) CreatePlaceholder(TreasureMapPath);
+        ApplyImportSettings(TreasureMapPath);
+
+        Texture2D drawingTex = AssetDatabase.LoadAssetAtPath<Texture2D>(drawingPath);
+        Texture2D mapTex = AssetDatabase.LoadAssetAtPath<Texture2D>(TreasureMapPath);
+
+        Material paper = GetOrCreateLit("M_Item_Paper", new Color(0.97f, 0.96f, 0.92f), 0f, 0.1f);
+        Material oldPaper = GetOrCreateLit("M_Item_MapPaper", new Color(0.86f, 0.76f, 0.55f), 0f, 0.1f);
+        Material drawingFront = GetOrCreateTexturedLit("M_Item_FamilyDrawing", drawingTex);
+        Material mapFront = GetOrCreateTexturedLit("M_Item_TreasureMap", mapTex);
+
+        SavePaperPrefab("Item_FamilyDrawing", 30f, 18.75f, paper, drawingFront);
+        SavePaperPrefab("Item_TreasureMap", 30f, 20f, oldPaper, mapFront);
+
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+
+        EditorUtility.DisplayDialog("建立紙片",
+            "完成！已產生 Item_FamilyDrawing（全家福）、Item_TreasureMap（藏寶圖），放在 " + PrefabFolder + "。\n\n" +
+            "・圖案朝 +Z（藍色箭頭）、上緣朝 +Y（綠色箭頭），中心點在紙的下緣中央（手拿的位置）\n" +
+            "・全家福目前用：" + Path.GetFileName(drawingPath) + (hasDrawing ? "（C 的正式圖）" : "（暫代圖）") + "\n" +
+            "・藏寶圖目前用：" + Path.GetFileName(TreasureMapPath) + (hasMap ? "" : "（剛產生的暫代圖）") + "\n\n" +
+            "正式圖放好後（同樣檔名），再執行一次這個選單就會換上。",
+            "好");
+        Selection.activeObject = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath("Item_FamilyDrawing"));
+    }
+
+    /// <summary>紙片 Prefab：根物件 = 下緣中央；Model = 紙（薄方塊）；Art = 正面的圖（朝 +Z，UV 左右反過來，從正面看才不會顛倒）。</summary>
+    private static void SavePaperPrefab(string name, float widthCm, float heightCm, Material back, Material front)
+    {
+        float hw = widthCm * 0.5f, ht = PaperThicknessCm * 0.5f;
+
+        // 紙：方塊（x −hw～hw、y 0～height、z −ht～ht），平面著色
+        Vector3[] c =
+        {
+            Cm(-hw, 0f, -ht), Cm(hw, 0f, -ht), Cm(hw, heightCm, -ht), Cm(-hw, heightCm, -ht),
+            Cm(-hw, 0f, ht), Cm(hw, 0f, ht), Cm(hw, heightCm, ht), Cm(-hw, heightCm, ht),
+        };
+        int[,] faces = { {0,3,2,1}, {4,5,6,7}, {0,4,7,3}, {1,2,6,5}, {0,1,5,4}, {3,7,6,2} };
+        Vector3[] faceNormals = { Vector3.back, Vector3.forward, Vector3.left, Vector3.right, Vector3.down, Vector3.up };
+        var verts = new List<Vector3>();
+        var normals = new List<Vector3>();
+        var tris = new List<int>();
+        for (int f = 0; f < 6; f++)
+        {
+            int start = verts.Count;
+            for (int k = 0; k < 4; k++) { verts.Add(c[faces[f, k]]); normals.Add(faceNormals[f]); }
+            // 這個專案的做法：正面三角形 = 從外面看順時針（Unity 左手座標）
+            Vector3 n = Vector3.Cross(verts[start + 1] - verts[start], verts[start + 2] - verts[start]);
+            if (Vector3.Dot(n, faceNormals[f]) >= 0f) tris.AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
+            else tris.AddRange(new[] { start, start + 2, start + 1, start, start + 3, start + 2 });
+        }
+        var paperMesh = new Mesh { name = "Mesh_" + name };
+        paperMesh.SetVertices(verts);
+        paperMesh.SetNormals(normals);
+        paperMesh.SetUVs(0, new List<Vector2>(new Vector2[verts.Count]));
+        paperMesh.SetTriangles(tris, 0);
+        paperMesh.RecalculateBounds();
+        paperMesh = SaveMesh(paperMesh);
+
+        // 正面的圖：比紙稍微往外 0.03 公分
+        float z = ht + 0.03f;
+        var artMesh = new Mesh { name = "Mesh_" + name + "_Art" };
+        artMesh.SetVertices(new List<Vector3> { Cm(-hw, 0f, z), Cm(hw, 0f, z), Cm(hw, heightCm, z), Cm(-hw, heightCm, z) });
+        artMesh.SetNormals(new List<Vector3> { Vector3.forward, Vector3.forward, Vector3.forward, Vector3.forward });
+        artMesh.SetUVs(0, new List<Vector2> { new Vector2(1, 0), new Vector2(0, 0), new Vector2(0, 1), new Vector2(1, 1) });
+        artMesh.SetTriangles(new[] { 0, 1, 2, 0, 2, 3 }, 0); // 和手機螢幕相同的頂點順序（已確認從 +Z 看得到）
+        artMesh.RecalculateBounds();
+        artMesh = SaveMesh(artMesh);
+
+        var root = new GameObject(name);
+        var model = new GameObject("Model");
+        model.transform.SetParent(root.transform, false);
+        model.AddComponent<MeshFilter>().sharedMesh = paperMesh;
+        model.AddComponent<MeshRenderer>().sharedMaterial = back;
+
+        var art = new GameObject("Art");
+        art.transform.SetParent(root.transform, false);
+        art.AddComponent<MeshFilter>().sharedMesh = artMesh;
+        var artRenderer = art.AddComponent<MeshRenderer>();
+        artRenderer.sharedMaterial = front;
+        artRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+        PrefabUtility.SaveAsPrefabAsset(root, PrefabPath(name));
+        Object.DestroyImmediate(root);
+    }
+
+    /// <summary>有貼圖的 URP Lit 材質（紙上的圖會受光影響，比較自然）。已經存在時只更新貼圖，不動其他設定。</summary>
+    private static Material GetOrCreateTexturedLit(string materialName, Texture2D texture)
+    {
+        string path = MaterialFolder + "/" + materialName + ".mat";
+        Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (material == null)
+        {
+            material = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = materialName };
+            material.SetColor("_BaseColor", Color.white);
+            material.SetFloat("_Metallic", 0f);
+            material.SetFloat("_Smoothness", 0.1f);
+            AssetDatabase.CreateAsset(material, path);
+        }
+        material.SetTexture("_BaseMap", texture);
+        material.mainTexture = texture;
+        EditorUtility.SetDirty(material);
+        return material;
+    }
+
+    /// <summary>紙上圖片的匯入設定：不縮成 2 的次方（保持比例）、Clamp、產生 Mipmap、sRGB。</summary>
+    private static void ApplyPaperImportSettings(string path)
+    {
+        TextureImporter importer = AssetImporter.GetAtPath(path) as TextureImporter;
+        if (importer == null) return;
+        importer.textureType = TextureImporterType.Default;
+        importer.npotScale = TextureImporterNPOTScale.None;
+        importer.wrapMode = TextureWrapMode.Clamp;
+        importer.mipmapEnabled = true;
+        importer.sRGBTexture = true;
+        importer.maxTextureSize = 2048;
+        importer.SaveAndReimport();
+    }
+
+    /// <summary>全家福暫代圖（1280 × 800）：米白紙、天空、太陽、樹、草地，蠟筆風的爸爸牽著小男孩。座標以左上為原點。</summary>
+    private static Color[] DrawFamilyDrawingPlaceholder()
+    {
+        int w = DrawingTexWidth, h = DrawingTexHeight;
+        var px = new Color[w * h];
+        Color paperColor = new Color(0.98f, 0.96f, 0.90f);
+        for (int i = 0; i < px.Length; i++) px[i] = paperColor;
+
+        void PaintRect(int x0, int y0, int rw, int rh, Color col)
+        {
+            for (int y = Mathf.Max(0, y0); y < Mathf.Min(h, y0 + rh); y++)
+                for (int x = Mathf.Max(0, x0); x < Mathf.Min(w, x0 + rw); x++)
+                    px[(h - 1 - y) * w + x] = col;
+        }
+        void PaintCircle(float cx, float cy, float r, Color col)
+        {
+            for (int y = Mathf.Max(0, (int)(cy - r)); y <= Mathf.Min(h - 1, (int)(cy + r)); y++)
+                for (int x = Mathf.Max(0, (int)(cx - r)); x <= Mathf.Min(w - 1, (int)(cx + r)); x++)
+                    if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r) px[(h - 1 - y) * w + x] = col;
+        }
+        void PaintLine(float x0, float y0, float x1, float y1, float thick, Color col)
+        {
+            int steps = Mathf.CeilToInt(Vector2.Distance(new Vector2(x0, y0), new Vector2(x1, y1)) / 2f) + 1;
+            for (int i = 0; i <= steps; i++)
+            {
+                float t = (float)i / steps;
+                PaintCircle(Mathf.Lerp(x0, x1, t), Mathf.Lerp(y0, y1, t), thick * 0.5f, col);
+            }
+        }
+
+        PaintRect(0, 0, w, 260, new Color(0.72f, 0.86f, 0.96f));          // 天空
+        PaintRect(0, 610, w, 190, new Color(0.55f, 0.80f, 0.42f));        // 草地
+        PaintCircle(1090, 140, 80, new Color(1f, 0.82f, 0.25f));           // 太陽
+        PaintRect(170, 380, 56, 240, new Color(0.55f, 0.36f, 0.20f));      // 樹幹
+        PaintCircle(198, 340, 115, new Color(0.35f, 0.66f, 0.32f));        // 樹冠
+
+        Color skin = new Color(0.98f, 0.78f, 0.62f), outline = new Color(0.25f, 0.20f, 0.18f);
+        // 爸爸（大）
+        PaintLine(560, 385, 560, 560, 26, new Color(0.30f, 0.45f, 0.80f)); // 身體（藍上衣）
+        PaintLine(560, 560, 520, 690, 16, outline);                          // 腳
+        PaintLine(560, 560, 600, 690, 16, outline);
+        PaintLine(560, 420, 495, 500, 14, outline);                          // 左手
+        PaintLine(560, 420, 660, 500, 14, outline);                          // 右手（牽小男孩）
+        PaintCircle(560, 330, 58, skin);                                     // 頭
+        PaintCircle(540, 320, 6, outline); PaintCircle(580, 320, 6, outline);    // 眼睛
+        PaintLine(540, 352, 580, 352, 6, new Color(0.85f, 0.30f, 0.30f));   // 笑臉
+        // 小男孩（小）
+        PaintLine(735, 490, 735, 600, 22, new Color(0.90f, 0.35f, 0.30f));  // 身體（紅上衣）
+        PaintLine(735, 600, 705, 690, 14, outline);
+        PaintLine(735, 600, 765, 690, 14, outline);
+        PaintLine(735, 510, 662, 500, 12, outline);                          // 左手（牽爸爸）
+        PaintLine(735, 510, 790, 560, 12, outline);
+        PaintCircle(735, 450, 42, skin);
+        PaintCircle(722, 442, 5, outline); PaintCircle(748, 442, 5, outline);
+        PaintLine(722, 466, 748, 466, 5, new Color(0.85f, 0.30f, 0.30f));
+        PaintCircle(661, 500, 12, skin);                                     // 兩人牽著的手
+        return px;
+    }
+
+    private static void WriteTextureSized(string path, Color[] pixels, int width, int height)
+    {
+        var tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
+        tex.SetPixels(pixels);
+        tex.Apply();
+        File.WriteAllBytes(path, tex.EncodeToPNG());
+        Object.DestroyImmediate(tex);
+        AssetDatabase.ImportAsset(path);
     }
 
     // ─────────────────────────── D11 阿公的 AI 短劇畫面 ───────────────────────────
