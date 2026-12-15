@@ -222,6 +222,8 @@ GameObject:
   - component: {fileID: 1224309374229827835}
   - component: {fileID: 3911263491647079004}
   - component: {fileID: 2550206624270500967}
+  - component: {fileID: 2651131290550831230}
+  - component: {fileID: 7543483597668602459}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -482,6 +484,49 @@ MonoBehaviour:
   _airborneDelay: 0.15
   _coughInterval: 4
   _storySnuffSeconds: 1.1
+--- !u!114 &2651131290550831230
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8504423885799023848}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ad50798aab990464d8f75c20aface482, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _palette: {fileID: 11400000, guid: 26431e34427383148ab57ec13d0f514c, type: 2}
+  _peakAlpha: 0.35
+  _fadeInSeconds: 0.08
+  _fadeOutSeconds: 0.5
+  _edgeWidth: 0.18
+  _sortingOrder: 100
+--- !u!114 &7543483597668602459
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8504423885799023848}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5e83e8b4b3e17d24f9574c15d128adbf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _hitPrefab: {fileID: 1618426411352419645, guid: 80d466ca3e391bf4a8ab4516cdebf27a, type: 3}
+  _sprayPrefab: {fileID: 8477437464167553728, guid: dad862961b7d59b438e770bd214ea026, type: 3}
+  _patchPrefab: {fileID: 4694248877217488548, guid: 7a08028334b6bb943b0d982f019219c1, type: 3}
+  _healEdgeGlow: {fileID: 2651131290550831230}
+  _monsterHitScale: 1
+  _bossMeleeHitScale: 1.5
+  _bossSprayHitScale: 1
+  _firstPersonRight: 0.25
+  _firstPersonDown: 0.22
+  _firstPersonForward: 0.8
+  _firstPersonSprayScale: 0.6
+  _thirdPersonSprayScale: 1
+  _maxPerEffect: 12
 --- !u!1001 &4438536675702295441
 PrefabInstance:
   m_ObjectHideFlags: 0

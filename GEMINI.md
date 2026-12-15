@@ -42,6 +42,12 @@
   - `StoryLocationController.cs`：新增 `static event Action<Transform> OnPlayerSnuff` 與 `PlaySceneAction("PlayerSnuff")`（停煙、香菸掉落、吸菸者不走開）。其他 actionId 照舊
   - `Story1_BoyAndDad.asset`：故事一改成玩家捏熄（走近爸爸 → 爸爸台詞 → 按 E 捏熄 → 捏熄演出 → 遞畫台詞）。**不要重跑 B21 故事一選單**（會蓋掉這次修改與之前手動改的內容）
   - 玩家動畫只看玩家自己的模型；B 換 NPC 正式模型不影響玩家動畫
+- 🆕**V05／V07／V11／V12（2026-12-16）淨化特效由 A 製作**（INTERFACES 第 34 節、DECISIONS 3.0-D45～D50）。B 要做的：
+  - ✅**A 已代改（經 A 同意，2026-12-16）**：`ItemVfxFeedback.cs` 的噴霧光束與命中光球（`SprayBeamRoutine`、`HandleSprayFired`）已刪除，改由 A 的 V11 播放。**請 B 先拉 develop 再改這個檔案**
+  - **還要請 B 刪掉貼片綠球（`PatchHealRoutine`）**，改由 A 的 V12 播放；口嚼錠波紋、提示文字（Toast）、第三階段準星保留。刪之前貼片會有兩套特效疊在一起
+  - 新手教學發光改成 A 的 V07：`TutorialMarkerVisual.prefab`（黃色圓柱）已在 A 的 `TutorialMarker.prefab` 裡關掉，**B 不用再做教學發光**，`TutorialMarkerVisual.prefab` 可以留著不用
+  - B27（`HitVfxSpawner`）、V04、V06 不用改；打中時 A 的 V05 是很小的白綠閃光，和 B 的灰白煙霧一起出現，請在 GameScene 看一下會不會太亂
+  - GameScene 不用改：Player 的 Prefab 已加上 A 的特效元件
 
 ## B 必須照著 docs/INTERFACES.md 實作的介面（2.x 舊說明，v3.1，A11 更新：2026-11-25）
 **B 要看 INTERFACES.md 的：第 0 節（共用型別）、第 4 節（PhaseManager 給 B 的事件與方法）、第 5 節（教學發光）、第 6 節（TaskHint）、第 8 節（PlayerController 鎖操作、TeleportTo、SetCameraOverride）、第 11 節（SmokeSource 拒絕懲罰）、第 12 節（ItemRewards）、第 14–15 節（BOSS 事件）、第 17 節（B 擁有的類別）、第 18 節（三條流程）、第 22 節（第三階段起點）。**

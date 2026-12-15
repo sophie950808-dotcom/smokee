@@ -44,6 +44,7 @@
   - **失敗時總分要顯示「—」**（資料裡是 0，看 IsWin 判斷），等第 D、頭銜「被菸霧吞沒」
   - CanRetryFromPhase3 只在第三階段失敗時是 true → 顯示「從第三階段重新挑戰」，按下呼叫 GameManager.RetryFromPhase3()（✅A19 已完成：會重新載入場景、直接從第三階段起點開始，背包由 A 呼叫我的 Inventory.SetCount 還原，我不用自己還原）；第一二階段失敗只顯示「重新開始」。結算畫面**不顯示**重新挑戰次數；用時（ClearTimeSeconds）已經是跨重新挑戰累計的值，直接顯示就好
   - 勝利後可以前往 Credit；每個等第可以有不同的結算畫面（看 Grade）
+- （V05–V12，2026-12-16）淨化特效由 A 製作（INTERFACES 第 34 節）。和我有關的：貼片回血時 A 會在畫面邊緣顯示淡綠光（自己建的 Canvas，sortingOrder 100，在我所有 UI 下面），我的 UI 不用改；C26 飄字、傷害數字會和 A 的命中特效同時出現，我可以在遊戲裡看一下會不會太亂。我不用監聽任何新事件
 以下是 2.x 時的說明（仍有效，除非和上面衝突）：
 - 用時：每幀讀 GameManager.Instance.ElapsedTime（不要再讀 RemainingTime）；淨化：PurificationProgress（0–100）、OnProgressChanged
 - 第三階段（BOSS 戰）淨化進度固定停在 60%，打倒 BOSS 才變 100%；BOSS 戰的回饋看 BOSS 血條。淨化里程碑：PhaseManager.OnPurificationMilestone（參數 20、60、100）
