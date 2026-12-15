@@ -3,7 +3,9 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// 開發者快捷鍵（只在測試用）。只有 GameManager 勾選 devMode 時才有效。
+/// 開發者快捷鍵（只在測試用）。只有 GameManager 勾選 devMode 時才有效；
+/// （A30）正式版（不是 Development Build）還要先按 Ctrl+Shift+F12 解鎖。
+/// （A30）跳關鍵 Shift+7／8／9／0／2 任何狀態都能按，一律重新載入場景；Shift+4／5／6 設定 HP。
 /// 用來模擬還沒完成的系統（教學、B 的故事事件、寶箱、BOSS、結局），讓 TestScene_A 可以從頭到尾跑一次。
 /// 不使用遊戲操作的按鍵（WASD、空白、Shift、E、V、Esc、Tab、滑鼠）。
 /// 之後的任務會在這裡繼續加鍵，記得同步更新 HelpText。
@@ -12,27 +14,29 @@ public class DevHotkeys : MonoBehaviour
 {
     /// <summary>按鍵說明文字，DevOverlay 會顯示。</summary>
     public const string HelpText =
+        "── 跳關（A30，任何時候都可以按；會重新載入場景，用時接續）──\n" +
+        "Shift+7／8／9 故事一／二／三開始前（淨化 200／350／500，道具照正常進度）\n" +
+        "Shift+0 寶箱前（淨化 600、有藏寶圖）　Shift+2 第三階段（有快照用快照）\n" +
+        "── HP（A30）──\n" +
+        "Shift+4／5／6 HP 設成 100／50／10　F9 扣 20 HP　F10 回 10 HP　- 無敵開／關\n" +
         "── 開場 ──\n" +
         "F5 接受香菸　F6 拒絕香菸　F7 開場演出結束\n" +
         "── 遊戲中 ──\n" +
         "F1 完成新手教學\n" +
-        "F2 擊敗一隻第一階段菸怪（+40，第三階段應被擋）\n" +
-        "F3 接受目前事件（含拒絕後重新接受）\n" +
-        "F4 拒絕目前事件（事件二、三）\n" +
-        "F8 模擬故事完成（+100，同一段只加一次）\n" +
+        "F2 擊敗一隻第一階段菸怪（+40）※ 只適合沒有 B 菸怪的測試場景\n" +
+        "F3／F4 接受／拒絕目前事件　F8 模擬故事完成（+100）\n" +
+        "　※ F3／F4／F8 不經過 B 的故事流程，GameScene 裡請改用 Shift+7／8／9\n" +
         "J 擊敗一隻空檔菸怪（+25；沒有 B 的生成器時用假菸怪模擬）\n" +
         "F11 空檔剩餘設為 3 秒\n" +
-        "F9 扣 20 HP　F10 回 10 HP\n" +
-        "Shift+1 淨化設為 60%　Shift+2 進入第三階段（開場中按：預設快照、重新載入，A19）\n" +
+        "Shift+1 淨化設為 60%\n" +
         "Shift+3 直接打倒 BOSS（沒有 BOSS 時模擬）　4 模擬結局播完\n" +
-        "Shift+7／8／9 跳到故事一／二／三（走正式流程，淨化值不補；故事演出中不能跳）\n" +
         "（A26：沒按 Shift 的 1／2／3 是遊戲的道具鍵）\n" +
         "── 道具（A13）──\n" +
         "5 給予三種道具（ItemRewards.Grant）\n" +
         "6／7／8 模擬按數字鍵 1／2／3（走背包，數量會扣；A26）\n" +
         "── BOSS（A14）──\n" +
         "9 開始 BOSS 戰（只在停在登場動畫時需要）　0 BOSS 扣 30 血\n" +
-        "- 玩家無敵 開／關　G 強制切換 BOSS 地面／天上（A16；A28 天上→地面會先飛回原點）\n" +
+        "G 強制切換 BOSS 地面／天上（A16；A28 天上→地面會先飛回原點）\n" +
         "K 捏熄最近的一位吸菸 NPC　L 捏熄全部（→ 最終局面）\n" +
         "── 拒絕幫忙（A15）──\n" +
         "[ 開始拒絕效果　] 結束拒絕效果\n" +
@@ -49,8 +53,22 @@ public class DevHotkeys : MonoBehaviour
         "H 震動強度 1 → 0.5 → 0 循環（會存進玩家設定，任何狀態都可以按）\n" +
         "── 動態提示（A29）──\n" +
         "Y 清除提示紀錄（次數、冷卻歸零，模擬開新遊戲；任何狀態都可以按）\n" +
-        "= 重新開始（重新載入場景，和暫停選單的「重新開始」相同）";
+        "= 重新開始（重新載入場景，和暫停選單的「重新開始」相同）\n" +
+        "── 面板（A30）──\n" +
+        "` 狀態面板 顯示／隱藏　F12 按鍵說明 顯示／隱藏\n" +
+        "正式版（沒勾 Development Build）：先按 Ctrl+Shift+F12 解鎖";
 
+    [Header("HP 設定鍵（A30）")]
+    [Tooltip("Shift+4 把 HP 設成多少")]
+    [SerializeField] private float _hpPresetHigh = 100f;
+
+    [Tooltip("Shift+5 把 HP 設成多少（50 = 低於 60%，快捷欄 [1] 貼片應發綠光）")]
+    [SerializeField] private float _hpPresetMid = 50f;
+
+    [Tooltip("Shift+6 把 HP 設成多少（展示低血量提示；最低 1，要歸零請按 M）")]
+    [SerializeField] private float _hpPresetLow = 10f;
+
+    [Header("其他")]
     [Tooltip("F9 每次扣多少 HP")]
     [SerializeField] private float _devDamage = 20f;
 
@@ -244,8 +262,20 @@ public class DevHotkeys : MonoBehaviour
     {
         GameManager gameManager = GameManager.Instance;
         Keyboard keyboard = Keyboard.current;
-        if (gameManager == null || keyboard == null || !gameManager.DevMode)
+        if (gameManager == null || keyboard == null)
         {
+            return;
+        }
+
+        // A30：正式版（不是 Development Build）勾了 devMode 時，要先按 Ctrl+Shift+F12 解鎖
+        if (!gameManager.DevMode)
+        {
+            bool ctrlHeld = keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed;
+            bool shiftHeldForUnlock = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
+            if (gameManager.IsDevModeChecked && ctrlHeld && shiftHeldForUnlock && keyboard.f12Key.wasPressedThisFrame)
+            {
+                gameManager.DevUnlock();
+            }
             return;
         }
 
@@ -290,6 +320,12 @@ public class DevHotkeys : MonoBehaviour
             }
         }
 
+        // A30：跳關（任何狀態都可以，含 Esc 暫停、對話、小遊戲、結算畫面），一律重新載入場景
+        if (HandleJumpKeys(keyboard))
+        {
+            return;
+        }
+
         if (gameManager.State == GameState.Ended)
         {
             // A19：R = 結算畫面的「從第三階段重新挑戰」（C14 的按鈕還沒接上時測試用）
@@ -301,20 +337,6 @@ public class DevHotkeys : MonoBehaviour
         }
         else if (gameManager.State == GameState.Opening)
         {
-            // A19：開場中按 Shift+2 → 用預設快照、重新載入場景，直接從第三階段起點開始
-            bool shiftHeldInOpening = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
-            if (shiftHeldInOpening && keyboard.digit2Key.wasPressedThisFrame)
-            {
-                if (PhaseManager.Instance != null)
-                {
-                    PhaseManager.Instance.DevJumpToPhase3();
-                }
-                else
-                {
-                    Debug.LogWarning("[DevHotkeys] 場景裡沒有 PhaseManager，Shift+2 無效。", this);
-                }
-                return;
-            }
             HandleOpeningKeys(keyboard);
         }
         else if (gameManager.State == GameState.Playing)
@@ -349,6 +371,70 @@ public class DevHotkeys : MonoBehaviour
 
         Debug.Log("[DevHotkeys] M：HP 歸零（走正式失敗流程）。", this);
         playerHealth.TakeDamage(playerHealth.CurrentHp + 1f, DamageSource.Dev);
+    }
+
+    /// <summary>
+    /// A30：跳關鍵（任何遊戲狀態都可以按，含開場、Esc 暫停、對話、小遊戲、結算畫面），一律重新載入場景再套用狀態：
+    /// Shift+7／8／9 故事一／二／三開始前、Shift+0 寶箱前、Shift+2 第三階段。有按下其中一個時回傳 true。
+    /// </summary>
+    private bool HandleJumpKeys(Keyboard keyboard)
+    {
+        bool shiftHeld = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
+        if (!shiftHeld)
+        {
+            return false;
+        }
+
+        bool story1 = keyboard.digit7Key.wasPressedThisFrame;
+        bool story2 = keyboard.digit8Key.wasPressedThisFrame;
+        bool story3 = keyboard.digit9Key.wasPressedThisFrame;
+        bool chest = keyboard.digit0Key.wasPressedThisFrame;
+        bool phase3 = keyboard.digit2Key.wasPressedThisFrame;
+        if (!story1 && !story2 && !story3 && !chest && !phase3)
+        {
+            return false;
+        }
+
+        PhaseManager phaseManager = PhaseManager.Instance;
+        if (phaseManager == null)
+        {
+            Debug.LogWarning("[DevHotkeys] 場景裡沒有 PhaseManager，跳關鍵（Shift+7／8／9／0／2）無效。", this);
+            return true;
+        }
+
+        if (story1 || story2 || story3)
+        {
+            int index = story1 ? 0 : story2 ? 1 : 2;
+            Debug.Log("[DevHotkeys] 跳到故事" + (index + 1) + "開始前（重新載入場景）。", this);
+            phaseManager.DevJumpToStory(index);
+        }
+        else if (chest)
+        {
+            Debug.Log("[DevHotkeys] 跳到寶箱前（重新載入場景）。", this);
+            phaseManager.DevJumpToTreasureChest();
+        }
+        else
+        {
+            Debug.Log("[DevHotkeys] 跳到第三階段（重新載入場景）。", this);
+            phaseManager.DevJumpToPhase3();
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// A30：把 HP 直接設成指定值（最低 1、最高最大 HP）。用 PlayerHealth.ResetHp，對話等中斷期間也能設，HP 條與快捷欄會跟著更新。
+    /// 要測 HP 歸零請按 M（走正式的失敗流程）。
+    /// </summary>
+    private void SetDevHp(float hp)
+    {
+        PlayerHealth playerHealth = GetPlayerHealth();
+        if (playerHealth == null)
+        {
+            return;
+        }
+        float value = Mathf.Clamp(hp, 1f, playerHealth.MaxHp);
+        playerHealth.ResetHp(value);
+        Debug.Log("[DevHotkeys] HP 設成 " + value.ToString("F0") + " / " + playerHealth.MaxHp.ToString("F0") + "。", this);
     }
 
     /// <summary>A28：震動強度 1 → 0.5 → 0 → 1 循環。</summary>
@@ -439,22 +525,15 @@ public class DevHotkeys : MonoBehaviour
             }
             return;
         }
-        // A21：Shift + 7／8／9 跳到故事一／二／三（取代 B 的 StoryEventDirector 原本沒判斷 devMode 的 7／8／9）。
-        // 放在道具鍵（7／8）和 BOSS 鍵（9）前面並直接 return，按住 Shift 時不會同時觸發它們。
-        if (shiftHeld && (keyboard.digit7Key.wasPressedThisFrame
-                          || keyboard.digit8Key.wasPressedThisFrame
-                          || keyboard.digit9Key.wasPressedThisFrame))
+        // A30：Shift + 4／5／6 把 HP 設成指定值。放在道具鍵（4／5／6）前面並直接 return，按住 Shift 時不會同時觸發它們。
+        // （Shift + 7／8／9／0／2 的跳關已在 HandleJumpKeys 先處理）
+        if (shiftHeld && (keyboard.digit4Key.wasPressedThisFrame
+                          || keyboard.digit5Key.wasPressedThisFrame
+                          || keyboard.digit6Key.wasPressedThisFrame))
         {
-            int storyIndex = keyboard.digit7Key.wasPressedThisFrame ? 0
-                : keyboard.digit8Key.wasPressedThisFrame ? 1 : 2;
-            if (phaseManager != null)
-            {
-                phaseManager.DevJumpToStory(storyIndex);
-            }
-            else
-            {
-                Debug.LogWarning("[DevHotkeys] 場景裡沒有 PhaseManager，Shift+7／8／9 無效。", this);
-            }
+            float hp = keyboard.digit4Key.wasPressedThisFrame ? _hpPresetHigh
+                : keyboard.digit5Key.wasPressedThisFrame ? _hpPresetMid : _hpPresetLow;
+            SetDevHp(hp);
             return;
         }
         if (keyboard.digit0Key.wasPressedThisFrame)
@@ -529,7 +608,7 @@ public class DevHotkeys : MonoBehaviour
                 || keyboard.f3Key.wasPressedThisFrame || keyboard.f4Key.wasPressedThisFrame
                 || keyboard.f8Key.wasPressedThisFrame || keyboard.f11Key.wasPressedThisFrame
                 || keyboard.jKey.wasPressedThisFrame
-                || (shiftHeld && keyboard.digit2Key.wasPressedThisFrame) || keyboard.digit4Key.wasPressedThisFrame
+                || keyboard.digit4Key.wasPressedThisFrame
                 || keyboard.digit9Key.wasPressedThisFrame
                 || keyboard.leftBracketKey.wasPressedThisFrame || keyboard.rightBracketKey.wasPressedThisFrame)
             {
@@ -571,10 +650,6 @@ public class DevHotkeys : MonoBehaviour
         else if (keyboard.f11Key.wasPressedThisFrame)
         {
             phaseManager.DevSetEventGapRemaining(_gapSkipSeconds);
-        }
-        else if (shiftHeld && keyboard.digit2Key.wasPressedThisFrame)
-        {
-            phaseManager.DevJumpToPhase3();
         }
         else if (keyboard.digit4Key.wasPressedThisFrame)
         {

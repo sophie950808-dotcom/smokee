@@ -299,12 +299,14 @@ public interface IQteInteractable : IInteractable {
 | `event Action OnPhase3Retry` | （✅A19）**已經**從第三階段起點開始時（場景已重新載入、HP 與道具已還原、玩家已在起點），緊接著進入第三階段。重新挑戰、開發者一開場就跳都會觸發。意思見第 22 節 |
 | 🆕A19 `bool BeginFromPhase3Checkpoint(Phase3Snapshot s, float carriedElapsedTime)` | 【只給 PhaseManager】場景載入後套用第三階段起點，見第 22 節 |
 | 🆕A19 `void DevStartFromPhase3()` | 【只給開發者工具】開場中直接跳到第三階段（預設快照、重新載入） |
+| 🆕A30 `void DevReloadToPhase3(Phase3Snapshot fallback)` / `void DevReloadToJump(DevJumpTarget target)` | 【只給 A 的 PhaseManager 開發者跳關】任何狀態都可以：記下目的地 → 重新載入場景。用時接續（開場、教學中跳從 0 開始）。見第 22 節 |
+| 🆕A30 `bool BeginFromDevJump(Phase3Snapshot state, float carriedElapsedTime, int purificationUnits, bool hasPose, Vector3 position, Quaternion rotation)` | 【只給 PhaseManager】場景載入後套用故事前／寶箱前的起點（Playing、用時、HP、暴露值 0、淨化、背包、玩家位置）。不觸發 `OnPhase3Retry`、`OnRoundStarted` |
 | `void FinishWithVictory()` | 【只給 PhaseManager 用】結局動畫結束 → 勝利結算（BOSS 沒被打倒時無效） |
 | `void BeginRun()` | 【只給 PhaseManager 用】新手教學開始 → 進入 Playing |
 | `void ResetRunForPhase1()` | 【只給 PhaseManager 用】教學結束 → 用時、HP、暴露值、淨化重設 ⇒ `OnRunReset` |
 
 - Esc 仍由 GameManager 讀。**B、C 不要自己 `SceneManager.LoadScene`**，一律呼叫上面兩個方法。
-- 開發者用：`DevMode`、`DevForceEnd(bool)`、🆕A11 `DevSetPurification(int)`、🆕A18 `ScoreResult DevPreviewVictoryScore()`（若現在勝利的預估，不改狀態）、🆕A18 `static string FormatResult(ScoreResult)`（一行文字，Console 用）；Inspector 🆕A18 `scoreSettings`（留空 = 預設值）；Inspector 🆕A11 `devAutoStart`（Off／Tutorial／Phase1，取代舊的 autoStartRound；場景有 RouteManager 時忽略）。
+- 開發者用：`DevMode`（🆕A30：Inspector 勾了 devMode，**而且**在 Editor／Development Build 或正式版已按 Ctrl+Shift+F12 解鎖才是 true）、🆕A30 `IsDevModeChecked`、`static IsDevUnlocked`、`DevUnlock()`、`DevForceEnd(bool)`、🆕A11 `DevSetPurification(int)`、🆕A18 `ScoreResult DevPreviewVictoryScore()`（若現在勝利的預估，不改狀態）、🆕A18 `static string FormatResult(ScoreResult)`（一行文字，Console 用）；Inspector 🆕A18 `scoreSettings`（留空 = 預設值）；Inspector 🆕A11 `devAutoStart`（Off／Tutorial／Phase1，取代舊的 autoStartRound；場景有 RouteManager 時忽略）。
 - ⚠️Obsolete `RemainingTime`：**暫時回傳用時**（讓 C 的舊 HUD 顯示往上數的時間），C10 改讀 `ElapsedTime` 後刪除。
 - A11 已刪除：`RoundDuration`、`OnFinalMinute`、`StartRound()`、`DevSetRemainingTime()`。
 
@@ -423,7 +425,7 @@ public interface IQteInteractable : IInteractable {
 | `void NotifyEndingFinished()` | B 的結局演出 | 結局動畫播完 → 勝利結算（Ending 階段才有效） |
 | `void EnterPhase3()` | 【只給 A 的 TreasureChest】 | 寶箱打開（第二階段、拿到藏寶圖後才有效，只有第一次有效） |
 | 🆕A17 `bool DevPrepareTreasureChest()` | 【只給 A 的 DevTools】 | 補齊開寶箱條件（淨化 600、藏寶圖），只在第一、二階段有效；之後 DevTools 呼叫 `TreasureChest.Interact()` |
-| `void DevJumpToPhase3()` / `void DevSetEventGapRemaining(float)` / 🆕A14 `void DevStartBossFight()` / 🆕A15 `void DevSetRefusal(bool)` / 🆕A21 `void DevJumpToStory(int)` | 【只給 A 的 DevTools】 | 開發者快捷鍵（`DevStartBossFight`：跳過登場與規則視窗，直接開始 BOSS 戰；`DevSetRefusal`：不檢查事件順序，直接開始／結束拒絕狀態，效果和真的拒絕相同，第三階段以前有效；`DevJumpToStory`（A21，DevHotkeys Shift＋7／8／9）：跳到故事 0/1/2，走正式的 `OnStoryEventRequested` 流程，第一階段會直接切到第二階段、空檔會結束、拒絕會先結束，淨化值不補，故事進行中不能跳。**B 的 StoryEventDirector 不再自己讀 7／8／9，也不再呼叫 `DevSetRefusal`**） |
+| `void DevJumpToPhase3()` / `void DevSetEventGapRemaining(float)` / 🆕A14 `void DevStartBossFight()` / 🆕A15 `void DevSetRefusal(bool)` / 🆕A21 `void DevJumpToStory(int)` / 🆕A30 `void DevJumpToTreasureChest()` | 【只給 A 的 DevTools】 | 開發者快捷鍵（`DevStartBossFight`：跳過登場與規則視窗，直接開始 BOSS 戰；`DevSetRefusal`：不檢查事件順序，直接開始／結束拒絕狀態，效果和真的拒絕相同，第三階段以前有效；`DevJumpToStory`（DevHotkeys Shift＋7／8／9）／`DevJumpToTreasureChest`（Shift＋0）／`DevJumpToPhase3`（Shift＋2）：🆕A30 **一律重新載入場景**再套用狀態（任何狀態都可以按，故事演出、對話、小遊戲中也不會留下殘局），狀態表見第 22 節；跳到故事後走正式的 `OnStoryEventRequested` 流程。**B 的 StoryEventDirector 不再自己讀 7／8／9，也不再呼叫 `DevSetRefusal`**） |
 
 - 編號不對、順序不對（例如還沒接受就完成、空檔中回報）的呼叫會被忽略並在 Console 印黃色警告。
 
@@ -558,7 +560,7 @@ public static class TaskHint {
 | 🆕 `void TakeDamage(float amount, DamageSource source)` | BOSS 攻擊用 |
 | 🆕 `event Action<float, DamageSource> OnDamaged` | 參數：扣多少、來源 → B 受擊特效、C 受傷紅框 |
 | `void Heal(float amount)` | 不變（尼古丁貼片 +30 用；EscortNPC 已刪除） |
-| 🆕 `void ResetHp(float hp)` | 【只給 GameManager、TutorialManager】教學結束／教學中歸零補滿、重新挑戰恢復快照（也會清掉「已死亡」狀態） |
+| 🆕 `void ResetHp(float hp)` | 【只給 GameManager、TutorialManager；🆕A30 A 的 DevHotkeys Shift+4／5／6 也用（最低 1）】教學結束／教學中歸零補滿、重新挑戰恢復快照（也會清掉「已死亡」狀態） |
 | 🆕A14 `bool DevInvincible { get; set; }` | 【只給 A 的 DevTools】玩家無敵：所有傷害都不扣（含暴露值 100 的扣血）。只有開發者模式下能設成 true |
 
 - 「暫停計時」期間不扣也不回。
@@ -1321,7 +1323,8 @@ public class ScoreSettings : ScriptableObject {
 | 重新挑戰次數 | 結算畫面**不顯示**，只在 DevOverlay 顯示（3.0-D41） |
 | 二手菸暴露秒數（`SmokeSeconds`） | **不累計**，每次重新載入歸零（3.0 結算畫面沒有這一項、也不計分；3.0-D41） |
 | 開發者一開場就跳到第三階段（開場中按 Shift+2） | 沒有快照時用**預設快照**：HP 100，貼片 1、口嚼錠 1、噴霧 1；用時從 0 開始；不算重新挑戰次數 |
-| 開發者在第一、二階段中跳過去（Shift+2） | 和正常進入一樣，用當下真實的 HP 與道具（沒有噴霧先補一個）；在場景內切換，不重新載入 |
+| 開發者在第一、二階段中跳過去（Shift+2） | 🆕A30 **改成重新載入**（3.0-D51）：已經有快照就用快照；沒有時用當下真實的 HP 與道具（沒有噴霧先補一個）存成快照。用時接續、不算重新挑戰次數、登場不能跳過 |
+| 🆕A30 開發者跳到故事前、寶箱前（Shift+7／8／9／0） | 重新載入；**清掉舊快照**（等於新的一局）；狀態見下方 (f) |
 
 ### (a) 快照資料
 ```csharp
@@ -1341,7 +1344,8 @@ public class ScoreSettings : ScriptableObject {
 public static class Phase3Checkpoint {
     public static bool HasSnapshot { get; }
     public static Phase3Snapshot Snapshot { get; }        // 回傳複製品；沒有時 null
-    public static bool  IsRetryPending { get; }           // 下一次載入 GameScene 要直接從第三階段起點開始（B 的開場、序章看這個跳過）
+    public static bool  IsRetryPending { get; }           // 🆕A30 意思放寬：下一次載入 GameScene 要「跳過序章與開場」，由 A 直接套用起點（重新挑戰或開發者跳關；B 的開場、序章看這個跳過，B 不用改）
+    public static DevJumpTarget PendingDevJump { get; }   // 🆕A30 開發者跳關的目的地（None／Story1／Story2／Story3／TreasureChest／Phase3）
     public static bool  IsPendingDevStart { get; }        // ✅A19 待處理的是「開發者一開場就跳」（不是真正的重新挑戰）
     public static float CarriedElapsedTime { get; }       // 重新挑戰要接續的用時
     public static int   RetryCount { get; }               // 重新挑戰次數
@@ -1349,6 +1353,8 @@ public static class Phase3Checkpoint {
     public static Phase3Snapshot CreateDefault();         // 預設快照
     public static bool  RequestRetry(float elapsed);      // ✅A19【只給 GameManager】沒有快照回傳 false；次數 +1
     public static void  RequestDevStart();                // ✅A19【只給 GameManager 的開發者跳關】沒有快照就存預設快照
+    public static void  RequestDevStart(float carried, Phase3Snapshot fallback); // 🆕A30 沒有快照時存 fallback（null = 預設快照）
+    public static bool  RequestDevJump(DevJumpTarget t, float carried);          // 🆕A30 故事前／寶箱前；清掉舊快照與重新挑戰次數
     public static void  ConsumePendingRetry();            // ✅A19【只給 PhaseManager】套用起點時取消待處理標記
     public static void  Clear();
 }
@@ -1372,6 +1378,19 @@ public static class Phase3Checkpoint {
 ### (d) 🆕A19 `Phase3StartPoint`（`Scripts/Core/Phase3StartPoint.cs`，擁有者：A）
 - 只有位置與方向，沒有邏輯（Scene 視窗畫橘色圓圈與箭頭）。重新挑戰、開發者一開場就跳時，玩家放到這裡。
 - **B 在 GameScene 放一個空物件掛上它**，建議放在吸菸室旁的寶箱附近（和正常打開寶箱時玩家所在的位置差不多）；場景裡只放一個。
+
+### (f) 🆕A30 開發者跳關的狀態（DECISIONS 3.0-D51）
+| 跳到哪裡（按鍵） | 階段 | 淨化 | 已完成的故事 | 背包 | HP／暴露值 | 玩家位置 |
+|---|---|---|---|---|---|---|
+| 故事一開始前（Shift+7） | 第二階段，故事一等待接受 | 200 | 無 | 無 | 滿／0 | B 的 `StoryEventDirector.streetReturnPoint`（沒有就 `Phase3StartPoint`） |
+| 故事二開始前（Shift+8） | 第二階段，故事二等待接受 | 350 | 一 | 貼片 1 | 滿／0 | 同上 |
+| 故事三開始前（Shift+9） | 第二階段，故事三等待接受 | 500 | 一、二 | 貼片 1、口嚼錠 1 | 滿／0 | 同上 |
+| 寶箱前（Shift+0） | 第二階段，有藏寶圖 | 600 | 全部 | 貼片 1、口嚼錠 1 | 滿／0 | 寶箱正前方（藍色 Z 軸）3 公尺、面向寶箱（PhaseManager `_devChestStandDistance`） |
+| 第三階段（Shift+2） | 第三階段 | 600 鎖住 | 全部 | 快照 | 快照 HP／0 | `Phase3StartPoint` |
+
+- 淨化 = 第一階段 200 + 每段完成的故事 100 + 已過的空檔（每段 2 隻 × 25，視為都打掉）。不觸發淨化飄字；空檔菸怪不會出現在街上。
+- 序章、開場選擇、新手教學、第一階段都跳過；序章視為看過（之後「重新開始」直接回到開場選擇）。
+- 流程：`RequestDevJump` → 重新載入 → PhaseManager 等一幀 → `ConsumePendingRetry()` → 藏教學菸怪 → `GameManager.BeginFromDevJump` → 切到第二階段 → 對已完成的故事觸發 `OnStoryStateChanged(Completed)` → `RequestStoryEvent(n)`（寶箱前：`OnTreasureMapObtained`）。
 
 ### (e) B、C 配合狀況
 | 誰 | 內容 | 狀態 |
