@@ -268,16 +268,12 @@ public static class B23Story3Setup
                 MiniGame = MiniGameType.AlbumFlip
             },
 
-            // 14. 第四幕：相簿對話＋阿公答應改變＋先講穿外套對話（共 8 句）
+            // 14. 第四幕：相簿翻完後接續對話＋阿公答應改變＋先講穿外套對話（前 4 句已由 C23 AlbumFlip 內建播放，這裡不重複）
             new StoryStep
             {
                 Type = StoryStepType.Dialogue,
                 InlineDialogue = new List<DialogueLine>
                 {
-                    Line("老奶奶", "老伴，你看，我跟少年仔把相簿整理好了。"),
-                    Line("阿公", "……我說過要活到看孫子結婚，對不對。"),
-                    Line("阿公", "這一格……是空的。"),
-                    Line("老奶奶", "嗯，等你一起拍。"),
                     Line("阿公", "憨人……咳成這樣，也不跟我講。"),
                     Line("阿公", "厚啦厚啦，以後我去巷口那邊抽，不要在家裡啦。下禮拜，我們去照相館拍金婚照。"),
                     Line("老奶奶", "老伴！出去愛穿外套啦，外面風卡大！"),
@@ -293,14 +289,14 @@ public static class B23Story3Setup
                 ActionId = "GrandpaWalkToAlley"
             },
 
-            // 16. 第五幕：老奶奶頭上出現獎勵圖示 → 按 E 對話交付藏寶圖（DECISIONS 3.0-D3）
+            // 16. 第五幕：按 E 對話交付藏寶圖（不顯示「禮」字圖示）
             new StoryStep
             {
                 Type = StoryStepType.RewardTalk,
                 TaskHint = "老奶奶似乎有東西想交給你。",
                 TargetId = "Story3_Grandma",
                 InteractPrompt = "按 E 與老奶奶對話",
-                IconState = NpcIconState.HasReward,
+                IconState = NpcIconState.None,
                 InlineDialogue = new List<DialogueLine>
                 {
                     Line("老奶奶", "少年仔，多謝你。這張是他年輕時畫給我的藏寶圖，夾在相簿裡五十年了，他自己早就忘記了。"),

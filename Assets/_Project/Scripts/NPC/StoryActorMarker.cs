@@ -244,6 +244,12 @@ public class StoryActorMarker : MonoBehaviour, IInteractable
     /// </summary>
     public void SetNpcIconState(NpcIconState state)
     {
+        // 不顯示「禮」字獎勵圖示（依使用者確認隱藏 HasReward）
+        if (state == NpcIconState.HasReward)
+        {
+            state = NpcIconState.None;
+        }
+
         MonoBehaviour[] behaviours = GetComponentsInChildren<MonoBehaviour>(true);
         for (int i = 0; i < behaviours.Length; i++)
         {

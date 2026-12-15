@@ -46,13 +46,25 @@ public class ExposureScreenEffect : MonoBehaviour
     [Tooltip("拒絕期間的畫面微調暗程度")]
     public float refusalDarken = 0.35f;
 
+    [Header("V06 受傷邊緣閃紅設定")]
+    [Tooltip("玩家扣血時畫面邊緣閃紅的持續秒數")]
+    public float damageFlashDuration = 0.2f;
+    [Tooltip("受傷閃紅顏色")]
+    public Color damageFlashColor = new Color(0.88f, 0.08f, 0.08f, 1f);
+    [Range(0f, 0.8f)]
+    [Tooltip("受傷閃紅額外增加的暗角強度")]
+    public float damageFlashBoost = 0.42f;
+
     // [I1 整合] URP Volume 與效果（在 Awake 用程式建立）
     private Volume exposureVolume;
     private VolumeProfile volumeProfile;
     private Vignette vignette;
     private ColorAdjustments colorAdjustments;
     private ExposureSystem exposureSystem; // [I1 整合] 玩家的暴露值來源（自動在場景裡找）
+    private PlayerHealth subscribedHealth;
     private float refusalBlend = 0f;       // 0 ~ 1 拒絕期間即時煙霧濾鏡權重
+    private float damageFlashTimer = 0f;
+    private static readonly Color DefaultSmokeVignetteColor = new Color(0.12f, 0.1f, 0.14f);
 
     private void Awake()
     {
@@ -84,9 +96,33 @@ public class ExposureScreenEffect : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (subscribedHealth != null)
+        {
+            subscribedHealth.OnDamaged -= HandlePlayerDamaged;
+            subscribedHealth = null;
+        }
         // [I1 整合] 清掉執行時建立的 Volume 設定檔
         if (volumeProfile != null) Destroy(volumeProfile);
         if (Instance == this) Instance = null; // [I1 整合] 清掉 Instance，避免指向已刪除的物件
+    }
+
+    private void BindPlayerHealth()
+    {
+        if (subscribedHealth != null) return;
+        PlayerHealth hp = FindFirstObjectByType<PlayerHealth>();
+        if (hp != null)
+        {
+            subscribedHealth = hp;
+            subscribedHealth.OnDamaged += HandlePlayerDamaged;
+        }
+    }
+
+    private void HandlePlayerDamaged(float amount, DamageSource source)
+    {
+        if (amount > 0f)
+        {
+            damageFlashTimer = Mathf.Max(0.05f, damageFlashDuration);
+        }
     }
 
     private void Update()
@@ -156,6 +192,8 @@ public class ExposureScreenEffect : MonoBehaviour
     {
         if (vignette == null || colorAdjustments == null) return;
 
+        BindPlayerHealth();
+
         // 計算暴露強度比率 (0.0 ~ 1.0)
         float ratio = currentExposure / 100f;
 
@@ -165,10 +203,20 @@ public class ExposureScreenEffect : MonoBehaviour
         float blendDuration = isRefused ? Mathf.Max(0.1f, refusalFadeInSeconds) : Mathf.Max(0.1f, refusalFadeOutSeconds);
         refusalBlend = Mathf.MoveTowards(refusalBlend, targetBlend, Time.deltaTime / blendDuration);
 
-        // 1. 煙霧暗角：取真實暴露值與拒絕即時濾鏡較強者，並受上限保護 (企劃 18.3 節)
+        // V06：玩家扣血時畫面邊緣閃紅 0.2 秒
+        float damageRatio = 0f;
+        if (damageFlashTimer > 0f)
+        {
+            damageFlashTimer = Mathf.Max(0f, damageFlashTimer - Time.unscaledDeltaTime);
+            damageRatio = Mathf.Clamp01(damageFlashTimer / Mathf.Max(0.05f, damageFlashDuration));
+        }
+
+        // 1. 煙霧暗角＋受傷邊緣閃紅
         float baseVignette = ratio * 1.05f;
         float refusalVignette = refusalBlend * refusalVignetteIntensity;
-        vignette.intensity.value = Mathf.Min(Mathf.Max(baseVignette, refusalVignette), maxAlphaLimit);
+        float smokeIntensity = Mathf.Min(Mathf.Max(baseVignette, refusalVignette), maxAlphaLimit);
+        vignette.color.value = Color.Lerp(DefaultSmokeVignetteColor, damageFlashColor, damageRatio);
+        vignette.intensity.value = Mathf.Clamp01(Mathf.Max(smokeIntensity, damageRatio * damageFlashBoost) + damageRatio * 0.15f);
 
         // 2. 泛灰窒息感：高暴露值 (>= 75) 或拒絕幫忙期間皆呈現灰暗煙霧感
         float greyRatio = currentExposure >= 75f ? (currentExposure - 75f) / 25f : 0f; // 0 ~ 1

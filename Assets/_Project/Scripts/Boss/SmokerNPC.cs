@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 /// <summary>
 /// 第三階段街上的吸菸者（爸爸、北友會兩位朋友、阿公，共 4 位）。實作 IQteInteractable、IInteractCondition，身上有 SmokeSource（半徑 4）。
@@ -84,6 +85,14 @@ public class SmokerNPC : MonoBehaviour, IQteInteractable, IInteractCondition
     private int _qtePresses;
     private float _qteTimeRemaining;
 
+    // 隨機 3 鍵連招 QTE（從 W/A/S/D/E 抽 3 鍵）
+    private static readonly Key[] ComboPool = { Key.W, Key.A, Key.S, Key.D, Key.E };
+    private const int ComboLength = 3;
+    private readonly List<Key> _qteComboKeys = new List<Key>(ComboLength);
+    private readonly List<string> _qteComboLabels = new List<string>(ComboLength);
+    private int _qteStartFrame = -1;
+    private float _qteMissFlashUntil = -1f;
+
     /// <summary>所有吸菸 NPC（C 的小地圖用；藏起來的也在裡面，請看 IsVisible）。</summary>
     public static IReadOnlyList<SmokerNPC> All => _all;
 
@@ -146,17 +155,23 @@ public class SmokerNPC : MonoBehaviour, IQteInteractable, IInteractCondition
     /// <summary>（A29）捏熄判定距離（水平，公尺）。BossHintDirector 用來判斷「靠近吸菸 NPC」。</summary>
     public float SnuffDistance => _snuffDistance;
 
-    /// <summary>QTE 已按幾下。</summary>
+    /// <summary>QTE 已按對幾鍵。</summary>
     public int QtePresses => _qtePresses;
 
-    /// <summary>QTE 需要按幾下。</summary>
-    public int QteRequired => _qteRequiredPresses;
+    /// <summary>QTE 需要按幾鍵（連招模式固定 3 鍵）。</summary>
+    public int QteRequired => _qteComboKeys.Count > 0 ? _qteComboKeys.Count : ComboLength;
 
     /// <summary>QTE 還剩幾秒。</summary>
     public float QteTimeRemaining => _qteTimeRemaining;
 
     /// <summary>QTE 總秒數。</summary>
-    public float QteDuration => _qteDuration;
+    public float QteDuration => Mathf.Max(_qteDuration, 4.5f);
+
+    /// <summary>目前連招 QTE 的 3 個按鍵文字（例如 W、D、E）。</summary>
+    public IReadOnlyList<string> QteComboLabels => _qteComboLabels;
+
+    /// <summary>剛剛是否按錯鍵（給 UI 閃紅提示用）。</summary>
+    public bool QteJustMissed => Time.unscaledTime < _qteMissFlashUntil;
 
     /// <summary>HUD 顯示的提示。</summary>
     public string InteractPrompt => _prompt;
@@ -257,6 +272,35 @@ public class SmokerNPC : MonoBehaviour, IQteInteractable, IInteractCondition
         if (player != null && !CanInteractFrom(player))
         {
             EndQte(false, "離開範圍或沒有面向 NPC");
+            return;
+        }
+
+        UpdateComboInput();
+    }
+
+    private void UpdateComboInput()
+    {
+        if (Time.frameCount == _qteStartFrame) return;
+        Keyboard kb = Keyboard.current;
+        if (kb == null || _qteComboKeys.Count == 0 || _qtePresses >= _qteComboKeys.Count) return;
+
+        Key expected = _qteComboKeys[_qtePresses];
+        if (kb[expected].wasPressedThisFrame)
+        {
+            CountPress();
+            return;
+        }
+
+        for (int i = 0; i < ComboPool.Length; i++)
+        {
+            Key k = ComboPool[i];
+            if (k != expected && kb[k].wasPressedThisFrame)
+            {
+                _qtePresses = 0;
+                _qteMissFlashUntil = Time.unscaledTime + 0.35f;
+                OnQteProgress?.Invoke(this, _qtePresses, QteRequired);
+                return;
+            }
         }
     }
 
@@ -280,7 +324,7 @@ public class SmokerNPC : MonoBehaviour, IQteInteractable, IInteractCondition
         return Vector3.Angle(forward, toNpc) <= _snuffAngle * 0.5f;
     }
 
-    /// <summary>玩家按 E 時呼叫（只有 PlayerInteractor 會呼叫）→ 開始 QTE，這一下算第 1 下。</summary>
+    /// <summary>玩家按 E 時呼叫（只有 PlayerInteractor 會呼叫）→ 開始隨機 3 鍵連招 QTE。</summary>
     public void Interact()
     {
         if (!CanInteract || _activeQte != null)
@@ -290,21 +334,36 @@ public class SmokerNPC : MonoBehaviour, IQteInteractable, IInteractCondition
 
         _activeQte = this;
         _qtePresses = 0;
-        _qteTimeRemaining = _qteDuration;
-        Debug.Log("[SmokerNPC] " + _displayName + "：QTE 開始！" + _qteDuration + " 秒內連打 E " + _qteRequiredPresses + " 下", this);
+        _qteStartFrame = Time.frameCount;
+        _qteMissFlashUntil = -1f;
+        _qteTimeRemaining = QteDuration;
+        GenerateRandomCombo();
+        Debug.Log("[SmokerNPC] " + _displayName + "：連招 QTE 開始！" + string.Join(" → ", _qteComboLabels), this);
         OnQteStarted?.Invoke(this);
-        CountPress();
     }
 
-    /// <summary>【只給 PlayerInteractor】QTE 期間每按一次 E 呼叫（不包含開始的第一下）。</summary>
+    private void GenerateRandomCombo()
+    {
+        _qteComboKeys.Clear();
+        _qteComboLabels.Clear();
+        Key prev = Key.None;
+        for (int i = 0; i < ComboLength; i++)
+        {
+            Key chosen;
+            do
+            {
+                chosen = ComboPool[UnityEngine.Random.Range(0, ComboPool.Length)];
+            } while (chosen == prev);
+
+            prev = chosen;
+            _qteComboKeys.Add(chosen);
+            _qteComboLabels.Add(chosen.ToString().ToUpperInvariant());
+        }
+    }
+
+    /// <summary>【只給 PlayerInteractor】連招模式下由 UpdateComboInput 統一讀取 W/A/S/D/E，這裡保留介面相容不重複計次。</summary>
     public void RegisterQtePress()
     {
-        if (_activeQte != this)
-        {
-            Debug.LogWarning("[SmokerNPC] " + _displayName + "：不在 QTE 中卻收到連打，已忽略。", this);
-            return;
-        }
-        CountPress();
     }
 
     /// <summary>【只給 PhaseManager】進入第三階段：出現在 StreetPoint（還不抽菸、不冒煙）。B16 的登場演出之後可以再移動它。</summary>
@@ -361,12 +420,13 @@ public class SmokerNPC : MonoBehaviour, IQteInteractable, IInteractCondition
     private void CountPress()
     {
         _qtePresses++;
-        Debug.Log("[SmokerNPC] " + _displayName + "：第 " + _qtePresses + " 下（剩 " + _qteTimeRemaining.ToString("F2") + " 秒）", this);
-        OnQteProgress?.Invoke(this, _qtePresses, _qteRequiredPresses);
+        int required = QteRequired;
+        Debug.Log("[SmokerNPC] " + _displayName + "：按對第 " + _qtePresses + " / " + required + " 鍵（剩 " + _qteTimeRemaining.ToString("F2") + " 秒）", this);
+        OnQteProgress?.Invoke(this, _qtePresses, required);
 
-        if (_qtePresses >= _qteRequiredPresses)
+        if (_qtePresses >= required)
         {
-            EndQte(true, "連打完成");
+            EndQte(true, "連招完成");
         }
     }
 
