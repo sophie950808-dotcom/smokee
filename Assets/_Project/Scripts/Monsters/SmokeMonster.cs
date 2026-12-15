@@ -85,6 +85,9 @@ public class SmokeMonster : MonoBehaviour, IHittable
     private CharacterController characterController;
     private Vector3 initialScale;
     private Coroutine hitAnimRoutine;
+    private float baseSmokeRadius = 0.5f;
+    private float baseSmokeRate = 12f;
+    private float smokeExpandBlend = 0f;
 
     private Vector3 spawnPoint;
     private Vector3 currentTarget;
@@ -95,10 +98,19 @@ public class SmokeMonster : MonoBehaviour, IHittable
         smokeSource = GetComponent<SmokeSource>();
         hitsRequired = 3;
         initialScale = transform.localScale;
+        CacheBaseSmokeSettings();
 
         SetupController();
         SnapToGround();
         spawnPoint = transform.position;
+    }
+
+    private void CacheBaseSmokeSettings()
+    {
+        if (smokeParticles == null) smokeParticles = GetComponentInChildren<ParticleSystem>();
+        if (smokeParticles == null) return;
+        baseSmokeRadius = Mathf.Max(0.25f, smokeParticles.shape.radius);
+        baseSmokeRate = Mathf.Max(4f, smokeParticles.emission.rateOverTime.constant);
     }
 
     // 依模型實際大小設定碰撞框，底部對齊模型底部
@@ -208,6 +220,22 @@ public class SmokeMonster : MonoBehaviour, IHittable
     {
         if (isDead) return;
         HandleWandering();
+        UpdateSmokeExpansion();
+    }
+
+    /// <summary>V03：拒絕幫忙期間平滑擴大持續煙霧粒子半徑與濃度，答應後縮回原狀。</summary>
+    private void UpdateSmokeExpansion()
+    {
+        if (smokeParticles == null) return;
+        bool expanded = smokeSource != null && smokeSource.IsIndestructible;
+        float target = expanded ? 1f : 0f;
+        if (Mathf.Approximately(smokeExpandBlend, target)) return;
+
+        smokeExpandBlend = Mathf.MoveTowards(smokeExpandBlend, target, Time.deltaTime * (expanded ? 0.35f : 0.9f));
+        var shape = smokeParticles.shape;
+        shape.radius = Mathf.Lerp(baseSmokeRadius, baseSmokeRadius * 2.1f, smokeExpandBlend);
+        var emission = smokeParticles.emission;
+        emission.rateOverTime = Mathf.Lerp(baseSmokeRate, baseSmokeRate * 1.85f, smokeExpandBlend);
     }
 
     private void HandleWandering()

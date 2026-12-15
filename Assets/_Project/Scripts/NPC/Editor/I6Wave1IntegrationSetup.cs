@@ -55,9 +55,9 @@ public static class I6Wave1IntegrationSetup
         // 5. 接上故事二的 MedicalRecord_Fictional.asset
         WireStory2MedicalRecord(report, warnings);
 
-        // 6. 停用舊 UI（RulesIntroWindow、C2OpeningDialog）
-        DisableLegacyObject<RulesIntroWindow>("RulesIntroWindow", report);
-        DisableLegacyObject<C2OpeningDialog>("C2OpeningDialog", report);
+        // 6. 停用舊 UI（RulesIntroWindow、C2OpeningDialog，改用名稱查找以免腳本已被刪除時編譯失敗）
+        DisableLegacyObjectByName("RulesIntroWindow", report);
+        DisableLegacyObjectByName("C2OpeningDialog", report);
 
         // 7. 調高 HUD 裡的 TaskHint 高度，避免第三階段被 HotbarUI 蓋住
         AdjustHudTaskHintPosition(report, warnings);
@@ -248,13 +248,12 @@ public static class I6Wave1IntegrationSetup
         }
     }
 
-    private static void DisableLegacyObject<T>(string fallbackName, StringBuilder report) where T : Component
+    private static void DisableLegacyObjectByName(string objectName, StringBuilder report)
     {
-        T comp = UnityEngine.Object.FindFirstObjectByType<T>(FindObjectsInactive.Include);
-        GameObject target = comp != null ? comp.gameObject : FindSceneObjectIncludingInactive(fallbackName);
+        GameObject target = FindSceneObjectIncludingInactive(objectName);
         if (target == null)
         {
-            report.AppendLine($"• 場景中沒有 {fallbackName}（無需停用）");
+            report.AppendLine($"• 場景中沒有 {objectName}（無需停用）");
             return;
         }
 
