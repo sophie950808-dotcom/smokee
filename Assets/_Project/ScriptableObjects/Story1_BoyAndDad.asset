@@ -175,13 +175,8 @@ MonoBehaviour:
     MonsterCount: 3
     ActionId: 
     RewardItem: 1
-<<<<<<< HEAD
   - Type: 6
     TaskHint: "\u548C\u5C0F\u7537\u5B69\u4E00\u8D77\u5C07\u5857\u597D\u7684\u5168\u5BB6\u798F\u4EA4\u7D66\u7238\u7238\u3002"
-=======
-  - Type: 12
-    TaskHint: "\u548C\u5C0F\u7537\u5B69\u4E00\u8D77\u53BB\u627E\u7238\u7238\u3002"
->>>>>>> develop
     Dialogue: {fileID: 0}
     InlineDialogue: []
     Narration: {fileID: 0}
