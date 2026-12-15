@@ -6,10 +6,11 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// 淨化特效截圖工具（A，V05／V07／V11／V12 用；之後的 V13、V14 也可以加進來）。
+/// 淨化特效截圖工具（A，V05／V07／V11／V12／V13／V14）。
 /// 選單「Tools/Smokee/A - V 淨化特效：截圖全部」：在一個看不見的暫存場景裡依時間播放每個特效，
 /// 每個特效存成一張 PNG（上排深色背景、下排灰色背景，左到右是時間順序），
 /// 存在專案根目錄的 VfxCaptures/（已加進 .gitignore，不會被提交）。
+/// 選單「Tools/Smokee/A - V 淨化特效：截圖 V13 V14」只截 V13、V14。
 /// 不會修改目前開著的場景，也不會修改任何 Prefab。
 /// </summary>
 public static class VfxCaptureTool
@@ -92,7 +93,61 @@ public static class VfxCaptureTool
                 Reference = Reference.Floor
             }
         };
+        shots.AddRange(GumAndSnuffShots());
+        CaptureShots(shots);
+    }
 
+    [MenuItem("Tools/Smokee/A - V 淨化特效：截圖 V13 V14")]
+    public static void CaptureGumAndSnuff()
+    {
+        CaptureShots(GumAndSnuffShots());
+    }
+
+    // V13 光環用清除半徑 15 公尺（= 遊戲裡的大小）；人形方塊高 1.8 公尺、地板 16 × 16 公尺，用來比大小
+    private static List<Shot> GumAndSnuffShots()
+    {
+        return new List<Shot>
+        {
+            new Shot
+            {
+                FileName = "V13_FX_GumClearRing_半徑15_斜上方", PrefabPath = PurifyFxBuilder.GumRingPrefabPath, Scale = 15f,
+                Times = new[] { 0.05f, 0.15f, 0.3f, 0.5f, 0.7f },
+                FxPosition = Vector3.zero, CameraPosition = new Vector3(0f, 22f, -26f), LookAt = new Vector3(0f, 0f, 0f),
+                Reference = Reference.PersonAndFloor
+            },
+            new Shot
+            {
+                FileName = "V13_FX_GumClearRing_半徑15_第一人稱", PrefabPath = PurifyFxBuilder.GumRingPrefabPath, Scale = 15f,
+                Times = new[] { 0.05f, 0.15f, 0.3f, 0.5f, 0.7f },
+                FxPosition = Vector3.zero, CameraPosition = new Vector3(0f, 1.3f, 0f), LookAt = new Vector3(0f, 0.3f, 6f),
+                Reference = Reference.Floor
+            },
+            new Shot
+            {
+                FileName = "V13_FX_GumClearPuff_煙霧區光點", PrefabPath = PurifyFxBuilder.GumPuffPrefabPath, Scale = 1f,
+                Times = new[] { 0.05f, 0.15f, 0.3f, 0.55f, 0.8f },
+                FxPosition = new Vector3(0f, 0.4f, 0f), CameraPosition = new Vector3(0f, 1.6f, -3.2f), LookAt = new Vector3(0f, 0.6f, 0f),
+                Reference = Reference.Floor
+            },
+            new Shot
+            {
+                FileName = "V14_FX_SnuffSpark_近看", PrefabPath = PurifyFxBuilder.SnuffPrefabPath, Scale = 1f,
+                Times = new[] { 0.03f, 0.1f, 0.2f, 0.35f, 0.55f },
+                FxPosition = new Vector3(0f, 1.35f, 0f), CameraPosition = new Vector3(0.1f, 1.45f, -0.7f), LookAt = new Vector3(0f, 1.42f, 0f),
+                Reference = Reference.None
+            },
+            new Shot
+            {
+                FileName = "V14_FX_SnuffSpark_第一人稱1.5公尺", PrefabPath = PurifyFxBuilder.SnuffPrefabPath, Scale = 1f,
+                Times = new[] { 0.03f, 0.1f, 0.2f, 0.35f, 0.55f },
+                FxPosition = new Vector3(0.25f, 1.35f, -0.3f), // 吸菸者身體前方、右手邊（不要被人形方塊擋住） CameraPosition = new Vector3(0f, 1.3f, -1.5f), LookAt = new Vector3(0f, 1.35f, 0f),
+                Reference = Reference.PersonAndFloor
+            }
+        };
+    }
+
+    private static void CaptureShots(List<Shot> shots)
+    {
         string folder = Path.Combine(Path.GetDirectoryName(Application.dataPath), OutputFolderName);
         Directory.CreateDirectory(folder);
 
@@ -122,7 +177,7 @@ public static class VfxCaptureTool
         GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(shot.PrefabPath);
         if (prefab == null)
         {
-            Debug.LogWarning("[VfxCaptureTool] 找不到 " + shot.PrefabPath + "，請先執行「V 淨化特效：建立全部」。");
+            Debug.LogWarning("[VfxCaptureTool] 找不到 " + shot.PrefabPath + "，請先執行「V 淨化特效：建立全部」或「建立 V13 V14」。");
             return false;
         }
 

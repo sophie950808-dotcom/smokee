@@ -1,8 +1,36 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
+
+/// <summary>（ANI07–09）開場路人動手的方式。</summary>
+public enum NpcAttackKind
+{
+    /// <summary>沒有（不會動手）。</summary>
+    None = 0,
+    /// <summary>老奶奶揮拐杖（ANI07）。</summary>
+    Cane = 1,
+    /// <summary>小朋友丟棒棒糖（ANI08）。</summary>
+    Lollipop = 2,
+    /// <summary>媽媽揮衣架（ANI09）。</summary>
+    Hanger = 3
+}
+
+/// <summary>（ANI07–09）動手動作的關鍵時間點，給音效、鏡頭震動、玩家倒地對時間。</summary>
+public enum NpcAttackMoment
+{
+    /// <summary>拐杖、衣架揮到命中的那一刻。</summary>
+    Impact,
+    /// <summary>棒棒糖離開手的那一刻。</summary>
+    Release,
+    /// <summary>棒棒糖飛到對象身上的那一刻。</summary>
+    ProjectileHit,
+    /// <summary>動作播完（回到待機）。</summary>
+    Finished
+}
 
 /// <summary>
 /// （ANI05）NPC 共用動畫：吸菸（拿著菸待機 ＋ 隨機吸一口）、遞菸、走路跑步，以及給 B 的 ANI06 用的通用動作欄位。
+/// （ANI07–09）開場路人動手：SwingCane 揮拐杖、ThrowLollipop 丟棒棒糖、SwingHanger 揮衣架（道具綁在右手 AttackSocket_R）。
 /// 掛在 NPC 的根物件；模型（含 Animator）放在底下任何一層。B 只要呼叫方法，不用直接操作 Animator。
 /// - 找不到 Animator、Humanoid Avatar 或 Controller 時什麼都不做（NPC 還是膠囊時不會出錯）。
 /// - 走、跑：自己量根物件的移動速度自動切換，移動仍由 B 或 A 的程式直接移動位置（Root Motion 關閉）。
@@ -36,6 +64,38 @@ public class NpcAnimationDriver : MonoBehaviour
     private const string StateSmokePuff = "SmokePuff";
     private const string PlaceholderOnce = "NpcAction_Once";
     private const string PlaceholderLoop = "NpcAction_Loop";
+    private const string ParamAttack = "Attack";
+    private const string ParamAttackType = "AttackType";
+    private const string ParamAttackSpeed = "AttackSpeed";
+    private const string StateSwingCane = "SwingCane";
+    private const string StateThrowLollipop = "ThrowLollipop";
+    private const string StateSwingHanger = "SwingHanger";
+    private const string AttackPropPrefix = "AttackProp_";
+
+    /// <summary>（ANI07–09）每一種動手方式的設定。</summary>
+    [Serializable]
+    public class AttackSettings
+    {
+        [Tooltip("動作播放速度（1 = 原速；老奶奶慢一點、小朋友快一點）")]
+        public float Speed = 1f;
+        [Tooltip("關鍵時間點（0～1，動作播到這裡）：拐杖、衣架 = 命中；棒棒糖 = 放手")]
+        [Range(0.05f, 0.95f)] public float KeyTime = 0.43f;
+        [Tooltip("建議和對象保持的距離（公尺）。B 的開場程式跑到這個距離才動手")]
+        public float AttackDistance = 1.1f;
+        [Tooltip("道具相對握把插座的位置（公尺）")]
+        public Vector3 PropPosition = Vector3.zero;
+        [Tooltip("道具相對握把插座的角度（度）")]
+        public Vector3 PropEuler = Vector3.zero;
+
+        /// <summary>建立一份設定。</summary>
+        public AttackSettings(float speed, float keyTime, float attackDistance, Vector3 propEuler)
+        {
+            Speed = speed;
+            KeyTime = keyTime;
+            AttackDistance = attackDistance;
+            PropEuler = propEuler;
+        }
+    }
 
     [Header("參照（留空 = 自動找）")]
     [Tooltip("模型的 Animator（留空 = 找子物件裡第一個）")]
@@ -86,8 +146,59 @@ public class NpcAnimationDriver : MonoBehaviour
     [Tooltip("遞菸時轉向對象的秒數（0 = 不轉）")]
     [SerializeField] private float _offerTurnSeconds = 0.35f;
 
+    [Header("動手（ANI07–09：拐杖、棒棒糖、衣架）")]
+    [Tooltip("手上的道具。留空 = 自動找底下名稱以 AttackProp_ 開頭的物件。會移到右手骨頭下的 AttackSocket_R")]
+    [SerializeField] private Transform _attackProp;
+    [Tooltip("動手方式。None = 依道具名稱自動判斷（名稱含 Cane／Lollipop／Hanger）")]
+    [SerializeField] private NpcAttackKind _attackKind = NpcAttackKind.None;
+    [Tooltip("一開始就把道具拿在手上（顯示）")]
+    [SerializeField] private bool _attackPropVisibleOnStart = true;
+    [Tooltip("動手前轉向對象的秒數（0 = 不轉）")]
+    [SerializeField] private float _attackTurnSeconds = 0.25f;
+    [SerializeField] private AttackSettings _cane = new AttackSettings(0.8f, 0.43f, 1.1f, new Vector3(0f, 0f, 180f));
+    [SerializeField] private AttackSettings _lollipop = new AttackSettings(1.1f, 0.40f, 3f, Vector3.zero);
+    [SerializeField] private AttackSettings _hanger = new AttackSettings(1f, 0.43f, 1f, Vector3.zero);
+
+    [Header("命中時的鏡頭震動（A28 CameraShake；0 = 不震）")]
+    [SerializeField] private float _impactShakeSeconds = 0.15f;
+    [SerializeField] private float _impactShakeAmplitude = 0.05f;
+
+    [Header("丟棒棒糖的飛行")]
+    [Tooltip("飛行速度（公尺／秒）")]
+    [SerializeField] private float _throwSpeed = 6f;
+    [Tooltip("拋物線最高點比直線高多少（公尺）")]
+    [SerializeField] private float _throwArcHeight = 0.6f;
+    [Tooltip("瞄準對象腳底往上多高（公尺，大約胸口）")]
+    [SerializeField] private float _throwAimHeight = 1.1f;
+    [Tooltip("飛行時每秒旋轉幾度")]
+    [SerializeField] private float _throwSpinDegrees = 720f;
+    [Tooltip("打到後往回彈的水平速度（公尺／秒）")]
+    [SerializeField] private float _bounceBackSpeed = 1.2f;
+    [Tooltip("打到後往上彈的速度（公尺／秒）")]
+    [SerializeField] private float _bounceUpSpeed = 1.5f;
+    [Tooltip("掉到地上後停留幾秒再消失")]
+    [SerializeField] private float _groundLingerSeconds = 5f;
+
     /// <summary>吐煙的那一刻（吸一口播完）。參數：這位 NPC。給 B 的 V02 吐煙特效對時間。</summary>
     public event Action<NpcAnimationDriver> OnExhale;
+
+    /// <summary>（ANI07–09）動手動作的關鍵時間點（命中、放手、棒棒糖打到、播完）。參數：這位 NPC、哪一個時間點。</summary>
+    public event Action<NpcAnimationDriver, NpcAttackMoment> OnAttackMoment;
+
+    /// <summary>（ANI07–09）這位 NPC 的動手方式（依設定或道具名稱判斷）。</summary>
+    public NpcAttackKind AttackKind { get; private set; }
+
+    /// <summary>（ANI07–09）正在播動手動作。</summary>
+    public bool IsAttacking { get; private set; }
+
+    /// <summary>（ANI07–09）有模型、Controller 有動手的狀態、知道動手方式 → 呼叫 PlayAttack 會播動畫。</summary>
+    public bool CanAttack => AnimatorLive && _hasAttackStates && AttackKind != NpcAttackKind.None;
+
+    /// <summary>（ANI07–09）建議和對象保持的距離（公尺）；不會動手時是 0。</summary>
+    public float AttackDistance => AttackKind == NpcAttackKind.None ? 0f : SettingsFor(AttackKind).AttackDistance;
+
+    /// <summary>（ANI07–09）手上的道具（沒有時 null）。</summary>
+    public Transform AttackProp => _attackProp;
 
     /// <summary>有 Animator、Humanoid Avatar 與 NPC Controller（= 有正式模型，動作會播）。</summary>
     public bool IsReady { get; private set; }
@@ -130,6 +241,21 @@ public class NpcAnimationDriver : MonoBehaviour
     private SmokerNPC _smokerNpc;
     private bool _setupPending;
     private bool _animatorWasActive;
+
+    // ANI07–09 動手
+    private bool _hasAttackStates;
+    private Transform _attackSocket;
+    private Transform _attackTarget;
+    private float _attackTurnTimer;
+    private NpcAttackKind _currentAttack;
+    private int _currentAttackHash;
+    private float _currentKeyTime;
+    private bool _attackEntered;
+    private bool _attackKeySent;
+    private float _attackTimeout;
+    private Action _attackOnHit;
+    private Action _attackOnFinished;
+    private readonly List<ThrownProp> _thrownProps = new List<ThrownProp>();
 
     private void Awake()
     {
@@ -263,6 +389,16 @@ public class NpcAnimationDriver : MonoBehaviour
             _cigarette.transform.SetParent(_socket, false);
             ApplyCigarettePose(false);
         }
+
+        // ANI07–09：動手的道具綁到右手握把位置
+        _hasAttackStates = HasParameter(ParamAttack);
+        FindAttackPropOnly();
+        if (_attackProp != null)
+        {
+            _attackSocket = CreateChild(_rightHand, "AttackSocket_R");
+            ApplyGripSocket();
+            BindAttackProp();
+        }
         IsReady = true;
     }
 
@@ -323,12 +459,19 @@ public class NpcAnimationDriver : MonoBehaviour
 
         if (!AnimatorLive)
         {
+            // 動手到一半模型被藏起來 → 直接當作播完，等待的程式才不會卡住
+            if (IsAttacking)
+            {
+                SendAttackKeyMoment();
+                FinishAttack();
+            }
             return;
         }
 
         UpdatePuff();
         UpdateOfferTurn();
         UpdateActionOnce();
+        UpdateAttack();
     }
 
     private void LateUpdate()
@@ -524,6 +667,413 @@ public class NpcAnimationDriver : MonoBehaviour
         {
             _cigarette.transform.SetParent(_socket, false);
             ApplyCigarettePose(IsOffering);
+        }
+    }
+
+    // ───────────────────────────── ANI07–09：動手 ─────────────────────────────
+
+    /// <summary>
+    /// 【ANI07】老奶奶揮拐杖：轉向 target，播揮拐杖動作。onHit：揮到命中的那一刻；onFinished：動作播完。
+    /// 回傳 true = 會播動畫；false = 沒有模型或 Controller（onHit、onFinished 會立刻被呼叫，不會出錯）。
+    /// </summary>
+    public bool SwingCane(Transform target, Action onHit = null, Action onFinished = null)
+    {
+        return StartAttack(NpcAttackKind.Cane, target, onHit, onFinished);
+    }
+
+    /// <summary>
+    /// 【ANI08】小朋友丟棒棒糖：轉向 target，播丟的動作；放手時手上的棒棒糖沿拋物線飛向 target，
+    /// 打到後彈開掉到地上、停留幾秒後消失。onHit：棒棒糖打到 target 的那一刻；onFinished：動作播完。回傳值同 SwingCane。
+    /// </summary>
+    public bool ThrowLollipop(Transform target, Action onHit = null, Action onFinished = null)
+    {
+        return StartAttack(NpcAttackKind.Lollipop, target, onHit, onFinished);
+    }
+
+    /// <summary>【ANI09】媽媽揮衣架：轉向 target，播揮衣架動作。onHit、onFinished、回傳值同 SwingCane。</summary>
+    public bool SwingHanger(Transform target, Action onHit = null, Action onFinished = null)
+    {
+        return StartAttack(NpcAttackKind.Hanger, target, onHit, onFinished);
+    }
+
+    /// <summary>依這位 NPC 的動手方式（AttackKind）播放：拐杖 → SwingCane、棒棒糖 → ThrowLollipop、衣架 → SwingHanger。</summary>
+    public bool PlayAttack(Transform target, Action onHit = null, Action onFinished = null)
+    {
+        return StartAttack(AttackKind, target, onHit, onFinished);
+    }
+
+    /// <summary>
+    /// 【給 B 的 OpeningSequence】npc（路人根物件）有 NpcAnimationDriver 而且能動手時，播它的動手動作並回傳 true；
+    /// 否則回傳 false、什麼都不做（請改用原本的演出）。
+    /// </summary>
+    public static bool TryPlayAttack(Transform npc, Transform target, Action onHit, Action onFinished = null)
+    {
+        NpcAnimationDriver driver = npc != null ? npc.GetComponentInChildren<NpcAnimationDriver>(true) : null;
+        if (driver == null || !driver.CanAttack || driver.IsAttacking)
+        {
+            return false;
+        }
+        return driver.PlayAttack(target, onHit, onFinished);
+    }
+
+    /// <summary>【給 B 的 OpeningSequence】npc 能動手時回傳建議的動手距離（公尺），否則回傳 fallback。</summary>
+    public static float GetAttackDistance(Transform npc, float fallback)
+    {
+        NpcAnimationDriver driver = npc != null ? npc.GetComponentInChildren<NpcAnimationDriver>(true) : null;
+        return driver != null && driver.CanAttack ? driver.AttackDistance : fallback;
+    }
+
+    /// <summary>換一個手上的道具（null = 拿掉）。kind = None 時依道具名稱判斷動手方式。</summary>
+    public void SetAttackProp(Transform prop, NpcAttackKind kind = NpcAttackKind.None)
+    {
+        _attackProp = prop;
+        _attackKind = kind;
+        AttackKind = ResolveAttackKind();
+        if (_attackProp == null || _rightHand == null)
+        {
+            return;
+        }
+        if (_attackSocket == null)
+        {
+            _attackSocket = CreateChild(_rightHand, "AttackSocket_R");
+            ApplyGripSocket();
+        }
+        BindAttackProp();
+    }
+
+    /// <summary>手上的道具重新顯示（丟出去的棒棒糖會再拿一支），並清掉還在場上的棒棒糖。</summary>
+    public void ResetAttackProp()
+    {
+        foreach (ThrownProp thrown in _thrownProps)
+        {
+            if (thrown != null)
+            {
+                Destroy(thrown.gameObject);
+            }
+        }
+        _thrownProps.Clear();
+        if (_attackProp != null)
+        {
+            _attackProp.gameObject.SetActive(true);
+        }
+    }
+
+    /// <summary>
+    /// 算出右手「握住東西」的位置與方向（相對右手骨頭）：位置在手掌中央偏掌心，
+    /// 方向的 +Y 朝大拇指那一側（從小指往食指）、+Z 朝手指方向。Editor 的分析工具也用這個。
+    /// </summary>
+    public static bool ComputeRightGrip(Animator animator, out Vector3 localPosition, out Quaternion localRotation)
+    {
+        localPosition = Vector3.zero;
+        localRotation = Quaternion.identity;
+        Transform hand = animator != null ? animator.GetBoneTransform(HumanBodyBones.RightHand) : null;
+        if (hand == null)
+        {
+            return false;
+        }
+        Transform middle = animator.GetBoneTransform(HumanBodyBones.RightMiddleProximal);
+        Transform index = animator.GetBoneTransform(HumanBodyBones.RightIndexProximal);
+        Transform little = animator.GetBoneTransform(HumanBodyBones.RightLittleProximal);
+        Transform lowerArm = animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
+
+        Vector3 finger = middle != null ? middle.position - hand.position
+            : lowerArm != null ? (hand.position - lowerArm.position) * 0.35f : hand.up * 0.09f;
+        float handLength = finger.magnitude;
+        if (handLength < 0.0001f)
+        {
+            return false;
+        }
+        finger /= handLength;
+
+        Vector3 side = index != null && little != null ? index.position - little.position : hand.forward;
+        side = Vector3.ProjectOnPlane(side, finger);
+        if (side.sqrMagnitude < 0.000001f)
+        {
+            side = Vector3.ProjectOnPlane(Vector3.up, finger);
+        }
+        side.Normalize();
+        Vector3 palm = Vector3.Cross(finger, side); // 右手掌心朝的方向
+
+        Vector3 gripWorld = hand.position + finger * (handLength * 0.95f) + palm * (handLength * 0.35f);
+        localPosition = hand.InverseTransformPoint(gripWorld);
+        localRotation = Quaternion.Inverse(hand.rotation) * Quaternion.LookRotation(finger, side);
+        return true;
+    }
+
+    private bool StartAttack(NpcAttackKind kind, Transform target, Action onHit, Action onFinished)
+    {
+        if (kind == NpcAttackKind.None || !AnimatorLive || !_hasAttackStates)
+        {
+            if (kind != NpcAttackKind.None && IsReady && !_hasAttackStates)
+            {
+                Debug.LogWarning("[NpcAnimationDriver] NpcAnimator.controller 還沒有動手的狀態，請執行 Tools/Smokee/A - ANI07-09 2。", this);
+            }
+            onHit?.Invoke();
+            onFinished?.Invoke();
+            return false;
+        }
+        if (IsAttacking)
+        {
+            Debug.LogWarning("[NpcAnimationDriver] " + name + " 正在動手，這次呼叫略過。", this);
+            return false;
+        }
+
+        if (IsOffering)
+        {
+            EndOffer(IsSmoking);
+        }
+        if (_attackProp != null && kind == AttackKind)
+        {
+            _attackProp.gameObject.SetActive(true);
+        }
+
+        AttackSettings settings = SettingsFor(kind);
+        IsAttacking = true;
+        _currentAttack = kind;
+        _currentAttackHash = Animator.StringToHash(StateNameFor(kind));
+        _currentKeyTime = Mathf.Clamp(settings.KeyTime, 0.05f, 0.95f);
+        _attackEntered = false;
+        _attackKeySent = false;
+        _attackOnHit = onHit;
+        _attackOnFinished = onFinished;
+        _attackTarget = target;
+        _attackTurnTimer = target != null ? _attackTurnSeconds : 0f;
+        float speed = Mathf.Max(0.1f, settings.Speed);
+        _attackTimeout = 4f / speed + 1.5f;
+
+        _animator.ResetTrigger(ParamPuff);
+        _animator.SetFloat(ParamAttackSpeed, speed);
+        _animator.SetInteger(ParamAttackType, (int)kind);
+        _animator.SetTrigger(ParamAttack);
+        return true;
+    }
+
+    private void UpdateAttack()
+    {
+        if (!IsAttacking)
+        {
+            return;
+        }
+        _attackTimeout -= Time.deltaTime;
+
+        // 轉向對象
+        if (_attackTarget != null && _attackTurnTimer > 0f)
+        {
+            Vector3 to = _attackTarget.position - transform.position;
+            to.y = 0f;
+            if (to.sqrMagnitude > 0.01f)
+            {
+                float t = Mathf.Clamp01(Time.deltaTime / Mathf.Max(0.01f, _attackTurnTimer));
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(to), t);
+            }
+            _attackTurnTimer -= Time.deltaTime;
+        }
+
+        AnimatorStateInfo current = _animator.GetCurrentAnimatorStateInfo(_upperLayer);
+        bool inTransition = _animator.IsInTransition(_upperLayer);
+        AnimatorStateInfo next = _animator.GetNextAnimatorStateInfo(_upperLayer);
+        bool inCurrent = current.shortNameHash == _currentAttackHash;
+        bool inNext = inTransition && next.shortNameHash == _currentAttackHash;
+        if (inCurrent || inNext)
+        {
+            _attackEntered = true;
+            _animator.ResetTrigger(ParamAttack);
+            float normalized = inCurrent ? current.normalizedTime : next.normalizedTime;
+            if (normalized >= _currentKeyTime)
+            {
+                SendAttackKeyMoment();
+            }
+            return;
+        }
+
+        // 進去過、又離開了 → 播完；或等太久（例如被別的動作蓋掉）也算結束
+        if (_attackEntered || _attackTimeout <= 0f)
+        {
+            SendAttackKeyMoment();
+            FinishAttack();
+        }
+    }
+
+    /// <summary>關鍵時間點：拐杖、衣架 = 命中；棒棒糖 = 放手並丟出去（打到時才算命中）。只送一次。</summary>
+    private void SendAttackKeyMoment()
+    {
+        if (_attackKeySent)
+        {
+            return;
+        }
+        _attackKeySent = true;
+
+        if (_currentAttack != NpcAttackKind.Lollipop)
+        {
+            RaiseHit(NpcAttackMoment.Impact, _attackOnHit);
+            _attackOnHit = null;
+            return;
+        }
+
+        OnAttackMoment?.Invoke(this, NpcAttackMoment.Release);
+        Action onHit = _attackOnHit;
+        _attackOnHit = null;
+        if (!LaunchLollipop(_attackTarget, onHit))
+        {
+            // 手上沒有棒棒糖可以丟 → 放手當下就算打到
+            RaiseHit(NpcAttackMoment.ProjectileHit, onHit);
+        }
+    }
+
+    private void RaiseHit(NpcAttackMoment moment, Action onHit)
+    {
+        if (_impactShakeAmplitude > 0f && _impactShakeSeconds > 0f)
+        {
+            CameraShake shake = CameraShake.Instance != null ? CameraShake.Instance : CameraShake.EnsureOnMainCamera();
+            if (shake != null)
+            {
+                shake.Shake(_impactShakeSeconds, _impactShakeAmplitude);
+            }
+        }
+        OnAttackMoment?.Invoke(this, moment);
+        onHit?.Invoke();
+    }
+
+    private void FinishAttack()
+    {
+        if (!IsAttacking)
+        {
+            return;
+        }
+        IsAttacking = false;
+        _attackTarget = null;
+        if (AnimatorLive)
+        {
+            _animator.ResetTrigger(ParamAttack);
+        }
+        Action done = _attackOnFinished;
+        _attackOnFinished = null;
+        OnAttackMoment?.Invoke(this, NpcAttackMoment.Finished);
+        done?.Invoke();
+    }
+
+    /// <summary>把手上的棒棒糖複製一支丟出去（手上那支藏起來）。手上沒有道具時回傳 false。</summary>
+    private bool LaunchLollipop(Transform target, Action onHit)
+    {
+        if (_attackProp == null || !_attackProp.gameObject.activeInHierarchy)
+        {
+            return false;
+        }
+        GameObject copy = Instantiate(_attackProp.gameObject, _attackProp.position, _attackProp.rotation);
+        copy.name = _attackProp.name + "_Thrown";
+        copy.transform.localScale = _attackProp.lossyScale;
+        _attackProp.gameObject.SetActive(false);
+
+        ThrownProp thrown = copy.AddComponent<ThrownProp>();
+        _thrownProps.RemoveAll(t => t == null);
+        _thrownProps.Add(thrown);
+        Vector3 fallbackEnd = transform.position + transform.forward * 3f + Vector3.up * _throwAimHeight;
+        thrown.Launch(target, fallbackEnd, _throwAimHeight, _throwSpeed, _throwArcHeight, _throwSpinDegrees,
+            _bounceBackSpeed, _bounceUpSpeed, _groundLingerSeconds,
+            () => RaiseHit(NpcAttackMoment.ProjectileHit, onHit));
+        return true;
+    }
+
+    /// <summary>找手上的道具（沒指定時找名稱以 AttackProp_ 開頭的子物件），判斷動手方式，關掉碰撞。</summary>
+    private void FindAttackPropOnly()
+    {
+        if (_attackProp == null)
+        {
+            foreach (Transform child in GetComponentsInChildren<Transform>(true))
+            {
+                if (child != transform && child.name.StartsWith(AttackPropPrefix, StringComparison.Ordinal))
+                {
+                    _attackProp = child;
+                    break;
+                }
+            }
+        }
+        AttackKind = ResolveAttackKind();
+        if (_attackProp != null)
+        {
+            foreach (Collider c in _attackProp.GetComponentsInChildren<Collider>(true))
+            {
+                c.enabled = false;
+            }
+            _attackProp.gameObject.SetActive(_attackPropVisibleOnStart);
+        }
+    }
+
+    private NpcAttackKind ResolveAttackKind()
+    {
+        if (_attackKind != NpcAttackKind.None)
+        {
+            return _attackKind;
+        }
+        if (_attackProp == null)
+        {
+            return NpcAttackKind.None;
+        }
+        string propName = _attackProp.name;
+        if (propName.IndexOf("Cane", StringComparison.OrdinalIgnoreCase) >= 0) return NpcAttackKind.Cane;
+        if (propName.IndexOf("Lollipop", StringComparison.OrdinalIgnoreCase) >= 0) return NpcAttackKind.Lollipop;
+        if (propName.IndexOf("Hanger", StringComparison.OrdinalIgnoreCase) >= 0) return NpcAttackKind.Hanger;
+        return NpcAttackKind.None;
+    }
+
+    /// <summary>握把插座放到右手掌心，並抵銷手骨的縮放（插座底下 1 單位 = 1 公尺）。</summary>
+    private void ApplyGripSocket()
+    {
+        if (_attackSocket == null || _rightHand == null)
+        {
+            return;
+        }
+        if (ComputeRightGrip(_animator, out Vector3 localPosition, out Quaternion localRotation))
+        {
+            _attackSocket.localPosition = localPosition;
+            _attackSocket.localRotation = localRotation;
+        }
+        float scale = Mathf.Max(0.0001f, _rightHand.lossyScale.x);
+        _attackSocket.localScale = Vector3.one / scale;
+    }
+
+    private void BindAttackProp()
+    {
+        if (_attackProp == null || _attackSocket == null)
+        {
+            return;
+        }
+        if (_attackProp.parent != _attackSocket)
+        {
+            _attackProp.SetParent(_attackSocket, false);
+        }
+        ApplyAttackPropPose();
+    }
+
+    private void ApplyAttackPropPose()
+    {
+        if (_attackProp == null || _attackSocket == null || _attackProp.parent != _attackSocket || AttackKind == NpcAttackKind.None)
+        {
+            return;
+        }
+        AttackSettings settings = SettingsFor(AttackKind);
+        _attackProp.localPosition = settings.PropPosition;
+        _attackProp.localRotation = Quaternion.Euler(settings.PropEuler);
+        _attackProp.localScale = Vector3.one;
+    }
+
+    private AttackSettings SettingsFor(NpcAttackKind kind)
+    {
+        switch (kind)
+        {
+            case NpcAttackKind.Lollipop: return _lollipop;
+            case NpcAttackKind.Hanger: return _hanger;
+            default: return _cane;
+        }
+    }
+
+    private static string StateNameFor(NpcAttackKind kind)
+    {
+        switch (kind)
+        {
+            case NpcAttackKind.Lollipop: return StateThrowLollipop;
+            case NpcAttackKind.Hanger: return StateSwingHanger;
+            default: return StateSwingCane;
         }
     }
 

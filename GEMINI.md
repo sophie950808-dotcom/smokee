@@ -44,10 +44,15 @@
   - 玩家動畫只看玩家自己的模型；B 換 NPC 正式模型不影響玩家動畫
 - 🆕**V05／V07／V11／V12（2026-12-16）淨化特效由 A 製作**（INTERFACES 第 34 節、DECISIONS 3.0-D45～D50）。B 要做的：
   - ✅**A 已代改（經 A 同意，2026-12-16）**：`ItemVfxFeedback.cs` 的噴霧光束與命中光球（`SprayBeamRoutine`、`HandleSprayFired`）已刪除，改由 A 的 V11 播放。**請 B 先拉 develop 再改這個檔案**
-  - **還要請 B 刪掉貼片綠球（`PatchHealRoutine`）**，改由 A 的 V12 播放；口嚼錠波紋、提示文字（Toast）、第三階段準星保留。刪之前貼片會有兩套特效疊在一起
+  - ✅貼片綠球（`PatchHealRoutine`）也已由 A 代改刪除，改由 A 的 V12 播放；提示文字（Toast）、第三階段準星保留（口嚼錠波紋見下方 V13，已刪除）
   - 新手教學發光改成 A 的 V07：`TutorialMarkerVisual.prefab`（黃色圓柱）已在 A 的 `TutorialMarker.prefab` 裡關掉，**B 不用再做教學發光**，`TutorialMarkerVisual.prefab` 可以留著不用
   - B27（`HitVfxSpawner`）、V04、V06 不用改；打中時 A 的 V05 是很小的白綠閃光，和 B 的灰白煙霧一起出現，請在 GameScene 看一下會不會太亂
   - GameScene 不用改：Player 的 Prefab 已加上 A 的特效元件
+- 🆕**V13／V14（2026-12-16）口嚼錠清除與捏熄菸蒂特效由 A 製作**（INTERFACES 第 34 節、DECISIONS 3.0-D52、D53）。B 要知道的：
+  - V13：A 播放口嚼錠光環（淡青，從玩家腳下擴散到 15 公尺）＋被清掉的煙霧區冒白色光點。✅**A 已代改（經 A 同意，2026-12-16）**：`ItemVfxFeedback.cs` 的口嚼錠波紋（`GumWaveRoutine`）已刪除，提示文字 Toast 保留。**請 B 先拉 develop 再改這個檔案**
+  - V14：A 在捏熄的那一刻於香菸菸頭播小火星＋細煙（故事一、第三階段 QTE）。✅**A 已代改（經 A 同意，2026-12-16）`CigaretteAndExhaleVfx.cs`（V01），請 B 先拉 develop 再改這個檔案**：① 火星與細煙改成跟著 NPC 手上香菸（`HeldCigarette`）的菸頭，原本寫死的位置在換模型後會浮在頭上；吐煙改從 Humanoid 頭部前方（Inspector 新增 `_mouthForwardFromHead`、`_mouthDownFromHead`）；② 手上的香菸一掉落（捏熄、走開）就熄滅、不冒熄滅白煙（煙由 V14 負責），故事一爸爸捏熄後火光不熄的問題一起修好。找不到香菸、模型不是 Humanoid 時照舊用 `_cigaretteOffset`／`_mouthOffset`
+  - 煙霧區外觀 `SmokeZoneVisual` 不用改（被清掉時直接消失，A 的白色光點補上消失的感覺）
+  - GameScene 不用改
 
 ## B 必須照著 docs/INTERFACES.md 實作的介面（2.x 舊說明，v3.1，A11 更新：2026-11-25）
 **B 要看 INTERFACES.md 的：第 0 節（共用型別）、第 4 節（PhaseManager 給 B 的事件與方法）、第 5 節（教學發光）、第 6 節（TaskHint）、第 8 節（PlayerController 鎖操作、TeleportTo、SetCameraOverride）、第 11 節（SmokeSource 拒絕懲罰）、第 12 節（ItemRewards）、第 14–15 節（BOSS 事件）、第 17 節（B 擁有的類別）、第 18 節（三條流程）、第 22 節（第三階段起點）。**

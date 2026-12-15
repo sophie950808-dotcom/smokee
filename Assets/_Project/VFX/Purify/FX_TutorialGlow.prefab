@@ -41,7 +41,7 @@ ParticleSystem:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2000885250269241672}
   serializedVersion: 8
-  lengthInSec: 3.8720002
+  lengthInSec: 1.6
   simulationSpeed: 1
   stopAction: 0
   cullingMode: 0
@@ -116,8 +116,8 @@ ParticleSystem:
     startLifetime:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 4.356
-      minScalar: 2.9040003
+      scalar: 1.8
+      minScalar: 1.2
       maxCurve:
         serializedVersion: 2
         m_Curve:
@@ -222,8 +222,8 @@ ParticleSystem:
     startColor:
       serializedVersion: 2
       minMaxState: 2
-      minColor: {r: 0.78, g: 0.71556354, b: 0.47971693, a: 0.756}
-      maxColor: {r: 0.75, g: 0.68694097, b: 0.5330188, a: 0.756}
+      minColor: {r: 0.78, g: 1, b: 0.9, a: 0.9}
+      maxColor: {r: 0.75, g: 0.96, b: 1, a: 0.9}
       maxGradient:
         serializedVersion: 2
         key0: {r: 1, g: 1, b: 1, a: 1}
@@ -870,7 +870,7 @@ ParticleSystem:
     rateOverTime:
       serializedVersion: 2
       minMaxState: 0
-      scalar: 15.299999
+      scalar: 10
       minScalar: 10
       maxCurve:
         serializedVersion: 2
@@ -4883,7 +4883,7 @@ ParticleSystem:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6131984270107192066}
   serializedVersion: 8
-  lengthInSec: 3.8720002
+  lengthInSec: 1.6
   simulationSpeed: 1
   stopAction: 0
   cullingMode: 0
@@ -4958,8 +4958,8 @@ ParticleSystem:
     startLifetime:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 3.8720002
-      minScalar: 3.8720002
+      scalar: 1.6
+      minScalar: 1.6
       maxCurve:
         serializedVersion: 2
         m_Curve:
@@ -5065,7 +5065,7 @@ ParticleSystem:
       serializedVersion: 2
       minMaxState: 0
       minColor: {r: 1, g: 1, b: 1, a: 1}
-      maxColor: {r: 0.78, g: 0.71556354, b: 0.47971693, a: 0.084}
+      maxColor: {r: 0.78, g: 1, b: 0.9, a: 0.1}
       maxGradient:
         serializedVersion: 2
         key0: {r: 1, g: 1, b: 1, a: 1}
@@ -5181,7 +5181,7 @@ ParticleSystem:
         m_RotationOrder: 4
     startSizeY:
       serializedVersion: 2
-      minMaxState: 3
+      minMaxState: 0
       scalar: 1
       minScalar: 1
       maxCurve:
@@ -5234,7 +5234,7 @@ ParticleSystem:
         m_RotationOrder: 4
     startSizeZ:
       serializedVersion: 2
-      minMaxState: 3
+      minMaxState: 0
       scalar: 1
       minScalar: 1
       maxCurve:
@@ -5712,7 +5712,7 @@ ParticleSystem:
     rateOverTime:
       serializedVersion: 2
       minMaxState: 0
-      scalar: 1.9124999
+      scalar: 1.25
       minScalar: 10
       maxCurve:
         serializedVersion: 2
@@ -9719,7 +9719,7 @@ ParticleSystem:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8941834643439296868}
   serializedVersion: 8
-  lengthInSec: 3.8720002
+  lengthInSec: 1.6
   simulationSpeed: 1
   stopAction: 0
   cullingMode: 0
@@ -9794,8 +9794,8 @@ ParticleSystem:
     startLifetime:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 3.8720002
-      minScalar: 3.8720002
+      scalar: 1.6
+      minScalar: 1.6
       maxCurve:
         serializedVersion: 2
         m_Curve:
@@ -9901,7 +9901,7 @@ ParticleSystem:
       serializedVersion: 2
       minMaxState: 0
       minColor: {r: 1, g: 1, b: 1, a: 1}
-      maxColor: {r: 0.78, g: 0.71556354, b: 0.47971693, a: 0.504}
+      maxColor: {r: 0.78, g: 1, b: 0.9, a: 0.6}
       maxGradient:
         serializedVersion: 2
         key0: {r: 1, g: 1, b: 1, a: 1}
@@ -10017,7 +10017,7 @@ ParticleSystem:
         m_RotationOrder: 4
     startSizeY:
       serializedVersion: 2
-      minMaxState: 3
+      minMaxState: 0
       scalar: 1
       minScalar: 1
       maxCurve:
@@ -10070,7 +10070,7 @@ ParticleSystem:
         m_RotationOrder: 4
     startSizeZ:
       serializedVersion: 2
-      minMaxState: 3
+      minMaxState: 0
       scalar: 1
       minScalar: 1
       maxCurve:
@@ -10548,7 +10548,7 @@ ParticleSystem:
     rateOverTime:
       serializedVersion: 2
       minMaxState: 0
-      scalar: 1.9124999
+      scalar: 1.25
       minScalar: 10
       maxCurve:
         serializedVersion: 2
@@ -14525,12 +14525,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _palette: {fileID: 11400000, guid: 26431e34427383148ab57ec13d0f514c, type: 2}
   _sizeMultiplier: 1
-  _countMultiplier: 1.53
-  _durationMultiplier: 2.42
-  _alphaMultiplier: 0.84
-  _tint: {r: 1, g: 0.71556354, b: 0.5330188, a: 1}
+  _countMultiplier: 1
+  _durationMultiplier: 1
+  _alphaMultiplier: 1
+  _tint: {r: 1, g: 1, b: 1, a: 1}
   _playOnEnable: 1
-  _destroyWhenFinished: 0
+  _destroyWhenFinished: 1
   _layers:
   - Name: "\u5730\u9762\u5149\u5708"
     System: {fileID: 5332730571578851862}

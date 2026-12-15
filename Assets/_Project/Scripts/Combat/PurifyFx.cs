@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 
 /// <summary>
-/// 淨化特效（V05 命中、V07 教學發光、V11 噴霧、V12 貼片回血）的播放與可調參數。
+/// 淨化特效（V05 命中、V07 教學發光、V11 噴霧、V12 貼片回血、V13 口嚼錠清除、V14 捏熄菸蒂）的播放與可調參數。
 /// 掛在特效 Prefab 的根物件上（根物件本身也有一個 ParticleSystem，其他粒子層是子物件）。
 /// Prefab 由選單「Tools/Smokee/A - V 淨化特效：建立全部」產生，放在 Assets/_Project/VFX/Purify/。
 ///
@@ -53,6 +53,7 @@ public class PurifyFx : MonoBehaviour
 
     private ParticleSystem _root;
     private float _runtimeScale = 1f;
+    private float _runtimeTimeScale = 1f; // （V13）這次播放的時間倍率：粒子存活時間、發射時間一起乘上
     private bool _isPlaying;
 
     /// <summary>
@@ -115,7 +116,17 @@ public class PurifyFx : MonoBehaviour
     /// </summary>
     public void Play(float scale = 1f)
     {
+        Play(scale, 1f);
+    }
+
+    /// <summary>
+    /// （V13）從頭播放一次，並指定這次的時間倍率 timeScale：粒子存活時間與發射時間都乘上它
+    /// （例如口嚼錠光環 Prefab 是「0.5 秒擴散完」，想 1 秒擴散完就傳 2）。會再乘上 Inspector 的持續時間倍率。
+    /// </summary>
+    public void Play(float scale, float timeScale)
+    {
         _runtimeScale = Mathf.Max(0.01f, scale);
+        _runtimeTimeScale = Mathf.Max(0.05f, timeScale);
         if (Root == null)
         {
             Debug.LogWarning("[PurifyFx] 根物件沒有 ParticleSystem，請用選單重新產生特效 Prefab。", this);
@@ -185,16 +196,16 @@ public class PurifyFx : MonoBehaviour
 
         ParticleSystem ps = layer.System;
         ParticleSystem.MainModule main = ps.main;
+        float time = _durationMultiplier * _runtimeTimeScale;
 
         main.startSize = new ParticleSystem.MinMaxCurve(layer.Size.x * size, layer.Size.y * size);
-        main.startLifetime = new ParticleSystem.MinMaxCurve(
-            layer.Lifetime.x * _durationMultiplier, layer.Lifetime.y * _durationMultiplier);
+        main.startLifetime = new ParticleSystem.MinMaxCurve(layer.Lifetime.x * time, layer.Lifetime.y * time);
         main.startSpeed = new ParticleSystem.MinMaxCurve(layer.Speed.x * size, layer.Speed.y * size);
 
         // 播放中不能改 duration（Unity 會報錯），所以只在停止時改
         if (layer.Duration > 0f && !ps.isPlaying)
         {
-            main.duration = Mathf.Max(0.05f, layer.Duration * _durationMultiplier);
+            main.duration = Mathf.Max(0.05f, layer.Duration * time);
         }
 
         float alpha = Mathf.Clamp01(layer.Alpha * _alphaMultiplier);
@@ -254,6 +265,7 @@ public class PurifyFx : MonoBehaviour
             case PurifyColorRole.MintCyan: return new Color(0.78f, 1f, 0.90f, 1f);
             case PurifyColorRole.Cyan: return new Color(0.75f, 0.96f, 1f, 1f);
             case PurifyColorRole.Mist: return new Color(0.93f, 0.99f, 1f, 1f);
+            case PurifyColorRole.Ember: return new Color(1f, 0.62f, 0.30f, 1f);
             default: return Color.white;
         }
     }

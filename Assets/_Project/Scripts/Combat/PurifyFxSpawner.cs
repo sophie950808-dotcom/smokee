@@ -12,6 +12,12 @@ using UnityEngine;
 ///   身上光點跟著玩家移動，並播放畫面邊緣綠光 HealEdgeGlow。
 /// 暫停（Esc）、中斷狀態（對話、小互動、道具取得畫面、傳送）、結算時不播放新的特效；
 /// 已經在播的特效使用一般遊戲時間，暫停時停住、頓幀時變慢。
+/// - V13 口嚼錠：PlayerEffects.OnGumUsed（只有真的用掉才觸發：數量 0、第三階段前都不會）。
+///   玩家腳下的地面擴散一圈淡青光環，約 0.5 秒擴大到實際的清除半徑（OnGumUsed 傳進來的半徑）後淡出；
+///   每個被清掉的煙霧區位置（ClearableSmoke.OnSmokeCleared）冒出一小團白色光點。附近沒有煙霧區時只播光環。
+/// - V14 捏熄菸蒂：故事一 StoryLocationController.OnPlayerSnuff、第三階段 SmokerNPC.OnAnySnuffed（QTE 成功）。
+///   在吸菸者手上那支香菸的菸頭位置（HeldCigarette.OnAnyDropped 傳來的 SmokePoint）迸出小火星＋一縷細煙；
+///   吸菸者身上沒有 HeldCigarette 時，改用吸菸者身上的備用位置。
 /// V07 教學發光不在這裡（見 TutorialGlow）。
 /// </summary>
 [DisallowMultipleComponent]
@@ -56,6 +62,45 @@ public class PurifyFxSpawner : MonoBehaviour
     [Tooltip("第三人稱時的噴霧大小倍率")]
     [SerializeField] private float _thirdPersonSprayScale = 1f;
 
+    [Header("V13 口嚼錠清除")]
+    [Tooltip("V13 地面擴散光環 FX_GumClearRing")]
+    [SerializeField] private PurifyFx _gumRingPrefab;
+
+    [Tooltip("V13 被清掉的煙霧區冒出的白色光點 FX_GumClearPuff")]
+    [SerializeField] private PurifyFx _gumPuffPrefab;
+
+    [Tooltip("光環從腳下擴散到清除範圍要幾秒。改大 = 擴散得慢、比較柔和；改小 = 一下子就擴散出去")]
+    [Min(0.1f)]
+    [SerializeField] private float _gumRingExpandSeconds = 0.5f;
+
+    [Tooltip("光環最後的半徑 = 口嚼錠清除半徑 × 這個倍率。1 = 剛好等於清除範圍（建議不要改）")]
+    [Range(0.2f, 1.5f)]
+    [SerializeField] private float _gumRingRadiusScale = 1f;
+
+    [Tooltip("煙霧區位置的白色光點大小倍率。改大 = 光點團更大、散得更開；改小 = 更小更集中")]
+    [Range(0.2f, 3f)]
+    [SerializeField] private float _gumPuffScale = 1f;
+
+    [Tooltip("白色光點從煙霧區中心往上幾公尺的地方冒出")]
+    [SerializeField] private float _gumPuffHeight = 0.4f;
+
+    [Header("V14 捏熄菸蒂")]
+    [Tooltip("V14 火星＋細煙 FX_SnuffSpark")]
+    [SerializeField] private PurifyFx _snuffPrefab;
+
+    [Tooltip("捏熄特效大小倍率。改大 = 火星飛得更開、煙更粗；改小 = 更小更細")]
+    [Range(0.2f, 3f)]
+    [SerializeField] private float _snuffScale = 1f;
+
+    [Tooltip("故事一玩家捏熄爸爸的菸時播放")]
+    [SerializeField] private bool _snuffInStory = true;
+
+    [Tooltip("第三階段 QTE 捏熄吸菸 NPC 的菸時播放")]
+    [SerializeField] private bool _snuffInPhase3 = true;
+
+    [Tooltip("吸菸者身上找不到香菸（HeldCigarette）時，改在吸菸者身上的這個位置播放（吸菸者自己的座標：右、上、前，公尺）")]
+    [SerializeField] private Vector3 _snuffFallbackOffset = new Vector3(0.28f, 1.35f, 0.35f);
+
     [Header("物件池")]
     [Tooltip("每種特效最多同時存在幾個；超過時重複使用最早的那個")]
     [SerializeField] private int _maxPerEffect = 12;
@@ -68,6 +113,19 @@ public class PurifyFxSpawner : MonoBehaviour
 
     private readonly Dictionary<PurifyFx, Pool> _pools = new Dictionary<PurifyFx, Pool>();
     private PurifyFx _activePatch;
+
+    // 同一幀內收到的「煙霧區被清掉」「香菸開始掉落」，等口嚼錠／捏熄通知來時使用；LateUpdate 清空
+    private readonly List<Vector3> _clearedSmokePositions = new List<Vector3>();
+    private readonly List<DroppedCigarette> _recentDrops = new List<DroppedCigarette>();
+    private readonly RaycastHit[] _groundHits = new RaycastHit[16];
+
+    private const float GumRingBaseExpandSeconds = 0.5f; // FX_GumClearRing 預設 0.5 秒擴散完（產生器的設定）
+
+    private struct DroppedCigarette
+    {
+        public Transform Holder;
+        public Vector3 Tip;
+    }
 
     private class Pool
     {
@@ -108,7 +166,12 @@ public class PurifyFxSpawner : MonoBehaviour
         {
             _effects.OnSprayFired += HandleSprayFired;
             _effects.OnItemUsed += HandleItemUsed;
+            _effects.OnGumUsed += HandleGumUsed;
         }
+        ClearableSmoke.OnSmokeCleared += HandleSmokeCleared;
+        HeldCigarette.OnAnyDropped += HandleCigaretteDropped;
+        StoryLocationController.OnPlayerSnuff += HandleStorySnuff;
+        SmokerNPC.OnAnySnuffed += HandleSmokerSnuffed;
     }
 
     private void OnDisable()
@@ -118,7 +181,14 @@ public class PurifyFxSpawner : MonoBehaviour
         {
             _effects.OnSprayFired -= HandleSprayFired;
             _effects.OnItemUsed -= HandleItemUsed;
+            _effects.OnGumUsed -= HandleGumUsed;
         }
+        ClearableSmoke.OnSmokeCleared -= HandleSmokeCleared;
+        HeldCigarette.OnAnyDropped -= HandleCigaretteDropped;
+        StoryLocationController.OnPlayerSnuff -= HandleStorySnuff;
+        SmokerNPC.OnAnySnuffed -= HandleSmokerSnuffed;
+        _clearedSmokePositions.Clear();
+        _recentDrops.Clear();
     }
 
     private void OnDestroy()
@@ -143,6 +213,10 @@ public class PurifyFxSpawner : MonoBehaviour
                 _activePatch = null;
             }
         }
+
+        // 只保留同一幀的紀錄：不是口嚼錠清掉的煙霧區、不是捏熄造成的香菸掉落（走開、暈倒）都丟掉
+        _clearedSmokePositions.Clear();
+        _recentDrops.Clear();
     }
 
     /// <summary>現在能不能播放新的特效：遊戲進行中、沒有暫停、沒有中斷（沒有 GameManager 的測試場景一律可以）。</summary>
@@ -237,13 +311,125 @@ public class PurifyFxSpawner : MonoBehaviour
         }
     }
 
+    // ───────────── V13 ─────────────
+
+    private void HandleSmokeCleared(Vector3 position)
+    {
+        _clearedSmokePositions.Add(position);
+    }
+
+    private void HandleGumUsed(Vector3 center, float radius, int clearedCount)
+    {
+        // ClearableSmoke.OnSmokeCleared 在這之前（同一幀）已經把被清掉的位置送來了
+        List<Vector3> cleared = new List<Vector3>(_clearedSmokePositions);
+        _clearedSmokePositions.Clear();
+
+        if (!CanPlayNewEffects())
+        {
+            return;
+        }
+
+        if (_gumRingPrefab != null && radius > 0f)
+        {
+            float timeScale = _gumRingExpandSeconds / GumRingBaseExpandSeconds;
+            Spawn(_gumRingPrefab, FindGround(center), Quaternion.identity, radius * _gumRingRadiusScale, timeScale);
+        }
+
+        if (_gumPuffPrefab != null)
+        {
+            float sqrRadius = radius * radius + 0.01f;
+            foreach (Vector3 p in cleared)
+            {
+                if ((p - center).sqrMagnitude <= sqrRadius) // 保險：只在這次清除範圍內的位置播
+                {
+                    Spawn(_gumPuffPrefab, p + Vector3.up * _gumPuffHeight, Quaternion.identity, _gumPuffScale);
+                }
+            }
+        }
+    }
+
+    /// <summary>從 point 往下找地面（略過 Trigger 與玩家自己）。找不到就用 point。</summary>
+    private Vector3 FindGround(Vector3 point)
+    {
+        Vector3 origin = point + Vector3.up * 1f;
+        int count = Physics.RaycastNonAlloc(origin, Vector3.down, _groundHits, 4f, ~0, QueryTriggerInteraction.Ignore);
+        float nearest = float.MaxValue;
+        Vector3 result = point;
+        for (int i = 0; i < count; i++)
+        {
+            RaycastHit hit = _groundHits[i];
+            if (hit.collider.transform.IsChildOf(transform) || hit.distance >= nearest)
+            {
+                continue;
+            }
+            nearest = hit.distance;
+            result = hit.point;
+        }
+        return result;
+    }
+
+    // ───────────── V14 ─────────────
+
+    private void HandleCigaretteDropped(HeldCigarette cigarette, Transform holder, Vector3 tip)
+    {
+        _recentDrops.Add(new DroppedCigarette { Holder = holder, Tip = tip });
+    }
+
+    private void HandleStorySnuff(Transform smoker)
+    {
+        if (_snuffInStory)
+        {
+            PlaySnuff(smoker);
+        }
+    }
+
+    private void HandleSmokerSnuffed(SmokerNPC smoker)
+    {
+        if (_snuffInPhase3 && smoker != null)
+        {
+            PlaySnuff(smoker.transform);
+        }
+    }
+
+    private void PlaySnuff(Transform smoker)
+    {
+        if (_snuffPrefab == null || smoker == null || !CanPlayNewEffects())
+        {
+            return;
+        }
+
+        // 捏熄通知是在 HeldCigarette.DropAllUnder(吸菸者) 之後發出的，所以這一幀已經收到這位吸菸者的香菸了
+        bool played = false;
+        foreach (DroppedCigarette drop in _recentDrops)
+        {
+            if (drop.Holder != null && (drop.Holder == smoker || drop.Holder.IsChildOf(smoker)))
+            {
+                Spawn(_snuffPrefab, drop.Tip, Quaternion.identity, _snuffScale);
+                played = true;
+            }
+        }
+
+        if (!played)
+        {
+            Spawn(_snuffPrefab, smoker.TransformPoint(_snuffFallbackOffset), Quaternion.identity, _snuffScale);
+        }
+    }
+
     // ───────────── 物件池 ─────────────
 
     /// <summary>
     /// 從物件池取出一個特效，在指定位置與方向播放一次（scale = 大小倍率）。
-    /// 給之後的 V13、V14 共用。遊戲暫停或中斷時請先用 CanPlayNewEffects() 判斷。
+    /// 遊戲暫停或中斷時請先用 CanPlayNewEffects() 判斷。
     /// </summary>
     public PurifyFx Spawn(PurifyFx prefab, Vector3 position, Quaternion rotation, float scale)
+    {
+        return Spawn(prefab, position, rotation, scale, 1f);
+    }
+
+    /// <summary>
+    /// （V13）同上，另外指定這次的時間倍率 timeScale（粒子存活時間、發射時間一起乘上；2 = 慢一倍）。
+    /// </summary>
+    public PurifyFx Spawn(PurifyFx prefab, Vector3 position, Quaternion rotation, float scale, float timeScale)
     {
         if (prefab == null)
         {
@@ -286,7 +472,7 @@ public class PurifyFxSpawner : MonoBehaviour
 
         fx.transform.SetPositionAndRotation(position, rotation);
         fx.gameObject.SetActive(true);
-        fx.Play(scale);
+        fx.Play(scale, timeScale);
         pool.Active.Add(fx);
         return fx;
     }

@@ -5,6 +5,9 @@ using UnityEngine;
 /// 掛在任何會抽菸的 NPC 身上（開場朋友、故事吸菸者、第三階段 4 位吸菸 NPC）。
 /// - 燃燒中：香菸前端顯示橘紅火星微光＋細長上升白灰煙，每 3.2～5.5 秒從嘴部往前呼出一團二手菸霧。
 /// - 自動偵測 SmokerNPC.IsSnuffed 或 SmokeSource.IsEmitting == false：立刻熄滅火星、冒出一縷熄滅白煙並停止吐煙。
+/// （2026-12-16 A 經 A 同意代改，V14）
+/// - 火星與細煙改成跟著 NPC 手上香菸（A 的 HeldCigarette）的菸頭；吐煙從模型頭部前方（Humanoid）。找不到時照舊用下面的固定位置。
+/// - 手上的香菸掉落（捏熄、走開）那一刻就熄滅，而且不冒熄滅白煙（捏熄的火星與細煙由 A 的 V14 負責），之後不再點燃。
 /// </summary>
 public class CigaretteAndExhaleVfx : MonoBehaviour
 {
@@ -19,6 +22,13 @@ public class CigaretteAndExhaleVfx : MonoBehaviour
     [SerializeField] private float _exhaleIntervalMin = 3.2f;
     [SerializeField] private float _exhaleIntervalMax = 5.5f;
 
+    [Header("吐煙位置（有 Humanoid 模型時）")]
+    [Tooltip("吐煙位置 = 頭部骨架往 NPC 前方幾公尺")]
+    [SerializeField] private float _mouthForwardFromHead = 0.12f;
+
+    [Tooltip("吐煙位置 = 頭部骨架往下幾公尺（頭部骨架大約在脖子上方）")]
+    [SerializeField] private float _mouthDownFromHead = -0.05f;
+
     [Header("狀態控制")]
     [Tooltip("是否一開始就處於燃燒抽菸狀態（SmokerNPC 會自動依 IsSmoking 決定）")]
     [SerializeField] private bool _startLit = true;
@@ -30,6 +40,9 @@ public class CigaretteAndExhaleVfx : MonoBehaviour
     private ParticleSystem _exhalePs;
     private bool _isLit;
     private float _exhaleTimer;
+    private HeldCigarette _heldCigarette;   // A 代改：手上的香菸（找菸頭位置用）
+    private Transform _headBone;            // A 代改：吐煙位置
+    private bool _cigaretteGone;            // A 代改：香菸已經掉落，永遠熄滅
 
     private void Awake()
     {
@@ -38,6 +51,48 @@ public class CigaretteAndExhaleVfx : MonoBehaviour
         BuildVfxChildren();
         _exhaleTimer = Random.Range(1.0f, _exhaleIntervalMax);
         SetLit(_smokerNpc != null ? false : _startLit, playExtinguishPuff: false);
+
+        // A 代改（V14）：找手上的香菸與頭部骨架
+        _heldCigarette = GetComponentInChildren<HeldCigarette>(true);
+        Animator animator = GetComponentInChildren<Animator>(true);
+        if (animator != null && animator.isHuman)
+        {
+            _headBone = animator.GetBoneTransform(HumanBodyBones.Head);
+        }
+    }
+
+    private void OnEnable()
+    {
+        HeldCigarette.OnAnyDropped += HandleCigaretteDropped;
+    }
+
+    private void OnDisable()
+    {
+        HeldCigarette.OnAnyDropped -= HandleCigaretteDropped;
+    }
+
+    /// <summary>A 代改（V14）：這位 NPC 手上的香菸掉落 → 立刻熄滅、不冒熄滅白煙（V14 負責），之後不再點燃。</summary>
+    private void HandleCigaretteDropped(HeldCigarette cigarette, Transform holder, Vector3 tip)
+    {
+        if (holder == null || !holder.IsChildOf(transform))
+        {
+            return;
+        }
+        _cigaretteGone = true;
+        _heldCigarette = null;
+        SetLit(false, playExtinguishPuff: false);
+    }
+
+    /// <summary>A 代改（V14）：火星、細煙跟著菸頭（在動畫更新之後才擺位置）。</summary>
+    private void LateUpdate()
+    {
+        if (!_isLit || _heldCigarette == null)
+        {
+            return;
+        }
+        Vector3 tip = _heldCigarette.TipPosition;
+        if (_emberObj != null) _emberObj.transform.position = tip;
+        if (_tipSmokePs != null) _tipSmokePs.transform.position = tip;
     }
 
     private void Update()
@@ -80,6 +135,7 @@ public class CigaretteAndExhaleVfx : MonoBehaviour
 
     private bool DetermineShouldBeLit()
     {
+        if (_cigaretteGone) return false; // A 代改：香菸已經掉落
         if (_smokerNpc != null)
         {
             return _smokerNpc.IsSmoking && !_smokerNpc.IsSnuffed;
@@ -118,6 +174,11 @@ public class CigaretteAndExhaleVfx : MonoBehaviour
     {
         if (_exhalePs == null) return;
         _exhalePs.transform.localPosition = _mouthOffset;
+        if (_headBone != null) // A 代改：有 Humanoid 模型時從頭部前方吐煙
+        {
+            _exhalePs.transform.position = _headBone.position + transform.forward * _mouthForwardFromHead
+                                           - Vector3.up * _mouthDownFromHead;
+        }
         _exhalePs.transform.localRotation = Quaternion.identity;
         _exhalePs.Emit(Random.Range(6, 10));
     }

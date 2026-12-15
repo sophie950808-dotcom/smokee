@@ -3,11 +3,12 @@ using UnityEngine;
 
 /// <summary>
 /// 把淨化特效接上遊戲（A）。選單「Tools/Smokee/A - V 淨化特效：掛到 Player 與教學標記」：
-/// 1. Prefabs/Player.prefab（A）：加上 PurifyFxSpawner（V05、V11、V12）與 HealEdgeGlow（V12 畫面邊緣綠光），並填好特效 Prefab。
+/// 1. Prefabs/Player.prefab（A）：加上 PurifyFxSpawner（V05、V11、V12、V13、V14）與 HealEdgeGlow（V12 畫面邊緣綠光），並填好特效 Prefab。
+///    V13、V14 的 Prefab 還沒建立時那兩格留空（不會失敗），建立後再執行一次就會填上。
 /// 2. Prefabs/Tutorial/TutorialMarker.prefab（A）：關掉裡面 B 的黃色圓柱 TutorialMarkerVisual（只是在 A 的 Prefab 裡關掉，
 ///    沒有改 B 的檔案），加上 FX_TutorialGlow 與 TutorialGlow（V07）。
 /// 不修改 GameScene、MainMenu，也不修改 B、C 的檔案。可以重複執行（已經加過的不會重複加）。
-/// 請先執行「V 淨化特效：建立全部」產生特效 Prefab。
+/// 請先執行「V 淨化特效：建立全部」與「建立 V13 V14」產生特效 Prefab。
 /// </summary>
 public static class PurifyFxSetupTools
 {
@@ -23,6 +24,9 @@ public static class PurifyFxSetupTools
         PurifyFx spray = LoadFx(PurifyFxBuilder.SprayPrefabPath);
         PurifyFx patch = LoadFx(PurifyFxBuilder.PatchPrefabPath);
         PurifyFx tutorial = LoadFx(PurifyFxBuilder.TutorialPrefabPath);
+        PurifyFx gumRing = LoadFx(PurifyFxBuilder.GumRingPrefabPath);
+        PurifyFx gumPuff = LoadFx(PurifyFxBuilder.GumPuffPrefabPath);
+        PurifyFx snuff = LoadFx(PurifyFxBuilder.SnuffPrefabPath);
         PurifyFxPalette palette = AssetDatabase.LoadAssetAtPath<PurifyFxPalette>(PurifyFxBuilder.PalettePath);
         if (hit == null || spray == null || patch == null || tutorial == null)
         {
@@ -30,11 +34,13 @@ public static class PurifyFxSetupTools
             return;
         }
 
-        bool playerOk = SetupPlayer(hit, spray, patch, palette);
+        bool playerOk = SetupPlayer(hit, spray, patch, gumRing, gumPuff, snuff, palette);
         bool markerOk = SetupMarker(tutorial);
         AssetDatabase.SaveAssets();
 
+        bool v1314 = gumRing != null && gumPuff != null && snuff != null;
         string msg = (playerOk ? "✔ Player：已加上 PurifyFxSpawner、HealEdgeGlow\n" : "✘ Player：設定失敗，請看 Console\n")
+            + (v1314 ? "✔ V13 口嚼錠、V14 捏熄：已填好\n" : "△ V13、V14：找不到 Prefab（請先執行「建立 V13 V14」再執行一次）\n")
             + (markerOk ? "✔ TutorialMarker：已關掉黃色圓柱、加上教學發光" : "✘ TutorialMarker：設定失敗，請看 Console");
         Debug.Log("[PurifyFxSetupTools] " + msg.Replace("\n", "；"));
         EditorUtility.DisplayDialog("淨化特效", msg, "好");
@@ -46,7 +52,8 @@ public static class PurifyFxSetupTools
         return go != null ? go.GetComponent<PurifyFx>() : null;
     }
 
-    private static bool SetupPlayer(PurifyFx hit, PurifyFx spray, PurifyFx patch, PurifyFxPalette palette)
+    private static bool SetupPlayer(PurifyFx hit, PurifyFx spray, PurifyFx patch,
+        PurifyFx gumRing, PurifyFx gumPuff, PurifyFx snuff, PurifyFxPalette palette)
     {
         GameObject root = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
         if (root == null)
@@ -84,6 +91,9 @@ public static class PurifyFxSetupTools
             so.FindProperty("_sprayPrefab").objectReferenceValue = spray;
             so.FindProperty("_patchPrefab").objectReferenceValue = patch;
             so.FindProperty("_healEdgeGlow").objectReferenceValue = edge;
+            so.FindProperty("_gumRingPrefab").objectReferenceValue = gumRing;
+            so.FindProperty("_gumPuffPrefab").objectReferenceValue = gumPuff;
+            so.FindProperty("_snuffPrefab").objectReferenceValue = snuff;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);

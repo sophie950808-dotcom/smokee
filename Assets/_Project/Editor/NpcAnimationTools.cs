@@ -15,8 +15,9 @@ using UnityEngine;
 /// 3. 建立 NPC 動畫測試場景：TestScene_A_NpcAnim.unity（不加進 Build Settings）。
 /// 只修改 Assets/_Project/Models/Animations/NPC/ 與測試場景；不碰 GameScene、B 的 Prefab、素材包原檔、玩家動畫。
 /// 可以重複執行：Controller、遮罩會在原地重建（GUID 不變）。
+/// （ANI07–09）揮拐杖、丟棒棒糖、揮衣架的狀態也在選單 2 一起建立；匯入與測試場景見 NpcAttackAnimationTools.cs。
 /// </summary>
-public static class NpcAnimationTools
+public static partial class NpcAnimationTools
 {
     private const string NpcFolder = "Assets/_Project/Models/Animations/NPC";
     private const string OfferPath = NpcFolder + "/Anim_NPC_Offer.fbx";
@@ -461,10 +462,13 @@ public static class NpcAnimationTools
         controller.AddParameter(ParamSmokeSpeed, AnimatorControllerParameterType.Float);
         controller.AddParameter(ParamActionOnce, AnimatorControllerParameterType.Trigger);
         controller.AddParameter(ParamActionLoop, AnimatorControllerParameterType.Bool);
+        controller.AddParameter(ParamAttack, AnimatorControllerParameterType.Trigger);
+        controller.AddParameter(ParamAttackType, AnimatorControllerParameterType.Int);
+        controller.AddParameter(ParamAttackSpeed, AnimatorControllerParameterType.Float);
         AnimatorControllerParameter[] parameters = controller.parameters;
         foreach (AnimatorControllerParameter parameter in parameters)
         {
-            if (parameter.name == ParamSmokeSpeed) parameter.defaultFloat = 1f;
+            if (parameter.name == ParamSmokeSpeed || parameter.name == ParamAttackSpeed) parameter.defaultFloat = 1f;
         }
         controller.parameters = parameters;
 
@@ -554,6 +558,9 @@ public static class NpcAnimationTools
         AnimatorStateTransition loopToEmpty = AddTransition(actionLoop, empty, 0.2f);
         loopToEmpty.AddCondition(AnimatorConditionMode.IfNot, 0f, ParamActionLoop);
         loopToEmpty.AddCondition(AnimatorConditionMode.IfNot, 0f, ParamSmoking);
+
+        // ANI07–09 揮打（Attack 觸發 + AttackType 1 拐杖／2 棒棒糖／3 衣架；速度 AttackSpeed）
+        BuildAttackStates(sm, hold, empty, report);
     }
 
     private static AnimationClip HodaartClip(string fileName)

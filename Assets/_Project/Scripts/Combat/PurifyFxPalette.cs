@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// 淨化特效共用顏色（V05、V07、V11、V12，之後的 V13、V14 也用這份）。
+/// 淨化特效共用顏色（V05、V07、V11、V12、V13、V14 共用）。
 /// 整體風格：白色光為主，帶一點淡綠、淡青，代表「淨化」，和灰色的菸怪對比。
 /// 資產位置：Assets/_Project/VFX/Purify/PurifyFxPalette.asset（由「Tools/Smokee/A - V 淨化特效」選單建立）。
 /// </summary>
@@ -24,6 +24,9 @@ public class PurifyFxPalette : ScriptableObject
     [Tooltip("畫面邊緣綠光（V12 回血）。透明度在 HealEdgeGlow 另外調")]
     [SerializeField] private Color _edgeGlow = new Color(0.55f, 1f, 0.72f, 1f);
 
+    [Tooltip("（V14）捏熄菸蒂時迸出的小火星顏色（暖橘）。想和其他淨化特效一樣偏白，就改淡一點")]
+    [SerializeField] private Color _ember = new Color(1f, 0.62f, 0.30f, 1f);
+
     /// <summary>中心白光。</summary>
     public Color Core => _core;
     /// <summary>淡薄荷綠。</summary>
@@ -34,6 +37,8 @@ public class PurifyFxPalette : ScriptableObject
     public Color Mist => _mist;
     /// <summary>畫面邊緣綠光顏色。</summary>
     public Color EdgeGlow => _edgeGlow;
+    /// <summary>（V14）捏熄菸蒂的小火星顏色。</summary>
+    public Color Ember => _ember;
 
     /// <summary>依顏色角色取得顏色（MintCyan 回傳淡薄荷綠，隨機混色由呼叫端處理）。</summary>
     public Color Get(PurifyColorRole role)
@@ -44,10 +49,11 @@ public class PurifyFxPalette : ScriptableObject
             case PurifyColorRole.Cyan: return _cyan;
             case PurifyColorRole.Mist: return _mist;
             case PurifyColorRole.MintCyan: return _mint;
+            case PurifyColorRole.Ember: return _ember;
             default: return _core;
         }
     }
 }
 
-/// <summary>粒子層使用共用設定裡的哪一個顏色。MintCyan = 淡薄荷綠和淡青隨機混。</summary>
-public enum PurifyColorRole { Core, Mint, Cyan, Mist, MintCyan }
+/// <summary>粒子層使用共用設定裡的哪一個顏色。MintCyan = 淡薄荷綠和淡青隨機混；Ember = 捏熄菸蒂的火星（V14）。</summary>
+public enum PurifyColorRole { Core, Mint, Cyan, Mist, MintCyan, Ember }

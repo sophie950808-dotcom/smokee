@@ -1,6 +1,6 @@
 # INTERFACES.md — 共用介面規格（3.0／第三次檢核）
 
-> 更新日期：**2026-12-16（V05／V07／V11／V12：淨化特效——新增第 34 節 `PurifyFx`／`PurifyFxSpawner`／`HealEdgeGlow`／`TutorialGlow`，第 5 節發光提示改成 V07、第 12 節噴霧與貼片特效改由 A 播放）**；**2026-12-15（D12：第 25 節 `StoryStep` 新增 `Image`，Notice 提示視窗可顯示藏寶圖）**；**2026-12-15（ANI01–04：玩家動畫——第 8 節 PlayerController 新增唯讀成員與 `OnJumped`、新增第 33 節 `PlayerAnimationDriver`／`PlayerHandProps`／`StoryLocationController.OnPlayerSnuff`、第 25 節故事一改成玩家捏熄）**；**2026-12-15（A19：從第三階段重新挑戰完成——第 22 節起點流程定案、`Phase3StartPoint`、`OnPhase3Retry` 開始觸發、背包由 A 呼叫 `Inventory.SetCount` 還原）**；**2026-12-14（D01：第 15 節新增 `HeldCigarette`，捏熄後香菸掉到地上變菸蒂）**；**2026-12-12（A18：結算資料定案——頭銜、總分整數、失敗總分記 0、`CanRetryFromPhase3` 第三階段失敗為 true、`ScoreSettings`）**；2026-12-12（I5：第 25 節依 B 的實作定案、故事三取消菸怪、刪除 `MonsterSize.Large`）**；2026-12-11（A28：打擊回饋 HitFeedback／CameraShake、OnHitResolved 開始觸發、HitInfo.Source）**；2026-12-09（A26：數字鍵 1／2／3 使用道具；A27：BOSS 登場流程改版、重新挑戰可跳過登場）；3.0 版本 2026-12-07（A22）。依據 **`docs/GDD_3.0.pdf`**（舊的 GDD_v3.1 已作廢，移到 `docs/archive/`）與 `docs/DECISIONS.md`。
+> 更新日期：**2026-12-16（V13／V14：口嚼錠清除與捏熄菸蒂特效——第 34 節新增 V13、V14，第 14 節 `ClearableSmoke.OnSmokeCleared`、第 15 節 `HeldCigarette.OnAnyDropped`／`TipPosition`）**；**2026-12-16（V05／V07／V11／V12：淨化特效——新增第 34 節 `PurifyFx`／`PurifyFxSpawner`／`HealEdgeGlow`／`TutorialGlow`，第 5 節發光提示改成 V07、第 12 節噴霧與貼片特效改由 A 播放）**；**2026-12-15（D12：第 25 節 `StoryStep` 新增 `Image`，Notice 提示視窗可顯示藏寶圖）**；**2026-12-15（ANI01–04：玩家動畫——第 8 節 PlayerController 新增唯讀成員與 `OnJumped`、新增第 33 節 `PlayerAnimationDriver`／`PlayerHandProps`／`StoryLocationController.OnPlayerSnuff`、第 25 節故事一改成玩家捏熄）**；**2026-12-15（A19：從第三階段重新挑戰完成——第 22 節起點流程定案、`Phase3StartPoint`、`OnPhase3Retry` 開始觸發、背包由 A 呼叫 `Inventory.SetCount` 還原）**；**2026-12-14（D01：第 15 節新增 `HeldCigarette`，捏熄後香菸掉到地上變菸蒂）**；**2026-12-12（A18：結算資料定案——頭銜、總分整數、失敗總分記 0、`CanRetryFromPhase3` 第三階段失敗為 true、`ScoreSettings`）**；2026-12-12（I5：第 25 節依 B 的實作定案、故事三取消菸怪、刪除 `MonsterSize.Large`）**；2026-12-11（A28：打擊回饋 HitFeedback／CameraShake、OnHitResolved 開始觸發、HitInfo.Source）**；2026-12-09（A26：數字鍵 1／2／3 使用道具；A27：BOSS 登場流程改版、重新挑戰可跳過登場）；3.0 版本 2026-12-07（A22）。依據 **`docs/GDD_3.0.pdf`**（舊的 GDD_v3.1 已作廢，移到 `docs/archive/`）與 `docs/DECISIONS.md`。
 > 三人（以及三種 AI 工具）都必須照這份的名稱與參數寫程式。
 > **要改這份文件，先在群組講，由 A 更新並合併進 develop。**
 > C 使用 ChatGPT 時，每次請把這份文件（或相關段落）上傳／貼給 ChatGPT。
@@ -634,9 +634,9 @@ public static class TaskHint {
 | `float SprayCooldown { get; }` / `float SprayCooldownRemaining { get; }` | C 的背包顯示噴霧冷卻（剩餘 ÷ 總秒數） |
 | 🆕A13 `bool IsPhase3ItemAvailable { get; }` | 貼片、口嚼錠現在能不能用（= 第三階段）。C 可以把圖示變灰 |
 | 🆕A13 `float GumClearRadius { get; }` | 口嚼錠清除半徑 |
-| `event Action<ItemType> OnItemUsed` | 道具成功使用（B 特效、音效）。🆕V12：貼片的特效（身上光點＋畫面邊緣綠光）改由 A 的 `PurifyFxSpawner` 播放，**B 的 `ItemVfxFeedback` 貼片綠球請 B 刪掉**（「HP 回復 +30」提示可以保留） |
+| `event Action<ItemType> OnItemUsed` | 道具成功使用（B 特效、音效）。🆕V12：貼片的特效（身上光點＋畫面邊緣綠光）改由 A 的 `PurifyFxSpawner` 播放，✅B 的 `ItemVfxFeedback` 貼片綠球已由 A 代改刪除（2026-12-16，「HP 回復 +30」提示保留） |
 | 🆕A13 `event Action<ItemType, ItemUseResult, string> OnItemUseRejected` | 沒用成功（不消耗）。參數：道具、結果、原因文字。給音效、背包抖動用；**畫面文字不用 C 顯示**（見下表） |
-| `event Action<Vector3, Vector3, bool> OnSprayFired` | 參數：起點（玩家胸口）、終點（打中的點或最遠距離）、有沒有打到 BOSS → ~~B 播噴霧特效~~ 🆕V11：噴霧特效改由 A 的 `PurifyFxSpawner` 播放（瓶口噴出白色淨化霧），✅B 的 `ItemVfxFeedback` 噴霧光束與命中光球已由 A 代改刪除（2026-12-16，準星、口嚼錠波紋保留） |
+| `event Action<Vector3, Vector3, bool> OnSprayFired` | 參數：起點（玩家胸口）、終點（打中的點或最遠距離）、有沒有打到 BOSS → ~~B 播噴霧特效~~ 🆕V11：噴霧特效改由 A 的 `PurifyFxSpawner` 播放（瓶口噴出白色淨化霧），✅B 的 `ItemVfxFeedback` 噴霧光束與命中光球已由 A 代改刪除（2026-12-16，準星保留；口嚼錠波紋也已刪除，改由 A 的 V13 播放） |
 | 🆕A13 `event Action<Vector3, float, int> OnGumUsed` | 參數：中心（玩家腳底）、半徑、清掉幾個 |
 | ~~`ApplyItem`、`OnEffectStarted`、`OnEffectEnded`~~ | ✅A13 已刪除 |
 
@@ -861,6 +861,7 @@ public interface IClearableSmoke {
 public static class ClearableSmoke {
     public static IReadOnlyList<IClearableSmoke> All { get; }
     public static event Action<Vector3, float> OnCleared;   // 參數：中心、半徑 → B 的清除特效（範圍內沒東西也會觸發）
+    public static event Action<Vector3> OnSmokeCleared;     // 🆕V13 每清掉一個煙霧區觸發一次（在 OnCleared 之前）。參數：煙霧區位置 → A 的 V13 白色光點
     public static void Register(IClearableSmoke smoke);     // 出生時（OnEnable）
     public static void Unregister(IClearableSmoke smoke);   // 消失時（OnDisable）
     public static int  ClearInRadius(Vector3 center, float radius); // 【只給 PlayerEffects、BossAttack】回傳清掉幾個
@@ -931,6 +932,8 @@ public static class ClearableSmoke {
 |---|---|
 | `static void DropAllUnder(Transform root)` | 讓 `root` 底下（包含隱藏中的）所有手上的香菸掉到地上：離開手、約 0.5 秒落到腳邊地面、轉成平躺，落地後換成 `Item_CigaretteButt` 留在地上。`root` 是 null 時不做事 |
 | `void Drop()` | 只讓這一支掉落。重複呼叫只有第一次有效 |
+| 🆕V14 `static event Action<HeldCigarette, Transform, Vector3> OnAnyDropped` | 任何一支香菸**開始掉落的那一刻**（還在手上）。參數：這支香菸、原本的父物件（手）、菸頭的世界座標。捏熄、吸菸者走開、玩家暈倒都會觸發 → A 的 V14 只在捏熄通知的同一幀使用 |
+| 🆕V14 `Vector3 TipPosition { get; }` | 菸頭的世界座標（`Item_Cigarette` 子物件 `SmokePoint`；找不到時用香菸本身的位置） |
 
 - 呼叫的地方：A 的 `SmokerNPC.Snuff()`（第三階段捏熄）；B 的 `StoryLocationController` 停止煙霧時（`PlaySceneAction` 與舊的結局演出，`smokerNPC`、`secondaryNPC` 都會掉，A 代改）。
 - Inspector：`_buttPrefab`（菸蒂 Prefab）、`_fallDuration`（0.5 秒）、`_forwardOffset`（往前 0.25 公尺）、`_groundSearchDistance`（往下找地面 5 公尺）。
@@ -1994,7 +1997,7 @@ public static class GameSettings {
 
 ---
 
-## 34. 🆕V05／V07／V11／V12 淨化特效（擁有者：A；`Scripts/Combat/`、`Scripts/Core/TutorialGlow.cs`、`Scripts/Player/HealEdgeGlow.cs`；資產在 `Assets/_Project/VFX/Purify/`）
+## 34. 🆕V05／V07／V11／V12／V13／V14 淨化特效（擁有者：A；`Scripts/Combat/`、`Scripts/Core/TutorialGlow.cs`、`Scripts/Player/HealEdgeGlow.cs`；資產在 `Assets/_Project/VFX/Purify/`）
 
 整體風格：白色光為主，帶一點淡綠、淡青（代表「淨化」，和灰色菸怪對比）。全部用一般遊戲時間（Esc 暫停時停住、A28 頓幀時跟著變慢），鏡頭震動設 0 不影響。**暫停、中斷狀態、結算時不播放新的特效**（DECISIONS 3.0-D45～D50）。
 
@@ -2004,26 +2007,33 @@ public static class GameSettings {
 | V11 噴霧 | `FX_SprayMist` | `PlayerEffects.OnSprayFired`（冷卻中不觸發） | 第三人稱：噴霧瓶口 `PlayerHandProps.SprayMuzzle`；第一人稱：鏡頭右下前方 0.8 公尺、0.6 倍。朝噴霧終點 |
 | V12 貼片 | `FX_PatchHeal` ＋ `HealEdgeGlow` | `PlayerEffects.OnItemUsed(NicotinePatch)`（只有真的用掉） | 玩家腳底（跟著玩家）＋畫面邊緣淡綠光 0.5 秒淡出 |
 | V07 教學發光 | `FX_TutorialGlow`（在 `TutorialMarker.prefab` 底下） | TutorialManager 開關標記時 | 第 2 步發光位置（直徑 3 公尺）；第 3 步菸怪附近（直徑 6 公尺）；第 4 步貼著菸怪（0.5 倍）。不改目標物件的材質 |
+| 🆕V13 口嚼錠光環 | `FX_GumClearRing` | `PlayerEffects.OnGumUsed`（只有真的用掉：數量 0、第三階段前不觸發）。附近沒有煙霧區也照常播（道具照樣消耗） | 玩家腳下的地面（往下找地面）。淡青光環 0.5 秒【可調】擴散到 `OnGumUsed` 傳來的**實際清除半徑**（15 公尺）後淡出 |
+| 🆕V13 煙霧區光點 | `FX_GumClearPuff` | 同一次口嚼錠清掉的每個煙霧區（`ClearableSmoke.OnSmokeCleared`） | 煙霧區中心往上 0.4 公尺，白色小光點散開往上飄（約 0.9 秒）。範圍外的煙霧區沒有 |
+| 🆕V14 捏熄菸蒂 | `FX_SnuffSpark` | 故事一 `StoryLocationController.OnPlayerSnuff`；第三階段 `SmokerNPC.OnAnySnuffed`（QTE 成功）。兩個都可在 Inspector 關掉 | 那位吸菸者手上香菸的菸頭（`HeldCigarette.OnAnyDropped` 的 `SmokePoint`）；找不到香菸時用吸菸者身上的備用位置。暖橘小火星＋一縷細白煙，約 0.6 秒 |
 
 ### `PurifyFx` `Scripts/Combat/PurifyFx.cs`（掛在每個特效 Prefab 根物件）
 | 成員 | 說明 |
 |---|---|
 | `void Play(float scale = 1f)` | 從頭播一次；scale = 這次的大小倍率 |
+| 🆕V13 `void Play(float scale, float timeScale)` | 同上，另外指定時間倍率（粒子存活與發射時間一起乘上；2 = 慢一倍） |
 | `void StopLoop()` | 循環特效停止產生新粒子，剩下的淡出 |
 | `void StopImmediately()` | 立刻清掉 |
 | `bool IsPlaying` / `bool IsLooping` | |
 | `event Action<PurifyFx> OnFinished` | 播完；**有人監聽時不會自動刪除**（物件池用） |
 | `void ApplySettings(float scale = 1f)` | 把 Inspector 的大小、數量、持續時間、亮度、染色套用到粒子（Play 會自動呼叫） |
 - Inspector 可調：`_sizeMultiplier`、`_countMultiplier`、`_durationMultiplier`、`_alphaMultiplier`、`_tint`。**不要直接改子物件的粒子設定**（會被蓋掉）。
-- 共用顏色 `PurifyFxPalette`（`VFX/Purify/PurifyFxPalette.asset`）：Core 白、Mint 淡薄荷綠、Cyan 淡青、Mist 霧白、EdgeGlow 邊緣綠。共用材質 `M_PurifyAdditive`（發光）、`M_PurifyAlpha`（霧）、`M_PurifyRingAdditive`（光圈），URP Particles/Unlit。
+- 共用顏色 `PurifyFxPalette`（`VFX/Purify/PurifyFxPalette.asset`）：Core 白、Mint 淡薄荷綠、Cyan 淡青、Mist 霧白、EdgeGlow 邊緣綠、🆕V14 Ember 火星暖橘（`PurifyColorRole.Ember`）。共用材質 `M_PurifyAdditive`（發光）、`M_PurifyAlpha`（霧）、`M_PurifyRingAdditive`（光圈），URP Particles/Unlit。
 
 ### `PurifyFxSpawner` `Scripts/Combat/PurifyFxSpawner.cs`（掛在 Player 上）
 | 成員 | 說明 |
 |---|---|
-| `PurifyFx Spawn(PurifyFx prefab, Vector3 position, Quaternion rotation, float scale)` | 從物件池取出並播放（每種最多 12 個，超過重複使用最早的）。**V13（口嚼錠清除菸圈）、V14（捏熄菸蒂回饋）可以用這個** |
+| `PurifyFx Spawn(PurifyFx prefab, Vector3 position, Quaternion rotation, float scale)` | 從物件池取出並播放（每種最多 12 個，超過重複使用最早的） |
+| 🆕V13 `PurifyFx Spawn(PurifyFx prefab, Vector3 position, Quaternion rotation, float scale, float timeScale)` | 同上，另外指定時間倍率 |
 | `static bool CanPlayNewEffects()` | 遊戲進行中、沒有暫停、沒有中斷才是 true |
 | `int PooledObjectCount` | 物件池裡的物件數（測試用） |
 - 特效物件放在場景最上層的 `PurifyFxPool` 物件底下（不受玩家縮放影響）。
+- 🆕V13／V14 Inspector：`_gumRingExpandSeconds`（擴散秒數 0.5）、`_gumRingRadiusScale`（光環半徑 ÷ 清除半徑，1）、`_gumPuffScale`、`_gumPuffHeight`；`_snuffScale`、`_snuffInStory`、`_snuffInPhase3`、`_snuffFallbackOffset`。
+- 🆕V13／V14 只聽事件，**不改道具效果、不改捏熄流程**。同一幀收到的「煙霧區被清掉」「香菸開始掉落」先記下來，口嚼錠／捏熄通知來時使用，`LateUpdate` 清空（走開、暈倒造成的掉落不會播 V14）。
 
 ### `HealEdgeGlow` `Scripts/Player/HealEdgeGlow.cs`（掛在 Player 上）
 - `void Play()`、`void StopImmediately()`。執行時自己建一張全螢幕 Canvas（sortingOrder 100，在所有 HUD、提示 UI 下面）。**不用 URP 暗角**（暗角是 B 的 V06 `ExposureScreenEffect` 在用），所以和受傷閃紅可以同時出現、不會互相蓋掉。
@@ -2033,13 +2043,16 @@ public static class GameSettings {
 
 ### 選單（A 的 Editor）
 - `Tools/Smokee/A - V 淨化特效：建立全部（V05 V07 V11 V12）`：產生貼圖、材質、顏色設定與 4 個 Prefab（**重按會重設 Prefab 上調過的數值**）
-- `Tools/Smokee/A - V 淨化特效：掛到 Player 與教學標記`：Player.prefab 加 `PurifyFxSpawner`、`HealEdgeGlow`；TutorialMarker.prefab 關掉黃色圓柱、加 V07
-- `Tools/Smokee/A - V 淨化特效：截圖全部`：截圖存到專案根目錄 `VfxCaptures/`（不提交）
+- 🆕`Tools/Smokee/A - V 淨化特效：建立 V13 V14（口嚼錠、捏熄）`：只產生 V13、V14 的 3 個 Prefab（不會重設 V05～V12）
+- `Tools/Smokee/A - V 淨化特效：掛到 Player 與教學標記`：Player.prefab 加 `PurifyFxSpawner`、`HealEdgeGlow`（🆕並填好 V13、V14 的 Prefab）；TutorialMarker.prefab 關掉黃色圓柱、加 V07
+- `Tools/Smokee/A - V 淨化特效：截圖全部`：截圖存到專案根目錄 `VfxCaptures/`（不提交）；🆕`截圖 V13 V14` 只截這兩個
 
 ### 和 B、C 的特效同時出現
 - 打中菸怪：B27 灰白煙霧（`HitVfxSpawner`）＋ A 閃白後退 ＋ V05 白綠小閃光（0.3 秒內消失）。打倒時 V04 消散特效 ＋ C26「淨化 +4%」。
 - 打中 BOSS：B27 煙霧（噴霧命中時 B 另加淡綠光點）＋ V05 ＋ C26 傷害數字。
 - 貼片＋受傷：V06 暗角變紅（B）＋ V12 邊緣綠光（A 的 UI），兩者分開畫。
+- 🆕口嚼錠：B 的 `ItemVfxFeedback` 口嚼錠波紋（綠色圓柱）和 V13 是同一個效果，✅**已刪除**（2026-12-16 A 決定並代改，DECISIONS 3.0-D52），只保留提示文字。B 的煙霧區外觀（`SmokeZoneVisual`）被清掉時沒有自己的消失特效，V13 光點不會和它重複。
+- 🆕捏熄：B 的 V01 `CigaretteAndExhaleVfx`（✅2026-12-16 A 代改）也聽 `HeldCigarette.OnAnyDropped`：香菸一掉落就熄滅、**不冒熄滅白煙**，熄滅的火星與細煙只有 V14；平常火星、細煙跟著 `HeldCigarette.TipPosition`，吐煙從 Humanoid 頭部前方（見 DECISIONS 3.0-D53）。
 
 ## 附錄：2.x（第二次檢核）更新紀錄
 

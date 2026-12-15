@@ -526,6 +526,17 @@ MonoBehaviour:
   _firstPersonForward: 0.8
   _firstPersonSprayScale: 0.6
   _thirdPersonSprayScale: 1
+  _gumRingPrefab: {fileID: 7873073890299908096, guid: 8477d7ae43aee324b8c1977d2b0aa32d, type: 3}
+  _gumPuffPrefab: {fileID: 7154433915521525262, guid: d436ef6b5ed6a164a91321369cba5268, type: 3}
+  _gumRingExpandSeconds: 0.5
+  _gumRingRadiusScale: 1
+  _gumPuffScale: 1
+  _gumPuffHeight: 0.4
+  _snuffPrefab: {fileID: 1293532797952540428, guid: 5fa9dab27902497428c94ea50e7f7f16, type: 3}
+  _snuffScale: 1
+  _snuffInStory: 1
+  _snuffInPhase3: 1
+  _snuffFallbackOffset: {x: 0.28, y: 1.35, z: 0.35}
   _maxPerEffect: 12
 --- !u!1001 &4438536675702295441
 PrefabInstance:

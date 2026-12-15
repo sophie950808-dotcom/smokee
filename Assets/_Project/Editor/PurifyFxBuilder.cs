@@ -4,12 +4,14 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 /// <summary>
-/// V05、V07、V11、V12 淨化特效產生器（A）。
+/// V05、V07、V11、V12、V13、V14 淨化特效產生器（A）。
 /// 選單「Tools/Smokee/A - V 淨化特效：建立全部」：產生共用貼圖、材質、顏色設定與 4 個特效 Prefab，
 /// 全部放在 Assets/_Project/VFX/Purify/。
 /// - 重新執行會重建 4 個 Prefab（Prefab 上手動調過的參數會回到預設值）；共用顏色設定已存在時保留不動。
 /// - 材質使用 URP 的 Particles/Unlit（不會是粉紅色）。
 /// - 不會修改任何場景或別人的 Prefab。
+/// 選單「Tools/Smokee/A - V 淨化特效：建立 V13 V14（口嚼錠、捏熄）」：只產生 V13、V14 的 3 個 Prefab
+/// （共用貼圖、材質沿用；不會重設 V05～V12 的 Prefab）。
 /// </summary>
 public static class PurifyFxBuilder
 {
@@ -28,6 +30,12 @@ public static class PurifyFxBuilder
     public const string SprayPrefabPath = RootFolder + "/FX_SprayMist.prefab";
     public const string PatchPrefabPath = RootFolder + "/FX_PatchHeal.prefab";
     public const string TutorialPrefabPath = RootFolder + "/FX_TutorialGlow.prefab";
+    public const string GumRingPrefabPath = RootFolder + "/FX_GumClearRing.prefab";
+    public const string GumPuffPrefabPath = RootFolder + "/FX_GumClearPuff.prefab";
+    public const string SnuffPrefabPath = RootFolder + "/FX_SnuffSpark.prefab";
+
+    // 光圈貼圖最亮的地方在半徑 0.78 處（見 RingAlpha）：粒子大小 1 公尺時，看到的光環半徑 = 0.39 公尺
+    private const float RingVisibleRadiusPerSize = 0.39f;
 
     private const string ParticleShaderName = "Universal Render Pipeline/Particles/Unlit";
 
@@ -54,6 +62,25 @@ public static class PurifyFxBuilder
         Debug.Log("[PurifyFxBuilder] 已建立 4 個淨化特效：" + RootFolder
             + "（FX_PurifyHit、FX_SprayMist、FX_PatchHeal、FX_TutorialGlow）");
         Selection.activeObject = AssetDatabase.LoadAssetAtPath<GameObject>(HitPrefabPath);
+    }
+
+    [MenuItem("Tools/Smokee/A - V 淨化特效：建立 V13 V14（口嚼錠、捏熄）")]
+    public static void BuildGumAndSnuff()
+    {
+        if (!PrepareShared())
+        {
+            return;
+        }
+
+        BuildGumRing();
+        BuildGumPuff();
+        BuildSnuffSpark();
+
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+        Debug.Log("[PurifyFxBuilder] 已建立 V13、V14 特效：" + RootFolder
+            + "（FX_GumClearRing、FX_GumClearPuff、FX_SnuffSpark）");
+        Selection.activeObject = AssetDatabase.LoadAssetAtPath<GameObject>(GumRingPrefabPath);
     }
 
     // ───────────────────────── 共用資產 ─────────────────────────
@@ -538,5 +565,123 @@ public static class PurifyFxBuilder
             Layer("往上飄的光點", motes, PurifyColorRole.MintCyan, 0.9f, new Vector2(0.05f, 0.1f), new Vector2(1.2f, 1.8f), Vector2.zero, 0, 10f, 1.6f, 1.3f, new Vector2(0.4f, 0.9f))
         };
         SavePrefab(root, fx, layers, TutorialPrefabPath);
+    }
+
+    // ───────────────────────── V13 口嚼錠：地面擴散光環 ─────────────────────────
+    // 物件原點 = 玩家腳下的地面。淡青主光環＋淡綠內圈餘波，0.5 秒擴散到「半徑 1 公尺」後淡出（約 0.8 秒結束）。
+    // 播放時 Play(清除半徑, 時間倍率)：大小倍率 = 清除半徑（15 → 半徑 15 公尺），時間倍率 = 擴散秒數 ÷ 0.5。
+
+    private static void BuildGumRing()
+    {
+        const float life = 0.8f;
+        const float expandAt = 0.5f / life; // 存活時間的這個比例時剛好擴散到最大
+        float endSize = 1f / RingVisibleRadiusPerSize; // 半徑 1 公尺需要的粒子大小
+
+        GameObject root = new GameObject("FX_GumClearRing");
+        ParticleSystem ring = NewSystem(root, _ring);
+        SetHorizontal(ring);
+        SetGroundLift(ring, 0.06f);
+        SetSizeOverLife(ring, new Vector2(0f, 0.04f), new Vector2(expandAt * 0.5f, 0.75f), new Vector2(expandAt, 1f), new Vector2(1f, 1.03f));
+        SetAlphaOverLife(ring, new[] { 0f, 0.05f, expandAt, 1f }, new[] { 0f, 1f, 0.8f, 0f });
+        SetHugeParticles(ring);
+        SetSortOrder(ring, 1);
+
+        ParticleSystem echo = NewChild(root.transform, "InnerEcho", _ring, Vector3.zero);
+        SetHorizontal(echo);
+        SetGroundLift(echo, 0.05f);
+        SetSizeOverLife(echo, new Vector2(0f, 0.02f), new Vector2(expandAt, 0.8f), new Vector2(1f, 0.86f));
+        SetAlphaOverLife(echo, new[] { 0f, 0.12f, expandAt, 1f }, new[] { 0f, 1f, 0.6f, 0f });
+        SetHugeParticles(echo);
+        SetSortOrder(echo, 0);
+
+        PurifyFx fx = root.AddComponent<PurifyFx>();
+        PurifyFxLayer[] layers =
+        {
+            Layer("淡青擴散光環", ring, PurifyColorRole.Cyan, 0.85f, new Vector2(endSize, endSize), new Vector2(life, life), Vector2.zero, 1, 0f, 0.3f),
+            Layer("淡綠內圈餘波", echo, PurifyColorRole.Mint, 0.35f, new Vector2(endSize, endSize), new Vector2(life, life), Vector2.zero, 1, 0f, 0.3f)
+        };
+        SavePrefab(root, fx, layers, GumRingPrefabPath);
+    }
+
+    // 很大的粒子（光環半徑 15 公尺）不要被「最大螢幕大小」縮小，否則近看時光環會變小
+    private static void SetHugeParticles(ParticleSystem ps)
+    {
+        ParticleSystemRenderer r = ps.GetComponent<ParticleSystemRenderer>();
+        r.maxParticleSize = 100f;
+        r.minParticleSize = 0f;
+    }
+
+    // ───────────────────────── V13 口嚼錠：被清掉的煙霧區冒出白色光點 ─────────────────────────
+    // 物件原點 = 煙霧區中心往上一點。白色小閃光＋往外散開後往上飄的白色光點，約 0.9 秒。
+
+    private static void BuildGumPuff()
+    {
+        GameObject root = new GameObject("FX_GumClearPuff");
+        ParticleSystem flash = NewSystem(root, _additive);
+        SetSizeOverLife(flash, new Vector2(0f, 0.6f), new Vector2(1f, 1.3f));
+        SetAlphaOverLife(flash, new[] { 0f, 1f }, new[] { 1f, 0f });
+        SetSortOrder(flash, 2);
+
+        ParticleSystem motes = NewChild(root.transform, "WhiteMotes", _additive, Vector3.zero);
+        SetSphere(motes, 0.5f);
+        SetDamping(motes, 0.3f, 0.25f);
+        SetNoise(motes, 0.25f, 1.5f);
+        SetSizeOverLife(motes, new Vector2(0f, 0.5f), new Vector2(0.2f, 1f), new Vector2(1f, 0.2f));
+        SetAlphaOverLife(motes, new[] { 0f, 0.1f, 0.65f, 1f }, new[] { 0f, 1f, 0.8f, 0f });
+        SetSortOrder(motes, 1);
+
+        ParticleSystem tint = NewChild(root.transform, "CyanSparkles", _additive, Vector3.zero);
+        SetSphere(tint, 0.4f);
+        SetDamping(tint, 0.3f, 0.25f);
+        SetSizeOverLife(tint, new Vector2(0f, 0.4f), new Vector2(0.2f, 1f), new Vector2(1f, 0f));
+        SetAlphaOverLife(tint, new[] { 0f, 0.1f, 0.7f, 1f }, new[] { 0f, 1f, 0.9f, 0f });
+        SetSortOrder(tint, 0);
+
+        PurifyFx fx = root.AddComponent<PurifyFx>();
+        PurifyFxLayer[] layers =
+        {
+            Layer("中心白光", flash, PurifyColorRole.Core, 0.5f, new Vector2(1.0f, 1.0f), new Vector2(0.22f, 0.22f), Vector2.zero, 1, 0f, 0.3f),
+            Layer("白色光點", motes, PurifyColorRole.Core, 1f, new Vector2(0.07f, 0.13f), new Vector2(0.55f, 0.9f), new Vector2(0.8f, 1.6f), 14, 0f, 0.3f, 0.5f, new Vector2(0.5f, 1.0f)),
+            Layer("淡青點綴", tint, PurifyColorRole.MintCyan, 0.9f, new Vector2(0.05f, 0.09f), new Vector2(0.5f, 0.8f), new Vector2(0.6f, 1.2f), 6, 0f, 0.3f, 0.4f, new Vector2(0.4f, 0.8f))
+        };
+        SavePrefab(root, fx, layers, GumPuffPrefabPath);
+    }
+
+    // ───────────────────────── V14 捏熄菸蒂 ─────────────────────────
+    // 物件原點 = 菸頭。暖橘小閃光＋幾顆往外迸、往下掉的小火星，接著一縷細白煙往上飄並淡掉，約 0.6 秒。
+
+    private static void BuildSnuffSpark()
+    {
+        GameObject root = new GameObject("FX_SnuffSpark");
+        ParticleSystem flash = NewSystem(root, _additive);
+        SetAlphaOverLife(flash, new[] { 0f, 1f }, new[] { 1f, 0f });
+        SetSortOrder(flash, 2);
+
+        ParticleSystem sparks = NewChild(root.transform, "Sparks", _additive, Vector3.zero);
+        SetSphere(sparks, 0.01f);
+        SetStretch(sparks, 0.04f, 1.2f);
+        SetDamping(sparks, 0.4f, 0.3f);
+        SetSizeOverLife(sparks, new Vector2(0f, 1f), new Vector2(1f, 0.2f));
+        SetAlphaOverLife(sparks, new[] { 0f, 0.6f, 1f }, new[] { 1f, 1f, 0f });
+        ParticleSystem.MainModule sparkMain = sparks.main;
+        sparkMain.gravityModifier = 0.5f; // 火星往下掉
+        SetSortOrder(sparks, 1);
+
+        ParticleSystem wisp = NewChild(root.transform, "SmokeWisp", _alpha, Vector3.zero);
+        SetSphere(wisp, 0.005f);
+        SetNoise(wisp, 0.06f, 2f);
+        SetRandomRotation(wisp);
+        SetSizeOverLife(wisp, new Vector2(0f, 1f), new Vector2(1f, 3.2f));
+        SetAlphaOverLife(wisp, new[] { 0f, 0.15f, 0.5f, 1f }, new[] { 0f, 1f, 0.6f, 0f });
+        SetSortOrder(wisp, 0);
+
+        PurifyFx fx = root.AddComponent<PurifyFx>();
+        PurifyFxLayer[] layers =
+        {
+            Layer("菸頭閃光", flash, PurifyColorRole.Ember, 0.8f, new Vector2(0.09f, 0.09f), new Vector2(0.09f, 0.09f), Vector2.zero, 1, 0f, 0.2f),
+            Layer("小火星", sparks, PurifyColorRole.Ember, 1f, new Vector2(0.012f, 0.024f), new Vector2(0.18f, 0.32f), new Vector2(0.7f, 1.5f), 7, 0f, 0.2f, 0.01f),
+            Layer("細煙", wisp, PurifyColorRole.Mist, 0.45f, new Vector2(0.03f, 0.05f), new Vector2(0.4f, 0.55f), Vector2.zero, 0, 60f, 0.12f, 0f, new Vector2(0.35f, 0.6f))
+        };
+        SavePrefab(root, fx, layers, SnuffPrefabPath);
     }
 }
