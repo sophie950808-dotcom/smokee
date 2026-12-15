@@ -12,7 +12,7 @@ public static class B25AmbientDialogueSetup
 {
     private const string TestDatabasePath = "Assets/_Project/ScriptableObjects/AmbientDialogueDatabase_Test.asset";
 
-    [MenuItem("Smokee/B25：建立環境對話總管與測試台詞檔")]
+    [MenuItem("Smokee/B - 街道與環境 NPC/B25：建立環境對話總管與測試台詞檔")]
     public static void SetupB25()
     {
         // 1. 建立或更新測試用台詞資料庫（精選企畫書 3.0 附錄 C 真實台詞 18 句）

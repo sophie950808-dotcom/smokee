@@ -13,7 +13,7 @@ public static class B22Story2Setup
     private const string FolderPath = "Assets/_Project/ScriptableObjects";
     private const string AssetPath = FolderPath + "/Story2_GirlAndFriends.asset";
 
-    [MenuItem("Smokee/B22：建立故事二資料並接上 Director")]
+    [MenuItem("Smokee/B - 故事與整合/B22：建立故事二資料並接上 Director")]
     public static void CreateAndBindStory2()
     {
         if (!AssetDatabase.IsValidFolder(FolderPath))

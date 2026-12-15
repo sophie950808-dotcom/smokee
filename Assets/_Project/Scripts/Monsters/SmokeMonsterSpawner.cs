@@ -187,16 +187,48 @@ public class SmokeMonsterSpawner : MonoBehaviour
         }
     }
 
+    private static List<Transform> FindStreetSmokingNpcs()
+    {
+        List<Transform> smokers = new List<Transform>();
+        AmbientDialogue[] all = FindObjectsByType<AmbientDialogue>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        for (int i = 0; i < all.Length; i++)
+        {
+            if (all[i] != null && all[i].NpcType == AmbientNpcType.Smoker && all[i].GetComponent<CigaretteAndExhaleVfx>() != null)
+            {
+                smokers.Add(all[i].transform);
+            }
+        }
+        smokers.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+        return smokers;
+    }
+
     private void SpawnBatch(Transform[] points, SmokeMonster.MonsterPhaseType pType, string namePrefix, List<SmokeMonster> trackList = null, int maxCount = -1)
     {
         if (points == null || smokeMonsterPrefab == null) return;
+
+        bool attachToSmokers = (pType == SmokeMonster.MonsterPhaseType.Stage1Street || pType == SmokeMonster.MonsterPhaseType.IntermissionStreet);
+        List<Transform> streetSmokers = attachToSmokers ? FindStreetSmokingNpcs() : null;
 
         int spawnedCount = 0;
         for (int i = 0; i < points.Length; i++)
         {
             if (maxCount >= 0 && spawnedCount >= maxCount) break;
             if (points[i] == null) continue;
-            GameObject monster = Instantiate(smokeMonsterPrefab, points[i].position, points[i].rotation);
+
+            Transform smokerAnchor = (streetSmokers != null && streetSmokers.Count > 0)
+                ? streetSmokers[spawnedCount % streetSmokers.Count]
+                : null;
+
+            Vector3 spawnPos = points[i].position;
+            Quaternion spawnRot = points[i].rotation;
+            if (smokerAnchor != null)
+            {
+                float angle = (spawnedCount * 115f + 35f) * Mathf.Deg2Rad;
+                spawnPos = smokerAnchor.position + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * 1.9f;
+                spawnRot = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+            }
+
+            GameObject monster = Instantiate(smokeMonsterPrefab, spawnPos, spawnRot);
             monster.name = $"{namePrefix}_{i + 1}";
             SmokeMonster sm = monster.GetComponent<SmokeMonster>();
             if (sm != null)
@@ -204,6 +236,10 @@ public class SmokeMonsterSpawner : MonoBehaviour
                 sm.phaseType = pType;
                 // A24（A 代改）：類別制，只標類別；點數由 GameManager 依類別決定（第一階段 40、空檔 25、故事 0）
                 sm.Group = ToGroup(pType);
+                if (smokerAnchor != null)
+                {
+                    sm.SetFollowAnchor(smokerAnchor, 1.2f, 2.8f);
+                }
                 if (trackList != null) trackList.Add(sm);
             }
             spawnedCount++;
