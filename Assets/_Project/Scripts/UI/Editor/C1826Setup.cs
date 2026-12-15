@@ -68,11 +68,7 @@ public static class C1826Setup
             if(!mb||mb.gameObject.scene!=root.scene)continue;string n=mb.GetType().Name;
             if(new[]{"C2OpeningDialogPreview","C7InventoryTest","C8DialogueUITest","C9HelpPromptTest","C10HUDTest","C11DialoguePreview","C12BossUITest","C13MiniMapTest"}.Contains(n)){Undo.RecordObject(mb,"暫停舊 C 驗收腳本");mb.enabled=false;if(n=="C12BossUITest"){Undo.RecordObject(mb.gameObject,"暫停舊 C12 Awake");mb.gameObject.SetActive(false);}}
         }
-        // 只拆 C 場景的舊視窗，不刪仍被 GameScene 引用的腳本或共用 Prefab。
-        foreach(var old in UnityEngine.Object.FindObjectsByType<RulesIntroWindow>(FindObjectsInactive.Include,FindObjectsSortMode.None))
-        {
-            if(old.gameObject.scene!=root.scene)continue;var so=new SerializedObject(old);var panel=so.FindProperty("_panel").objectReferenceValue as GameObject;if(panel){Undo.RecordObject(panel,"隱藏已取消規則視窗");panel.SetActive(false);}Undo.DestroyObjectImmediate(old);
-        }
+        // A21（A 代改）：RulesIntroWindow 已刪除，原本拆掉舊規則視窗的程式拿掉。
         if(!UnityEngine.Object.FindFirstObjectByType<EventSystem>()){var e=new GameObject("C1826_EventSystem");e.transform.SetParent(root.transform);e.AddComponent<EventSystem>();e.AddComponent<InputSystemUIInputModule>();}
         Repair();EditorSceneManager.MarkSceneDirty(root.scene);EditorSceneManager.SaveScene(root.scene);AssetDatabase.SaveAssets();Selection.activeGameObject=root;
         Debug.Log("[C18–26] C 測試場景已建立。按 Play 後選擇逐項展示或自動驗收；GameScene、A/B 腳本均未修改。");
@@ -88,7 +84,6 @@ public static class C1826Setup
         {
             if(!mb||mb.gameObject.scene!=scene||!oldTests.Contains(mb.GetType().Name))continue;
             Undo.RecordObject(mb,"停用舊驗收腳本");mb.enabled=false;
-            if(mb is C12BossUITest){Undo.RecordObject(mb.gameObject,"停用 C12 Awake");mb.gameObject.SetActive(false);}
         }
         foreach(var mb in UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include,FindObjectsSortMode.None))
         {
@@ -99,8 +94,7 @@ public static class C1826Setup
         string[] oldPanels={"C7TestControls","C8DialogueTests","C9TestControls","C10TestControls","C11DialogueTests","C12TestControls","C13TestControls"};
         foreach(var tr in scene.GetRootGameObjects().SelectMany(x=>x.GetComponentsInChildren<Transform>(true)))
             if(oldPanels.Contains(tr.name)){Undo.RecordObject(tr.gameObject,"隱藏舊驗收操作面板");tr.gameObject.SetActive(false);}
-        foreach(var old in UnityEngine.Object.FindObjectsByType<C2OpeningDialog>(FindObjectsInactive.Include,FindObjectsSortMode.None))
-            if(old.gameObject.scene==scene&&!old.GetComponentInChildren<PlayerController>(true)){Undo.RecordObject(old.gameObject,"隱藏舊開場選項");old.gameObject.SetActive(false);}
+        // A21（A 代改）：C2OpeningDialog、C12BossUITest 已刪除，原本隱藏它們的程式拿掉。
         var players=UnityEngine.Object.FindObjectsByType<PlayerController>(FindObjectsSortMode.None);
         if(players.Length!=1)throw new InvalidOperationException("C 測試場景應只有一位已啟用的玩家，請確認既有物件。");
         var player=players[0];var health=player.GetComponent<PlayerHealth>();

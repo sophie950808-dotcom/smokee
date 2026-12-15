@@ -4,7 +4,7 @@ using UnityEngine;
 
 /// <summary>
 /// BOSS 視覺回饋（B）：
-/// 1. 地面／天上切換時跳出 TaskHint Toast 提示，並在 BOSS 正下方地面顯示投影光圈（落地明顯、在天上縮小變色）。
+/// 1. 地面／天上切換時，在 BOSS 正下方地面顯示投影光圈（落地明顯、在天上縮小變色）。（A21：切換 Toast 已移除，改由 BossHintDirector 動態提示）
 /// 2. BOSS 受擊（近戰／噴霧）時全身短暫閃紅。【A28 起停用：改由 A 的 HitReaction 閃白】
 /// 3. 依 BossController.SizeScale 縮放 BossVisual 子物件。
 /// </summary>
@@ -147,18 +147,8 @@ public class BossVisualFeedback : MonoBehaviour
 
     private void HandleStateChanged(BossState state)
     {
-        if (state == BossState.Sky)
-        {
-            TaskHint.ShowToast("大煙怪飛到空中了！請用噴霧攻擊！", 3f);
-        }
-        else if (state == BossState.Ground)
-        {
-            TaskHint.ShowToast("大煙怪降落到地面了！可以近戰攻擊！", 3f);
-        }
-        else if (state == BossState.Final)
-        {
-            TaskHint.ShowToast("菸都熄滅了！大煙怪降落到地面，趁現在打倒它！", 3.5f);
-        }
+        // A21（A 代改）：原本的起飛／降落／最終局面 Toast 已移除，照企劃書 3.0 第 8.3 節
+        // 改由 A 的 BossHintDirector 送動態提示（「大煙怪落地了！」「煙霧來源已切斷！」）到 C 的 DynamicHintUI。
         UpdateGroundRing();
     }
 

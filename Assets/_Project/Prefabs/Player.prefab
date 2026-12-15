@@ -220,6 +220,8 @@ GameObject:
   - component: {fileID: 1941588041381072306}
   - component: {fileID: 6139919948243581778}
   - component: {fileID: 1224309374229827835}
+  - component: {fileID: 3911263491647079004}
+  - component: {fileID: 2550206624270500967}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -422,8 +424,57 @@ MonoBehaviour:
   _sprayMask:
     serializedVersion: 2
     m_Bits: 4294967295
-  _notYetMessage: "\u7B2C\u4E09\u968E\u6BB5\u624D\u80FD\u4F7F\u7528"
+  _phase3OnlyMessage: "\u6B64\u9053\u5177\u5C07\u65BC\u7B2C\u4E09\u968E\u6BB5\u4F7F\u7528"
   _fullHpMessage: "HP \u5DF2\u7D93\u662F\u6EFF\u7684"
   _cooldownMessage: "\u5674\u9727\u51B7\u537B\u4E2D"
   _lockedMessage: "\u73FE\u5728\u4E0D\u80FD\u4F7F\u7528\u9053\u5177"
   _failedMessage: "\u9019\u500B\u9053\u5177\u4E0D\u80FD\u4F7F\u7528"
+--- !u!114 &3911263491647079004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8504423885799023848}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: de63a738d5f87d54eb199ffe2ae5772b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _animator: {fileID: 0}
+  _cigarettePrefab: {fileID: 6708065907528718757, guid: 80cd83c5af2e85244bfe8f4b3529ca0e, type: 3}
+  _patchPrefab: {fileID: 1151851392754406276, guid: cfafe98e4e745c24ca38b6e511af4fef, type: 3}
+  _gumPrefab: {fileID: 5237348167810198272, guid: 7078a5eb62d04084fa24a837c604291b, type: 3}
+  _sprayPrefab: {fileID: 797404907140782384, guid: 92acb3cdc90c3d84c8ad9601d38d5763, type: 3}
+  _itemsInLeftHand: 1
+  _cigaretteInRightHand: 1
+  _leftSocketPosition: {x: 0, y: 0.07, z: 0.02}
+  _leftSocketEuler: {x: 0, y: 0, z: 0}
+  _rightSocketPosition: {x: 0, y: 0.07, z: 0.02}
+  _rightSocketEuler: {x: 0, y: 0, z: 0}
+  _patchPosition: {x: -0.044, y: -0.04, z: 0.029}
+  _patchEuler: {x: -67.08, y: -19.207, z: 17.272}
+  _gumPosition: {x: 0.007, y: -0.061, z: 0.008}
+  _gumEuler: {x: 0, y: 0, z: 0}
+  _sprayPosition: {x: -0.008, y: -0.059, z: 0.005}
+  _sprayEuler: {x: -108.367, y: 7.581, z: -97.294}
+  _cigarettePosition: {x: 0, y: 0, z: 0}
+  _cigaretteEuler: {x: 0, y: 0, z: 0}
+--- !u!114 &2550206624270500967
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8504423885799023848}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 32af1b54d0f2bfb40a9a2415dfb8353c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _animatorController: {fileID: 9100000, guid: d3851794c7fec0849a1daad317f8d7d6, type: 2}
+  _animator: {fileID: 0}
+  _moveDampTime: 0.1
+  _airborneDelay: 0.15
+  _coughInterval: 4
+  _storySnuffSeconds: 1.1

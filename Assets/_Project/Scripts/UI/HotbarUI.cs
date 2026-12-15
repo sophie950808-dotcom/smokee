@@ -11,12 +11,21 @@ public sealed class HotbarUI : MonoBehaviour
     [Range(0, 1), Tooltip("貼片綠框的 HP 比例門檻。")] public float LowHpRatio = .6f;
 
     private RectTransform _bar;
+<<<<<<< HEAD
     private RectTransform _bossGuide;
     private TMP_Text _bossGuideText;
     private readonly Image[] _selectBorders = new Image[3];
     private readonly Image[] _icons = new Image[3], _frames = new Image[3];
     private readonly TMP_Text[] _counts = new TMP_Text[3], _cross = new TMP_Text[3], _badges = new TMP_Text[3];
     private readonly float[] _flash = new float[3];
+=======
+    private readonly Image[] _icons=new Image[3],_frames=new Image[3];
+    private readonly TMP_Text[] _counts=new TMP_Text[3],_cross=new TMP_Text[3];
+    private readonly float[] _flash=new float[3];
+    // A21（A 代改）：目前用滾輪選到的格子畫亮色外框並稍微放大，讓玩家看得出選到哪一個（DECISIONS 3.0-R9 保留滾輪＋右鍵）
+    private readonly Outline[] _selectOutlines=new Outline[3];
+    [Tooltip("A21：目前選取格子的外框顏色。")] public Color SelectedOutlineColor=new Color(1f,.85f,.3f,1f);
+>>>>>>> develop
     private Image _cooldown;
     private PhaseManager _phase;
     private GameManager _manager;
@@ -40,6 +49,7 @@ public sealed class HotbarUI : MonoBehaviour
         string[] labels = { "回血 30", "清煙霧區", "遠程攻擊" };
         for (int i = 0; i < 3; i++)
         {
+<<<<<<< HEAD
             float x = (i - 1) * 224f;
             var border = CUIBuilder.Image(_bar, "SelectBorder" + (i + 1), new Vector2(204, 154), new Vector2(x, 12), new Color(1f, 0.85f, 0.25f, 0f));
             _selectBorders[i] = border;
@@ -78,6 +88,15 @@ public sealed class HotbarUI : MonoBehaviour
             _legacyAlpha = _legacy.alpha;
             _legacyBlocks = _legacy.blocksRaycasts;
             _legacyInteract = _legacy.interactable;
+=======
+            var frame=CUIBuilder.Image(_bar,"Slot"+(i+1),new Vector2(190,140),new Vector2((i-1)*220,0),new Color(.1f,.17f,.18f,.95f));_frames[i]=frame;
+            _selectOutlines[i]=frame.gameObject.AddComponent<Outline>();_selectOutlines[i].effectDistance=new Vector2(6,-6);_selectOutlines[i].enabled=false;
+            _icons[i]=CUIBuilder.Image(frame.transform,"Icon",new Vector2(68,68),new Vector2(0,15),Color.white);
+            CUIBuilder.Text(frame.transform,"Key",new Vector2(45,40),new Vector2(-68,42),(i+1).ToString(),27,Font);
+            CUIBuilder.Text(frame.transform,"Label",new Vector2(190,40),new Vector2(0,-46),labels[i],24,Font);
+            _counts[i]=CUIBuilder.Text(frame.transform,"Count",new Vector2(70,40),new Vector2(55,35),"",25,Font);
+            _cross[i]=CUIBuilder.Text(frame.transform,"Empty",new Vector2(90,80),new Vector2(0,12),"×",65,Font);_cross[i].color=new Color(.7f,.7f,.7f);
+>>>>>>> develop
         }
         _bar.gameObject.SetActive(false);
     }
@@ -164,6 +183,7 @@ public sealed class HotbarUI : MonoBehaviour
 
         for (int i = 0; i < 3; i++)
         {
+<<<<<<< HEAD
             var data = System.Array.Find(Items ?? System.Array.Empty<HealthItemData>(), x => x && x.Type == types[i]);
             int count = inv ? inv.GetCount(types[i]) : 0;
             bool isSelected = selected.HasValue && selected.Value == types[i] && count > 0;
@@ -192,6 +212,18 @@ public sealed class HotbarUI : MonoBehaviour
             _selectBorders[i].color = isSelected ? new Color(1f, 0.85f, 0.25f, 1f) : new Color(1f, 0.85f, 0.25f, 0f);
             _selectBorders[i].rectTransform.localScale = isSelected ? Vector3.one * 1.08f : Vector3.one;
             _badges[i].text = isSelected ? "▶ 選中" : "";
+=======
+            var data=System.Array.Find(Items??System.Array.Empty<HealthItemData>(),x=>x&&x.Type==types[i]);int count=inv?inv.GetCount(types[i]):0;
+            _icons[i].sprite=data?data.Icon:null;_icons[i].color=count>0&&effects&&effects.IsItemUsable(types[i])?Color.white:new Color(.4f,.4f,.4f,.5f);
+            if(!_icons[i].sprite&&count>0){Color[] placeholder={new Color(.45f,.8f,.6f),new Color(.7f,.8f,.95f),new Color(.9f,.8f,.45f)};_icons[i].color=effects&&effects.IsItemUsable(types[i])?placeholder[i]:placeholder[i]*.5f;}
+            _cross[i].gameObject.SetActive(count==0);_counts[i].text=i==2&&count>0?"∞":count.ToString();
+            _flash[i]=Mathf.Max(0,_flash[i]-Time.unscaledDeltaTime);
+            bool glow=count>0&&((i==0&&hp&&hp.MaxHp>0&&hp.CurrentHp/hp.MaxHp<LowHpRatio)||(i==1&&effects&&effects.NearbySmokeZoneCount>0)||_flash[i]>0);
+            bool selected=inv&&inv.SelectedItem==types[i];
+            _selectOutlines[i].enabled=selected;_selectOutlines[i].effectColor=SelectedOutlineColor;
+            _frames[i].rectTransform.localScale=Vector3.one*(selected?1.08f:1f);
+            _frames[i].color=glow?Color.Lerp(new Color(.1f,.27f,.19f),new Color(.25f,.8f,.45f),.5f+.5f*Mathf.Sin(Time.unscaledTime*6)):new Color(.1f,.17f,.18f,.95f);
+>>>>>>> develop
         }
 
         _cooldown.fillAmount = effects && effects.SprayCooldown > 0

@@ -5,6 +5,8 @@ using UnityEngine;
 /// 街上隨機走動的路人（12/03 新增，純裝飾）：第一、二階段在 _area 範圍內生成幾個膠囊路人，
 /// 隨機找點走過去、被擋住就換目的地；其他階段（開場、教學、第三階段、結局）藏起來。
 /// 路人不能被攻擊、不影響淨化進度，也不保存任何遊戲狀態。只聽 PhaseManager.OnPhaseChanged。
+/// P10（12/15）：_visualPrefabs 有放路人外觀 Prefab 時改用路人模型（原點在腳底、加看不見的膠囊碰撞體、走路時開 Animator 的 Walking）；
+/// 沒放就和以前一樣用膠囊。B25 的 AmbientDialogueManager 會把環境對話掛在這裡產生的路人上。
 /// _area 是一個空物件：用移動／縮放／旋轉工具調整，範圍 = 它的縮放大小（Scene 視窗會畫青色框）。
 /// </summary>
 public class AmbientPedestrians : MonoBehaviour
@@ -22,7 +24,11 @@ public class AmbientPedestrians : MonoBehaviour
     [SerializeField] private Vector2 _pauseRange = new Vector2(0.5f, 3f);
     [Tooltip("路人身高（公尺）")]
     [SerializeField] private float _height = 1.7f;
-    [Tooltip("路人衣服顏色（隨機挑）")]
+    [Header("外觀（P10）")]
+    [Tooltip("路人外觀 Prefab（Prefabs/Characters/Passersby/CharacterVisual_PasserbyNN）。有放就依序使用（第 1 個路人用第 1 個…），數量建議和路人數量相同；沒放就用下面的膠囊")]
+    [SerializeField] private GameObject[] _visualPrefabs;
+
+    [Tooltip("（沒有放外觀 Prefab 時）膠囊路人衣服顏色（隨機挑）")]
     [SerializeField] private Color[] _colors =
     {
         new Color(0.85f, 0.35f, 0.3f), new Color(0.3f, 0.55f, 0.85f), new Color(0.95f, 0.8f, 0.3f),
@@ -37,7 +43,11 @@ public class AmbientPedestrians : MonoBehaviour
         public float Pause;
         public float Speed;
         public float StuckTimer;
+        public float PivotHeight;   // Body 原點離腳底的高度：膠囊 = 身高一半；路人模型 = 0（原點在腳底）
+        public Animator Animator;   // 路人模型的 Animator（膠囊沒有）
     }
+
+    private static readonly int WalkingHash = Animator.StringToHash("Walking");
 
     private readonly List<Walker> _walkers = new List<Walker>();
     private PhaseManager _phaseManager;
@@ -110,6 +120,15 @@ public class AmbientPedestrians : MonoBehaviour
             return null;
         }
 
+        if (_visualPrefabs != null && _visualPrefabs.Length > 0)
+        {
+            GameObject prefab = _visualPrefabs[index % _visualPrefabs.Length];
+            if (prefab != null)
+            {
+                return CreateModelWalker(index, prefab, ground);
+            }
+        }
+
         // 身體：膠囊（CreatePrimitive 的膠囊高 2 公尺，中心在中間）
         GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
         body.name = "Pedestrian_" + (index + 1);
@@ -135,7 +154,64 @@ public class AmbientPedestrians : MonoBehaviour
             Body = body.transform,
             Speed = Random.Range(_speedRange.x, _speedRange.y),
             Pause = Random.Range(_pauseRange.x, _pauseRange.y),
+            PivotHeight = _height / 2f,
         };
+    }
+
+    /// <summary>用路人外觀 Prefab 建立一個路人：原點在腳底；加一個看不見的膠囊碰撞體，讓「被擋住就換方向」照舊有效。</summary>
+    private Walker CreateModelWalker(int index, GameObject prefab, Vector3 ground)
+    {
+        GameObject body = Instantiate(prefab, ground, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f), transform);
+        body.name = "Pedestrian_" + (index + 1);
+
+        // 碰撞體高度依模型實際大小（小朋友比較矮）
+        float modelHeight = _height;
+        Renderer[] renderers = body.GetComponentsInChildren<Renderer>();
+        if (renderers.Length > 0)
+        {
+            Bounds bounds = renderers[0].bounds;
+            foreach (Renderer r in renderers)
+            {
+                bounds.Encapsulate(r.bounds);
+            }
+            modelHeight = Mathf.Max(0.8f, bounds.max.y - ground.y);
+        }
+        CapsuleCollider capsule = body.AddComponent<CapsuleCollider>();
+        capsule.radius = 0.25f;
+        capsule.height = modelHeight;
+        capsule.center = new Vector3(0f, modelHeight / 2f, 0f);
+
+        Animator animator = body.GetComponentInChildren<Animator>();
+        if (animator != null)
+        {
+            animator.applyRootMotion = false; // 移動由這支程式控制
+        }
+
+        return new Walker
+        {
+            Body = body.transform,
+            Speed = Random.Range(_speedRange.x, _speedRange.y),
+            Pause = Random.Range(_pauseRange.x, _pauseRange.y),
+            PivotHeight = 0f,
+            Animator = animator,
+        };
+    }
+
+    /// <summary>路人模型走路／停下的動畫切換（暫時用素材包動畫控制器的 Walking 開關，ANI01–05 完成後再換）。</summary>
+    private static void SetWalking(Walker w, bool walking)
+    {
+        if (w.Animator == null || !w.Animator.isActiveAndEnabled || w.Animator.runtimeAnimatorController == null)
+        {
+            return;
+        }
+        foreach (AnimatorControllerParameter p in w.Animator.parameters)
+        {
+            if (p.nameHash == WalkingHash && p.type == AnimatorControllerParameterType.Bool)
+            {
+                w.Animator.SetBool(WalkingHash, walking);
+                return;
+            }
+        }
     }
 
     private void Update()
@@ -147,6 +223,10 @@ public class AmbientPedestrians : MonoBehaviour
         GameManager gameManager = GameManager.Instance;
         if (gameManager != null && gameManager.State != GameState.Playing)
         {
+            foreach (Walker w in _walkers)
+            {
+                SetWalking(w, false); // 對話、過場時站著，不要原地踏步
+            }
             return;
         }
 
@@ -155,36 +235,37 @@ public class AmbientPedestrians : MonoBehaviour
         {
             if (w.Body != null)
             {
-                UpdateWalker(w, dt);
+                SetWalking(w, UpdateWalker(w, dt));
             }
         }
     }
 
-    private void UpdateWalker(Walker w, float dt)
+    /// <summary>移動一個路人一幀；回傳這一幀有沒有往前走（路人模型用來切換走路／待機動畫）。</summary>
+    private bool UpdateWalker(Walker w, float dt)
     {
         if (!w.HasTarget)
         {
             w.Pause -= dt;
             if (w.Pause > 0f)
             {
-                return;
+                return false;
             }
             if (!TryRandomPoint(out w.Target))
             {
                 w.Pause = 1f;
-                return;
+                return false;
             }
             w.HasTarget = true;
             w.StuckTimer = 0f;
         }
 
-        Vector3 feet = w.Body.position - Vector3.up * (_height / 2f);
+        Vector3 feet = w.Body.position - Vector3.up * w.PivotHeight;
         Vector3 to = w.Target - feet;
         to.y = 0f;
         if (to.magnitude <= 0.3f)
         {
             FinishLeg(w);
-            return;
+            return false;
         }
         Vector3 dir = to.normalized;
 
@@ -195,7 +276,7 @@ public class AmbientPedestrians : MonoBehaviour
             {
                 FinishLeg(w);
             }
-            return;
+            return false;
         }
 
         Vector3 nextFeet = feet + dir * Mathf.Min(w.Speed * dt, to.magnitude);
@@ -203,8 +284,9 @@ public class AmbientPedestrians : MonoBehaviour
         {
             nextFeet.y = ground.y;
         }
-        w.Body.position = nextFeet + Vector3.up * (_height / 2f);
+        w.Body.position = nextFeet + Vector3.up * w.PivotHeight;
         w.Body.rotation = Quaternion.Slerp(w.Body.rotation, Quaternion.LookRotation(dir), dt * 6f);
+        return true;
     }
 
     private void FinishLeg(Walker w)

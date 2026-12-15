@@ -172,6 +172,18 @@ public class TutorialManager : MonoBehaviour
         return true;
     }
 
+    /// <summary>
+    /// 【只給 PhaseManager（A19）】從第三階段起點開始（重新挑戰、開發者一開場就跳）時呼叫：
+    /// 教學不會進行，把車庫裡沒打掉的教學菸怪收起來（不留煙霧、不出現在場上）。
+    /// </summary>
+    public void HideTutorialMonsterForPhase3Start()
+    {
+        if (_tutorialMonster != null && !_tutorialMonster.IsDefeated)
+        {
+            _tutorialMonster.gameObject.SetActive(false);
+        }
+    }
+
     private void Update()
     {
         if (!IsActive || _playerController == null)

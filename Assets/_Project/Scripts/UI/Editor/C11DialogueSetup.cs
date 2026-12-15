@@ -112,8 +112,7 @@ internal static class C11DialogueSetup
         SetArray(fields, "_buttons", new UnityEngine.Object[] { prev, next, play, check });
         string[] oldNames = { "C8DialogueTests", "C7TestControls", "C9TestControls", "C10TestControls" };
         var old = host.GetComponentsInChildren<Transform>(true).Where(t => oldNames.Contains(t.name)).Select(t => t.gameObject).ToList();
-        C2OpeningDialog opening = host.GetComponentInChildren<C2OpeningDialog>(true);
-        if (opening) old.Add(opening.gameObject);
+        // A21（A 代改）：C2OpeningDialog 已刪除，不再加入舊測試畫面清單。
         SetArray(fields, "_otherTestViews", old.Cast<UnityEngine.Object>().ToArray());
         fields.ApplyModifiedPropertiesWithoutUndo();
         EditorSceneManager.MarkSceneDirty(scene);

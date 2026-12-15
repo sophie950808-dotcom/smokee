@@ -10,7 +10,7 @@ using UnityEngine.InputSystem;
 /// - 支援 3.0 可設定步驟序列（StoryEventData）：依序執行對話、旁白、選項、傳送、小互動、清菸怪、E 互動、就診紀錄、場景演出、交付、回街道並回報 PhaseManager。
 /// - 若某段故事尚未在 Inspector 填入 StoryEventData，會自動沿用原本的 NPC 跑來求救流程，確保現有 GameScene 不中斷。
 /// - 故事一、二已移除菸怪配置；只有故事三支援 ClearMonsters（淨化 0）。
-/// - 開發者鍵 7／8／9 改用新版 Input System（Keyboard.current）。
+/// - （A21）原本的開發者鍵 7／8／9 已移除，改用 A 的 DevHotkeys「Shift + 7／8／9」（PhaseManager.DevJumpToStory）。
 /// </summary>
 public class StoryEventDirector : MonoBehaviour
 {
@@ -64,6 +64,8 @@ public class StoryEventDirector : MonoBehaviour
     private string _fallbackNoticeTitle = "";
     private string _fallbackNoticeBody = "";
     private string _fallbackNoticeButton = "確認";
+    // 【D12，A 經使用者授權修改】提示視窗的圖片（例如藏寶圖）；null = 不顯示圖片
+    private Texture2D _fallbackNoticeImage;
     private Action _fallbackNoticeCallback;
 
     // B23 故事三：抓時機按空白鍵調小阿公手機音量小遊戲狀態
@@ -311,7 +313,8 @@ public class StoryEventDirector : MonoBehaviour
                     yield return ShowFallbackNoticeRoutine(
                         string.IsNullOrEmpty(step.Prompt) ? "提示" : step.Prompt,
                         step.InteractPrompt ?? "",
-                        "確認");
+                        "確認",
+                        step.Image);
                     break;
 
                 case StoryStepType.VolumeMiniGame:
@@ -427,11 +430,6 @@ public class StoryEventDirector : MonoBehaviour
             if (PhaseManager.Instance != null)
             {
                 PhaseManager.Instance.ReportEventAccepted(eventIndex);
-                // 若是用 8／9 快捷鍵跳關測試，補呼叫 DevSetRefusal(false) 讓拒絕懲罰確實結束
-                if (PhaseManager.Instance.IsHelpRefused)
-                {
-                    PhaseManager.Instance.DevSetRefusal(false);
-                }
             }
             yield return RunDialogueStep(chosen.Response, chosen.InlineResponse);
         }
@@ -454,11 +452,6 @@ public class StoryEventDirector : MonoBehaviour
             if (PhaseManager.Instance != null)
             {
                 PhaseManager.Instance.ReportHelpRefused(eventIndex);
-                // 若是用 8／9 快捷鍵跳關測試（尚未輪到該事件），自動改用 DevSetRefusal(true) 觸發完整拒絕效果
-                if (!PhaseManager.Instance.IsHelpRefused)
-                {
-                    PhaseManager.Instance.DevSetRefusal(true);
-                }
             }
 
             // NPC 跟隨玩家，等玩家回頭對 NPC 按 E 再重問同一個選項（再拒絕不會重新計算）
@@ -491,10 +484,6 @@ public class StoryEventDirector : MonoBehaviour
                 if (PhaseManager.Instance != null)
                 {
                     PhaseManager.Instance.ReportEventAccepted(eventIndex);
-                    if (PhaseManager.Instance.IsHelpRefused)
-                    {
-                        PhaseManager.Instance.DevSetRefusal(false);
-                    }
                 }
             }
             yield return RunDialogueStep(chosen.Response, chosen.InlineResponse);
@@ -664,8 +653,9 @@ public class StoryEventDirector : MonoBehaviour
         if (pc != null) pc.SetControlLock("VolumeMiniGame", false);
     }
 
-    private IEnumerator ShowFallbackNoticeRoutine(string title, string body, string buttonText)
+    private IEnumerator ShowFallbackNoticeRoutine(string title, string body, string buttonText, Texture2D image = null)
     {
+        _fallbackNoticeImage = image;
         PlayerController pc = player != null ? player.GetComponent<PlayerController>() : FindFirstObjectByType<PlayerController>();
         if (pc != null) pc.SetControlLock("StoryFallbackUI", true);
         if (GameManager.Instance != null) GameManager.Instance.SetInterrupted("StoryFallbackUI", true);
@@ -683,6 +673,7 @@ public class StoryEventDirector : MonoBehaviour
 
         while (!done) yield return null;
 
+        _fallbackNoticeImage = null;
         if (GameManager.Instance != null) GameManager.Instance.SetInterrupted("StoryFallbackUI", false);
         if (pc != null) pc.SetControlLock("StoryFallbackUI", false);
     }
@@ -1357,14 +1348,8 @@ public class StoryEventDirector : MonoBehaviour
         pc.SetActionLocked(PlayerAction.Interact, ArriveLockKey, locked && lockInteract);
     }
 
-    private void Update()
-    {
-        Keyboard kb = Keyboard.current;
-        if (kb == null) return;
-        if (kb.digit7Key.wasPressedThisFrame) TriggerStoryEvent(1);
-        else if (kb.digit8Key.wasPressedThisFrame) TriggerStoryEvent(2);
-        else if (kb.digit9Key.wasPressedThisFrame) TriggerStoryEvent(3);
-    }
+    // A21（A 代改）：原本的 7／8／9 跳關（沒判斷 devMode、和 DevHotkeys 撞鍵）已移除，
+    // 改用 A 的 DevHotkeys「Shift + 7／8／9」→ PhaseManager.DevJumpToStory，走正式的 OnStoryEventRequested 流程。
 
     private void OnGUI()
     {
@@ -1402,10 +1387,28 @@ public class StoryEventDirector : MonoBehaviour
         {
             float bw = Mathf.Min(680, Screen.width - 40);
             float bh = 230;
+
+            // 【D12】有圖片時：視窗加高，圖片放在標題下方，照原比例縮放（最大約 540 × 360，也不超過畫面高度的一半）
+            float imgW = 0f, imgH = 0f;
+            if (_fallbackNoticeImage != null && _fallbackNoticeImage.width > 0 && _fallbackNoticeImage.height > 0)
+            {
+                float aspect = (float)_fallbackNoticeImage.width / _fallbackNoticeImage.height;
+                imgW = Mathf.Min(540f, bw - 60f);
+                imgH = imgW / aspect;
+                float maxH = Mathf.Min(360f, Screen.height * 0.5f);
+                if (imgH > maxH) { imgH = maxH; imgW = imgH * aspect; }
+                bh += imgH + 12f;
+            }
+
             float bx = (Screen.width - bw) / 2f;
             float by = (Screen.height - bh) / 2f;
 
             GUI.Box(new Rect(bx, by, bw, bh), "");
+
+            if (imgH > 0f)
+            {
+                GUI.DrawTexture(new Rect(bx + (bw - imgW) / 2f, by + 64, imgW, imgH), _fallbackNoticeImage, ScaleMode.ScaleToFit);
+            }
 
             GUIStyle titleStyle = new GUIStyle(GUI.skin.label)
             {
@@ -1424,7 +1427,8 @@ public class StoryEventDirector : MonoBehaviour
                 wordWrap = true
             };
             bodyStyle.normal.textColor = Color.white;
-            GUI.Label(new Rect(bx + 30, by + 64, bw - 60, 86), _fallbackNoticeBody, bodyStyle);
+            float bodyY = imgH > 0f ? by + 64 + imgH + 12f : by + 64;
+            GUI.Label(new Rect(bx + 30, bodyY, bw - 60, 86), _fallbackNoticeBody, bodyStyle);
 
             if (GUI.Button(new Rect(bx + (bw - 260) / 2f, by + bh - 62, 260, 44), _fallbackNoticeButton))
             {

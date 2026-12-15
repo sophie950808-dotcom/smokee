@@ -15,6 +15,7 @@ using UnityEngine.InputSystem;
 ///        空檔 20 秒（_storyGapSeconds），空檔菸怪清完提前結束（B 的生成器呼叫 NotifyEventGapMonstersCleared）。
 /// 【A27 完成】取消規則介紹視窗：登場演出結束（或 B16 還沒接上）→ 直接開戰（OnBossFightStarted 只觸發一次）；
 ///        重新挑戰時登場動畫可以「按左鍵跳過」（StartPhase3(isRetry: true)，A19 呼叫）。
+/// 【A19 完成】從第三階段重新挑戰：場景重新載入後（Phase3Checkpoint.IsRetryPending）等一幀，直接從第三階段起點開始。
 /// </summary>
 public class PhaseManager : MonoBehaviour
 {
@@ -206,11 +207,6 @@ public class PhaseManager : MonoBehaviour
     /// <summary>要播 BOSS 登場動畫時觸發（進入第三階段時；重新挑戰時也會再觸發）。B 監聽。</summary>
     public event Action OnBossIntroRequested;
 
-    /// <summary>（已取消）以前用來顯示第三階段規則介紹視窗。A27 起不會再觸發，只保留名稱讓 C 的舊程式能編譯。</summary>
-    [Obsolete("3.0 取消規則介紹視窗，A27 起不再觸發。BOSS 血條請改聽 OnPhaseChanged(Phase3)；快捷欄聽 OnBossFightStarted。I5 刪除。")]
-#pragma warning disable 67 // A27 起永遠不觸發
-    public event Action OnRulesIntroRequested;
-#pragma warning restore 67
 
     /// <summary>
     /// （A27）「按左鍵跳過」提示要顯示（true）或隱藏（false）時觸發。只有重新挑戰時的登場動畫會出現。
@@ -288,6 +284,48 @@ public class PhaseManager : MonoBehaviour
         {
             _subscribedRouteManager.OnOpeningFinished += HandleOpeningFinished;
         }
+
+        // A19：從第三階段重新挑戰（或開發者一開場就跳）→ 等一幀，讓所有物件的 Start 都跑完、監聽都接好，再套用起點
+        if (Phase3Checkpoint.IsRetryPending)
+        {
+            StartCoroutine(BeginFromPhase3CheckpointNextFrame());
+        }
+    }
+
+    /// <summary>
+    /// A19：場景重新載入後從第三階段起點開始：
+    /// 藏起教學菸怪 → GameManager 還原 HP、道具、用時、玩家位置（OnPhase3Retry）→ StartPhase3（重新挑戰時登場可跳過）。
+    /// </summary>
+    private System.Collections.IEnumerator BeginFromPhase3CheckpointNextFrame()
+    {
+        yield return null;
+
+        bool isDevStart = Phase3Checkpoint.IsPendingDevStart;
+        Phase3Snapshot snapshot = Phase3Checkpoint.Snapshot;
+        float carriedElapsedTime = Phase3Checkpoint.CarriedElapsedTime;
+        Phase3Checkpoint.ConsumePendingRetry();
+
+        GameManager gameManager = GameManager.Instance;
+        if (gameManager == null || snapshot == null)
+        {
+            Debug.LogWarning("[PhaseManager] 要從第三階段起點開始，但場景裡沒有 GameManager 或沒有快照，已取消。", this);
+            yield break;
+        }
+
+        // 教學不會進行：車庫裡的教學菸怪收起來，不留在場上
+        if (TutorialManager.Instance != null)
+        {
+            TutorialManager.Instance.HideTutorialMonsterForPhase3Start();
+        }
+
+        Debug.Log("[PhaseManager] 從第三階段起點開始（" + (isDevStart ? "開發者跳關" : "第 " + Phase3Checkpoint.RetryCount + " 次重新挑戰") + "）。", this);
+        if (!gameManager.BeginFromPhase3Checkpoint(snapshot, carriedElapsedTime))
+        {
+            yield break;
+        }
+
+        // 開發者跳關視為第一次進入（登場不能跳過）；真正的重新挑戰可以按左鍵跳過（DECISIONS 3.0-D17）
+        StartPhase3(isRetry: !isDevStart);
     }
 
     private void OnDestroy()
@@ -576,13 +614,6 @@ public class PhaseManager : MonoBehaviour
         StartBossFight();
     }
 
-    /// <summary>（已取消）以前由 C 的 RulesIntroWindow 呼叫。A27 起沒有作用，只印一行 Log。</summary>
-    [Obsolete("3.0 取消規則介紹視窗（C23 刪除 RulesIntroWindow），A27 起沒有作用。I5 刪除。")]
-    public void NotifyRulesIntroClosed()
-    {
-        Debug.Log("[PhaseManager] 3.0 已取消規則介紹視窗，NotifyRulesIntroClosed 沒有作用（BOSS 登場後會直接開戰）。", this);
-    }
-
     /// <summary>
     /// 【只給 A 的 DevTools】跳過登場演出，直接開始 BOSS 戰。只在第三階段、BOSS 登場中（戰鬥還沒開始）時有效。
     /// </summary>
@@ -638,7 +669,7 @@ public class PhaseManager : MonoBehaviour
     /// <summary>
     /// 【只給 A 的 DevTools】直接跳到第三階段。
     /// 【A11】遊戲進行中（第一、二階段）：在場景內直接切到第三階段，快照用當下真實的 HP。
-    /// 【F4／A19】一開場就跳（預設快照、重新載入場景）之後完成。
+    /// 【A19】開場中（還沒開始）：GameManager.DevStartFromPhase3()，用預設快照、重新載入場景，走和重新挑戰相同的起點流程。
     /// </summary>
     public void DevJumpToPhase3()
     {
@@ -647,11 +678,16 @@ public class PhaseManager : MonoBehaviour
         {
             return;
         }
+        if (gameManager.State == GameState.Opening && _currentPhase == GamePhase.Opening)
+        {
+            gameManager.DevStartFromPhase3();
+            return;
+        }
         if (gameManager.State != GameState.Playing
             || (_currentPhase != GamePhase.Phase1 && _currentPhase != GamePhase.Phase2))
         {
-            Debug.Log("[PhaseManager] 開發者跳到第三階段：目前只支援第一、二階段（目前 " + _currentPhase
-                      + "）；一開場就跳過去在 F4／A19 完成。", this);
+            Debug.Log("[PhaseManager] 開發者跳到第三階段：只支援開場中、第一、二階段（目前 " + _currentPhase
+                      + "）；教學中請先按 F1。", this);
             return;
         }
 
@@ -732,6 +768,67 @@ public class PhaseManager : MonoBehaviour
             return;
         }
         _eventGapRemaining = Mathf.Max(0f, seconds);
+    }
+
+    /// <summary>
+    /// 【只給 A 的 DevTools】（A21）直接跳到第 n 段故事（index 0/1/2），走正式流程：
+    /// 設成那段故事的「等待接受」，觸發 OnStoryEventRequested，B 的 StoryEventDirector 讓那位 NPC 跑來求救。
+    /// 第一階段時直接切到第二階段（不請求故事一）；空檔中會結束空檔；拒絕中會先結束拒絕。
+    /// 淨化值不自動補（跳過的故事不加 +100）。故事進行中（等待接受、拒絕中、進行中）不能跳，請在故事和故事之間按。
+    /// 只在遊戲進行中的第一、二階段有效。
+    /// </summary>
+    public void DevJumpToStory(int index)
+    {
+        GameManager gameManager = GameManager.Instance;
+        if (gameManager == null || !gameManager.DevMode)
+        {
+            return;
+        }
+        if (index < 0 || index >= StoryEventCount)
+        {
+            Debug.LogWarning("[PhaseManager] 開發者跳到故事：編號 " + index + " 超出範圍（0～" + (StoryEventCount - 1) + "）。", this);
+            return;
+        }
+        if (gameManager.State != GameState.Playing
+            || (_currentPhase != GamePhase.Phase1 && _currentPhase != GamePhase.Phase2))
+        {
+            Debug.Log("[PhaseManager] 開發者跳到故事：只支援第一、二階段（目前 " + _currentPhase
+                      + "）；教學中請先按 F1。", this);
+            return;
+        }
+        if (_currentPhase == GamePhase.Phase2 && !_isInEventGap
+            && (_eventStage == EventStage.Requested || _eventStage == EventStage.Refused || _eventStage == EventStage.InProgress))
+        {
+            Debug.Log("[PhaseManager] 開發者跳到故事：事件 " + _currentEventIndex + " 正在進行（" + _eventStage
+                      + "），B 的故事演出中不會接新的故事。請先完成這段（或按 F8），在故事和故事之間再跳。", this);
+            return;
+        }
+
+        Debug.Log("[PhaseManager] 開發者跳到故事 " + index + "（淨化值不自動補，需要時按 Shift+1）。", this);
+
+        if (_isHelpRefused)
+        {
+            SetHelpRefused(false);
+        }
+
+        if (_isInEventGap)
+        {
+            int gapIndex = _eventGapIndex;
+            _isInEventGap = false;
+            _eventGapIndex = -1;
+            _eventGapRemaining = 0f;
+            Debug.Log("[PhaseManager] 空檔 " + gapIndex + " 因開發者跳關結束。", this);
+            OnEventGapEnded?.Invoke(gapIndex);
+        }
+
+        if (_currentPhase == GamePhase.Phase1)
+        {
+            // 不呼叫 EnterPhase2()，因為它會請求故事一
+            SetPhase(GamePhase.Phase2);
+            TaskHint.SetTask(PhaseHintSource, _phase2Hint);
+        }
+
+        RequestStoryEvent(index);
     }
 
     private void HandleOpeningFinished(OpeningRoute route)

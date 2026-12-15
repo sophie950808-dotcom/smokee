@@ -107,7 +107,7 @@ public struct ScoreResult
 {
     /// <summary>是否勝利。</summary>
     public bool IsWin;
-    /// <summary>結算時 HP。</summary>
+    /// <summary>計分用的 HP（勝利：打倒 BOSS 那一刻的 HP；失敗：當下 HP，正常失敗是 0）。</summary>
     public float RemainingHp;
     /// <summary>用時（秒）。v3.1 起代表「用時」，名稱不變。</summary>
     public float ClearTimeSeconds;
@@ -115,15 +115,15 @@ public struct ScoreResult
     public float SmokeSeconds;
     /// <summary>血量分 0–100。</summary>
     public float HpScore;
-    /// <summary>用時分 0–100。</summary>
+    /// <summary>用時分 0–100（整數；失敗 0）。</summary>
     public float TimeScore;
-    /// <summary>總分 0–100。</summary>
+    /// <summary>總分 0–100，四捨五入到整數（A18）。失敗記 0，結算畫面顯示「—」。</summary>
     public float TotalScore;
-    /// <summary>評級："S" "A" "B" "C" "D"。</summary>
+    /// <summary>評級："S" "A" "B" "C" "D"（失敗固定 "D"）。</summary>
     public string Grade;
-    /// <summary>頭銜（A18 才填，之前是空字串）。</summary>
+    /// <summary>頭銜（A18）：S 無菸守護者…D 還在咳嗽中；失敗「被菸霧吞沒」。文字在 ScoreSettings。</summary>
     public string Title;
-    /// <summary>是否可以「從第三階段重新挑戰」（第三階段失敗時為 true）。</summary>
+    /// <summary>是否可以「從第三階段重新挑戰」：失敗、而且結束時在第三階段才是 true（A18）。</summary>
     public bool CanRetryFromPhase3;
     /// <summary>結束時所在的階段。</summary>
     public GamePhase EndPhase;
