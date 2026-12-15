@@ -236,6 +236,11 @@ public class HitVfxSpawner : MonoBehaviour
         pr.receiveShadows = false;
     }
 
+    public static Material GetSharedParticleMaterial()
+    {
+        return GetOrCreateParticleMaterial();
+    }
+
     private static Material GetOrCreateParticleMaterial()
     {
         if (_sharedParticleMat != null) return _sharedParticleMat;
