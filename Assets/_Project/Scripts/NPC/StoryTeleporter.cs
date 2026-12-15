@@ -53,6 +53,7 @@ public class StoryTeleporter : MonoBehaviour
     /// </summary>
     public void Teleport(Transform player, Vector3 targetPos, Quaternion targetRot, Transform npc = null, Action onArrived = null)
     {
+        StoryAudioPlayer.Instance?.PlayTeleport();
         StartCoroutine(TeleportRoutine(player, targetPos, targetRot, npc, onArrived));
     }
 

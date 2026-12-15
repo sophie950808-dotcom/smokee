@@ -18,7 +18,7 @@ public static class B23Story3Setup
     private const string FolderPath = "Assets/_Project/ScriptableObjects";
     private const string AssetPath = FolderPath + "/Story3_GrandmaAndGrandpa.asset";
 
-    [MenuItem("Smokee/一鍵同步更新三個故事（B21＋B22＋B23）")]
+    [MenuItem("Smokee/B - 故事與整合/一鍵同步更新三個故事（B21＋B22＋B23）")]
     public static void SyncAllThreeStories()
     {
         B21Story1Setup.CreateAndBindStory1();
@@ -27,7 +27,7 @@ public static class B23Story3Setup
         Debug.Log("[Smokee] 已一次同步更新故事一、二、三資料檔並綁定到 StoryEventDirector（記得按 Ctrl+S 存檔場景）！");
     }
 
-    [MenuItem("Smokee/B23：建立故事三資料並接上 Director")]
+    [MenuItem("Smokee/B - 故事與整合/B23：建立故事三資料並接上 Director")]
     public static void CreateAndBindStory3()
     {
         if (!AssetDatabase.IsValidFolder(FolderPath))

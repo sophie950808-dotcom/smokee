@@ -457,6 +457,7 @@ public class OpeningSequence : MonoBehaviour
         Debug.Log("[開場演出] 車庫門正在升起...");
         if (garageDoor != null)
         {
+            StoryAudioPlayer.Instance?.PlayGarageDoor();
             Vector3 startPos = garageDoor.position;
             Vector3 targetPos = startPos + Vector3.up * doorOpenHeight;
             float elapsed = 0f;
@@ -528,6 +529,7 @@ public class OpeningSequence : MonoBehaviour
         }
         yield return new WaitForSeconds(0.35f);
 
+        StoryAudioPlayer.Instance?.PlayCough();
         Debug.Log($"[接受路線] 路人【{profile.roleName}】聞到二手菸狂咳，衝過來！", this);
 
         // ANI07–09（A 代改）：路人有模型與動手動畫時，依動作決定停在多遠（小朋友丟棒棒糖會停在比較遠的地方）
