@@ -19,7 +19,7 @@ public static class S04SmokingRoomBuilder
     private const string ModelFolder = "Assets/_Project/Models/SmokingRoom";
     private const string PrefabPath = ModelFolder + "/SmokingRoom_LowPoly.prefab";
 
-    [MenuItem("Smokee/S04＋S05：建立 LowPoly 吸菸室並替換場景原本的吸菸室")]
+    [MenuItem("Smokee/B - 場景佈置與音效/S04＋S05：建立 LowPoly 吸菸室並替換場景原本的吸菸室")]
     public static void BuildAndReplaceSmokingRoom()
     {
         EnsureFolder(ModelFolder);

@@ -66,6 +66,11 @@ public class SmokeMonster : MonoBehaviour, IHittable
     public float wanderSpeed = 1.0f;
     public float idleWaitTime = 2.0f;
 
+    [Header("跟隨抽菸 NPC 設定（有指定時會在該 NPC 身邊來回走動）")]
+    [SerializeField] private Transform followAnchor;
+    [SerializeField] private float followMinRadius = 1.2f;
+    [SerializeField] private float followMaxRadius = 2.8f;
+
     [Header("煙霧粒子元件")]
     public ParticleSystem smokeParticles;
 
@@ -204,6 +209,19 @@ public class SmokeMonster : MonoBehaviour, IHittable
         if (characterController != null) characterController.enabled = wasEnabled;
     }
 
+    /// <summary>指定一位抽菸 NPC 作為動態中心，菸怪會在該 NPC 身邊來回走動。</summary>
+    public void SetFollowAnchor(Transform anchor, float minRadius = 1.2f, float maxRadius = 2.8f)
+    {
+        followAnchor = anchor;
+        followMinRadius = Mathf.Max(0.6f, minRadius);
+        followMaxRadius = Mathf.Max(followMinRadius + 0.5f, maxRadius);
+        if (followAnchor != null)
+        {
+            spawnPoint = followAnchor.position;
+            PickNewWanderTarget();
+        }
+    }
+
     private void OnEnable()
     {
         if (!allMonsters.Contains(this)) allMonsters.Add(this);
@@ -240,6 +258,18 @@ public class SmokeMonster : MonoBehaviour, IHittable
 
     private void HandleWandering()
     {
+        // 若綁定抽菸 NPC 且 NPC 走遠了，立刻重新往他身邊靠攏
+        if (followAnchor != null && followAnchor.gameObject.activeInHierarchy)
+        {
+            Vector3 toAnchor = followAnchor.position - transform.position;
+            toAnchor.y = 0f;
+            if (toAnchor.magnitude > followMaxRadius + 1.4f)
+            {
+                isWaiting = false;
+                PickNewWanderTarget();
+            }
+        }
+
         if (isWaiting) return;
 
         Vector3 moveTarget = new Vector3(currentTarget.x, transform.position.y, currentTarget.z);
@@ -276,14 +306,29 @@ public class SmokeMonster : MonoBehaviour, IHittable
 
     private void PickNewWanderTarget()
     {
-        for (int retry = 0; retry < 5; retry++)
+        bool hasAnchor = followAnchor != null && followAnchor.gameObject.activeInHierarchy;
+        Vector3 center = hasAnchor ? followAnchor.position : spawnPoint;
+
+        for (int retry = 0; retry < 6; retry++)
         {
-            Vector2 c = Random.insideUnitCircle * wanderRadius;
-            Vector3 candidate = spawnPoint + new Vector3(c.x, 0, c.y);
+            Vector3 offset;
+            if (hasAnchor)
+            {
+                float angle = Random.Range(0f, Mathf.PI * 2f);
+                float dist = Random.Range(followMinRadius, followMaxRadius);
+                offset = new Vector3(Mathf.Cos(angle) * dist, 0f, Mathf.Sin(angle) * dist);
+            }
+            else
+            {
+                Vector2 c = Random.insideUnitCircle * wanderRadius;
+                offset = new Vector3(c.x, 0f, c.y);
+            }
+
+            Vector3 candidate = center + offset;
             candidate.y = transform.position.y;
 
             Vector3 dir = candidate - transform.position;
-            if (dir.sqrMagnitude < 0.01f) continue;
+            if (dir.sqrMagnitude < 0.04f) continue;
 
             // 射線只檢查水平方向的障礙物 (忽略自己與觸發器)
             Vector3 rayOrigin = transform.position + Vector3.up * 0.3f;
@@ -298,7 +343,7 @@ public class SmokeMonster : MonoBehaviour, IHittable
                 return;
             }
         }
-        currentTarget = transform.position;
+        currentTarget = hasAnchor ? center + (transform.position - center).normalized * followMinRadius : transform.position;
     }
 
     private static float lastIndestructibleToastTime = -10f;

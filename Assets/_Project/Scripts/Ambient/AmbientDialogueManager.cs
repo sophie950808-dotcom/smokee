@@ -156,7 +156,8 @@ public class AmbientDialogueManager : MonoBehaviour
             {
                 dlg = child.gameObject.AddComponent<AmbientDialogue>();
                 dlg.NpcType = cycle[idx % cycle.Length];
-                dlg.BubbleOffset = new Vector3(0f, 1.35f, 0f);
+                bool isModelWithFeetPivot = child.GetComponentInChildren<Animator>() != null;
+                dlg.BubbleOffset = new Vector3(0f, isModelWithFeetPivot ? 2.25f : 1.35f, 0f);
             }
             idx++;
         }

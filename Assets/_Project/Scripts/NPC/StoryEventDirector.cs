@@ -612,6 +612,7 @@ public class StoryEventDirector : MonoBehaviour
         _volumeZoneMax = 0.64f;
         _volumeFeedback = "等指標滑進綠色「安靜區」時，按下 [ Space 空白鍵 ]！";
         _volumeGameActive = true;
+        StoryAudioPlayer.Instance?.StartAiDrama(1f);
 
         float dir = 1f;
         float speed = 0.85f;
@@ -632,9 +633,16 @@ public class StoryEventDirector : MonoBehaviour
                 if (_volumeCursor >= _volumeZoneMin && _volumeCursor <= _volumeZoneMax)
                 {
                     _volumeHits++;
-                    _volumeFeedback = _volumeHits >= _volumeHitsRequired
-                        ? "✔ 音量已調到靜音！現在阿公聽得見奶奶了！"
-                        : $"✔ 成功降低音量！（{_volumeHits} / {_volumeHitsRequired}）再按一次調到靜音！";
+                    if (_volumeHits >= _volumeHitsRequired)
+                    {
+                        StoryAudioPlayer.Instance?.StopAiDrama();
+                        _volumeFeedback = "✔ 音量已調到靜音！現在阿公聽得見奶奶了！";
+                    }
+                    else
+                    {
+                        StoryAudioPlayer.Instance?.SetAiDramaVolume(0.4f);
+                        _volumeFeedback = $"✔ 成功降低音量！（{_volumeHits} / {_volumeHitsRequired}）再按一次調到靜音！";
+                    }
                     yield return new WaitForSeconds(0.55f);
                 }
                 else
@@ -651,6 +659,10 @@ public class StoryEventDirector : MonoBehaviour
 
         if (GameManager.Instance != null) GameManager.Instance.SetInterrupted("VolumeMiniGame", false);
         if (pc != null) pc.SetControlLock("VolumeMiniGame", false);
+
+        // SND02：阿公手機靜音後響起老奶奶哼歌與輕咳
+        StoryAudioPlayer.Instance?.PlayGrandmaHum();
+        StoryAudioPlayer.Instance?.PlayCough();
     }
 
     private IEnumerator ShowFallbackNoticeRoutine(string title, string body, string buttonText, Texture2D image = null)

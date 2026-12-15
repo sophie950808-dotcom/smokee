@@ -9,15 +9,15 @@ using UnityEngine;
 public class CigaretteAndExhaleVfx : MonoBehaviour
 {
     [Header("特效位置（NPC 局部座標）")]
-    [Tooltip("香菸火星與細煙的位置（約右手／嘴邊）")]
-    [SerializeField] private Vector3 _cigaretteOffset = new Vector3(0.28f, 1.35f, 0.35f);
+    [Tooltip("香菸火星與細煙的位置（約嘴邊前方）")]
+    [SerializeField] private Vector3 _cigaretteOffset = new Vector3(0.05f, 1.46f, 0.34f);
 
     [Tooltip("吐煙起始位置（約嘴部）")]
-    [SerializeField] private Vector3 _mouthOffset = new Vector3(0f, 1.55f, 0.35f);
+    [SerializeField] private Vector3 _mouthOffset = new Vector3(0.02f, 1.48f, 0.28f);
 
     [Header("V02 吐煙間隔（秒）")]
-    [SerializeField] private float _exhaleIntervalMin = 3.2f;
-    [SerializeField] private float _exhaleIntervalMax = 5.5f;
+    [SerializeField] private float _exhaleIntervalMin = 2.6f;
+    [SerializeField] private float _exhaleIntervalMax = 4.6f;
 
     [Header("狀態控制")]
     [Tooltip("是否一開始就處於燃燒抽菸狀態（SmokerNPC 會自動依 IsSmoking 決定）")]
@@ -25,6 +25,7 @@ public class CigaretteAndExhaleVfx : MonoBehaviour
 
     private SmokerNPC _smokerNpc;
     private SmokeSource _smokeSource;
+    private GameObject _cigaretteStickObj;
     private GameObject _emberObj;
     private ParticleSystem _tipSmokePs;
     private ParticleSystem _exhalePs;
@@ -95,6 +96,7 @@ public class CigaretteAndExhaleVfx : MonoBehaviour
     {
         _isLit = lit;
         if (_emberObj != null) _emberObj.SetActive(lit);
+        if (_cigaretteStickObj != null) _cigaretteStickObj.SetActive(lit);
 
         if (_tipSmokePs != null)
         {
@@ -124,17 +126,48 @@ public class CigaretteAndExhaleVfx : MonoBehaviour
 
     private void BuildVfxChildren()
     {
-        // 1. 橘紅燃燒火星小球（V01）
+        Shader litShader = Shader.Find("Universal Render Pipeline/Unlit");
+        if (litShader == null) litShader = Shader.Find("Sprites/Default");
+
+        // 0. 實體 3D 小香菸（白菸身＋橘濾嘴，讓遠處一眼看出 NPC 正在抽菸）
+        _cigaretteStickObj = new GameObject("CigaretteStick_V01");
+        _cigaretteStickObj.transform.SetParent(transform, false);
+        _cigaretteStickObj.transform.localPosition = _mouthOffset + new Vector3(0.03f, -0.01f, 0.04f);
+        _cigaretteStickObj.transform.localRotation = Quaternion.Euler(95f, 10f, 0f);
+
+        GameObject filter = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        filter.name = "Filter";
+        Destroy(filter.GetComponent<Collider>());
+        filter.transform.SetParent(_cigaretteStickObj.transform, false);
+        filter.transform.localPosition = new Vector3(0f, -0.025f, 0f);
+        filter.transform.localScale = new Vector3(0.026f, 0.028f, 0.026f);
+        Material filterMat = new Material(litShader) { name = "CigaretteFilterMat" };
+        Color filterCol = new Color(0.88f, 0.56f, 0.24f, 1f);
+        if (filterMat.HasProperty("_BaseColor")) filterMat.SetColor("_BaseColor", filterCol);
+        if (filterMat.HasProperty("_Color")) filterMat.SetColor("_Color", filterCol);
+        filter.GetComponent<Renderer>().sharedMaterial = filterMat;
+
+        GameObject paper = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        paper.name = "Paper";
+        Destroy(paper.GetComponent<Collider>());
+        paper.transform.SetParent(_cigaretteStickObj.transform, false);
+        paper.transform.localPosition = new Vector3(0f, 0.045f, 0f);
+        paper.transform.localScale = new Vector3(0.025f, 0.055f, 0.025f);
+        Material paperMat = new Material(litShader) { name = "CigarettePaperMat" };
+        Color paperCol = new Color(0.96f, 0.95f, 0.92f, 1f);
+        if (paperMat.HasProperty("_BaseColor")) paperMat.SetColor("_BaseColor", paperCol);
+        if (paperMat.HasProperty("_Color")) paperMat.SetColor("_Color", paperCol);
+        paper.GetComponent<Renderer>().sharedMaterial = paperMat;
+
+        // 1. 橘紅燃燒火星小球（V01，接在香菸最前端）
         _emberObj = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         _emberObj.name = "CigaretteEmber_V01";
         Destroy(_emberObj.GetComponent<Collider>());
-        _emberObj.transform.SetParent(transform, false);
-        _emberObj.transform.localPosition = _cigaretteOffset;
-        _emberObj.transform.localScale = Vector3.one * 0.055f;
+        _emberObj.transform.SetParent(_cigaretteStickObj.transform, false);
+        _emberObj.transform.localPosition = new Vector3(0f, 0.105f, 0f);
+        _emberObj.transform.localScale = Vector3.one * 0.045f;
 
         Renderer emberRen = _emberObj.GetComponent<Renderer>();
-        Shader litShader = Shader.Find("Universal Render Pipeline/Unlit");
-        if (litShader == null) litShader = Shader.Find("Sprites/Default");
         Material emberMat = new Material(litShader) { name = "CigaretteEmberMat" };
         Color emberColor = new Color(1f, 0.36f, 0.08f, 1f);
         if (emberMat.HasProperty("_BaseColor")) emberMat.SetColor("_BaseColor", emberColor);

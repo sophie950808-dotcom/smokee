@@ -24,7 +24,7 @@ public static class I6Wave1IntegrationSetup
     private const string MedicalRecordAssetPath = "Assets/_Project/ScriptableObjects/C1826/MedicalRecord_Fictional.asset";
     private const string Story2AssetPath = "Assets/_Project/ScriptableObjects/Story2_GirlAndFriends.asset";
 
-    [MenuItem("Smokee/I6：一鍵整合第一波新 Prefab 進 GameScene")]
+    [MenuItem("Smokee/B - 故事與整合/I6：一鍵整合第一波新 Prefab 進 GameScene")]
     public static void IntegrateWave1Prefabs()
     {
         var report = new StringBuilder();

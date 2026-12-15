@@ -14,7 +14,7 @@ public static class BArtVfxSetup
 {
     private const string BossVisualPrefabPath = "Assets/_Project/Prefabs/Boss/BossVisual.prefab";
 
-    [MenuItem("Smokee/B 美術：一鍵掛載特效（V01＋V02＋B14 動畫＋S05 吸菸室招牌）")]
+    [MenuItem("Smokee/B - 模型與特效/V01＋V02＋S05：一鍵掛載特效與吸菸室招牌")]
     public static void SetupBArtAndVfx()
     {
         var report = new StringBuilder();

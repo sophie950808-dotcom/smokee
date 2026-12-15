@@ -15,7 +15,7 @@ public static class M01SmokeMonsterBuilder
     private const string VisualPrefabPath = ModelFolder + "/SmokeMonsterVisual_LowPoly.prefab";
     private const string SmallMonsterPrefabPath = "Assets/_Project/Prefabs/SmokeMonster_Small.prefab";
 
-    [MenuItem("Smokee/M01：建立壞壞 LowPoly 小菸怪並套用到 SmokeMonster_Small")]
+    [MenuItem("Smokee/B - 模型與特效/M01：建立壞壞 LowPoly 小菸怪並套用到 SmokeMonster_Small")]
     public static void BuildAndApplySmokeMonster()
     {
         EnsureFolder(ModelFolder);

@@ -19,7 +19,7 @@ public static class B14BossModelBuilder
     private const string VisualModelPrefabPath = ModelFolder + "/BossVisual_LowPoly.prefab";
     private const string TargetBossVisualPath = "Assets/_Project/Prefabs/Boss/BossVisual.prefab";
 
-    [MenuItem("Smokee/B14：建立卡通 LowPoly 肌肉大煙怪 BOSS 並套用到 BossVisual")]
+    [MenuItem("Smokee/B - 模型與特效/B14：建立卡通 LowPoly 肌肉大煙怪 BOSS 並套用到 BossVisual")]
     public static void BuildAndApplyBossModel()
     {
         EnsureFolder(ModelFolder);

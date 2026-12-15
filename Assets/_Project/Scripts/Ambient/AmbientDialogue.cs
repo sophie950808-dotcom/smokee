@@ -53,6 +53,16 @@ public class AmbientDialogue : MonoBehaviour
         set => _bubbleOffset = value;
     }
 
+    private void Awake()
+    {
+        // B26 街道環境 NPC 自動補掛走路／待機動作（提示型站原地轉頭看玩家，其餘 6 位小範圍散步）
+        if (transform.parent != null && transform.parent.name == "AmbientNPCs_B26" && GetComponent<AmbientNpcWanderAndIdle>() == null)
+        {
+            var mover = gameObject.AddComponent<AmbientNpcWanderAndIdle>();
+            mover.canWander = _npcType != AmbientNpcType.Hint;
+        }
+    }
+
     private void OnDisable()
     {
         ForceHide();
