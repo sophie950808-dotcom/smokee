@@ -1,12 +1,12 @@
 using UnityEngine;
 
 /// <summary>
-/// B14 BOSS 動作與表情控制器（掛在 BossVisual.prefab 上，無論使用暫代外觀或 Asset Store 正式模型皆適用）：
-/// - 地面（Ground）：沉穩呼吸浮動＋怒氣紅橘發光雙眼
-/// - 天上（Sky）：較高頻盤旋浮動＋微前傾俯視玩家＋周圍濃煙
+/// B14 大煙怪 BOSS 動作與表情控制器（掛在 BossVisual.prefab 上）：
+/// - 地面（Ground）：沉穩呼吸浮動＋雙臂肌肉威嚇擺動＋底部濃煙漩渦尾旋轉
+/// - 天上（Sky）：較高頻盤旋浮動＋微前傾俯視玩家＋雙臂張開＋頭頂濃煙高速飄升
 /// - 降落瞬間（Sky → Ground）：重擊壓縮回彈（Squash & Stretch）
-/// - 最終虛弱（Final）：急促喘息抖動＋不穩定閃爍紅眼
-/// - 隨血量略微縮小（預設 1.0 → 0.78，保留威壓感又呈現虛弱變化）
+/// - 最終虛弱（Final）：急促喘息發抖＋眉毛下垂＋眼色閃爍不穩定
+/// - 披風隨風輕飄、頭頂 6 顆低多邊形煙球螺旋飄升、燃燒環微光呼吸、隨血量略微縮小
 /// </summary>
 public class BossVisualAnimator : MonoBehaviour
 {
@@ -22,8 +22,8 @@ public class BossVisualAnimator : MonoBehaviour
     [Range(0.5f, 1f)]
     [SerializeField] private float _minHpScaleRatio = 0.78f;
 
-    [Header("內建表情雙眼（換上有臉的正式模型時可取消勾選）")]
-    [SerializeField] private bool _useBuiltInEyes = true;
+    [Header("內建簡易雙眼（使用正式 LowPoly BOSS 模型時請保持取消勾選）")]
+    [SerializeField] private bool _useBuiltInEyes = false;
     [SerializeField] private Vector3 _eyesLocalOffset = new Vector3(0f, 0.55f, 0.52f);
     [SerializeField] private float _eyeSpacing = 0.28f;
 
@@ -34,9 +34,30 @@ public class BossVisualAnimator : MonoBehaviour
     private BossState _lastState = BossState.Inactive;
     private float _landSquashTimer = 0f;
 
-    private Material _eyeMat;
-    private Transform _leftEye;
-    private Transform _rightEye;
+    // 正式 LowPoly BOSS 關節自動連結
+    private Transform _armPivotL;
+    private Transform _armPivotR;
+    private Transform _capePivot;
+    private Transform _vortexTailRoot;
+    private Transform _smokePuffsRoot;
+    private Transform _browL;
+    private Transform _browR;
+    private Quaternion _armLBaseRot;
+    private Quaternion _armRBaseRot;
+    private Quaternion _capeBaseRot;
+    private Quaternion _browLBaseRot;
+    private Quaternion _browRBaseRot;
+    private Transform[] _vortexRings;
+    private Transform[] _crownPuffs;
+
+    private Material _eyeMatInstance;
+    private Material _emberMatInstance;
+    private Transform _builtInLeftEye;
+    private Transform _builtInRightEye;
+
+    private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
+    private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+    private static readonly int ColorId = Shader.PropertyToID("_Color");
 
     private void Awake()
     {
@@ -45,10 +66,18 @@ public class BossVisualAnimator : MonoBehaviour
         _controller = GetComponentInParent<BossController>();
         _health = GetComponentInParent<BossHealth>();
 
-        if (_useBuiltInEyes)
+        BindModelJoints();
+
+        if (_useBuiltInEyes && _eyeMatInstance == null)
         {
             BuildBuiltInEyes();
         }
+    }
+
+    private void OnDestroy()
+    {
+        if (_eyeMatInstance != null) Destroy(_eyeMatInstance);
+        if (_emberMatInstance != null) Destroy(_emberMatInstance);
     }
 
     private void Update()
@@ -61,7 +90,7 @@ public class BossVisualAnimator : MonoBehaviour
         // 偵測 Sky → Ground / Final 降落瞬間，播放重擊壓縮回彈
         if (_lastState == BossState.Sky && (state == BossState.Ground || state == BossState.Final))
         {
-            _landSquashTimer = 0.35f;
+            _landSquashTimer = 0.38f;
         }
         _lastState = state;
 
@@ -72,7 +101,7 @@ public class BossVisualAnimator : MonoBehaviour
 
         float hpScale = _scaleWithHp ? Mathf.Lerp(_minHpScaleRatio, 1f, hpRatio) : 1f;
 
-        // 1. 依狀態計算浮動、傾斜與呼吸縮放
+        // 1. 主體浮動、傾斜與呼吸
         Vector3 posOffset = Vector3.zero;
         Vector3 eulerOffset = Vector3.zero;
         Vector3 animScale = Vector3.one;
@@ -81,60 +110,217 @@ public class BossVisualAnimator : MonoBehaviour
         {
             case BossState.Sky:
                 posOffset.y = Mathf.Sin(t * _skyBobSpeed) * _skyBobHeight;
-                posOffset.x = Mathf.Cos(t * (_skyBobSpeed * 0.5f)) * 0.18f;
+                posOffset.x = Mathf.Cos(t * (_skyBobSpeed * 0.5f)) * 0.22f;
                 eulerOffset.x = _skyForwardTilt + Mathf.Sin(t * 2.5f) * 3f;
-                eulerOffset.z = Mathf.Sin(t * 2.2f) * 6f;
+                eulerOffset.z = Mathf.Sin(t * 2.2f) * 5.5f;
                 break;
 
             case BossState.Final:
-                // 最終虛弱：急促喘息與微微發抖
-                posOffset.y = Mathf.Sin(t * 6.5f) * 0.12f;
-                posOffset.x = Mathf.Sin(t * 28f) * 0.04f;
+                posOffset.y = Mathf.Sin(t * 6.5f) * 0.14f;
+                posOffset.x = Mathf.Sin(t * 28f) * 0.05f;
                 float pant = 1f + Mathf.Sin(t * 6.5f) * 0.05f;
                 animScale = new Vector3(pant, 2f - pant, pant);
                 break;
 
             case BossState.Defeated:
-                // 敗北消散前快速縮扁
                 animScale = Vector3.Lerp(transform.localScale, Vector3.one * 0.05f, Time.deltaTime * 4f);
                 break;
 
             default: // Ground / Intro / Inactive
                 posOffset.y = Mathf.Sin(t * _groundBobSpeed) * _groundBobHeight;
-                float breath = 1f + Mathf.Sin(t * _groundBobSpeed) * 0.04f;
+                float breath = 1f + Mathf.Sin(t * _groundBobSpeed) * 0.035f;
                 animScale = new Vector3(breath, 2f - breath, breath);
-                eulerOffset.z = Mathf.Sin(t * 1.3f) * 3f;
+                eulerOffset.z = Mathf.Sin(t * 1.3f) * 2.5f;
                 break;
         }
 
-        // 2. 落地重擊壓縮回彈（Squash & Stretch）
+        // 2. 落地重擊壓縮回彈
         if (_landSquashTimer > 0f)
         {
             _landSquashTimer = Mathf.Max(0f, _landSquashTimer - Time.deltaTime);
-            float k = _landSquashTimer / 0.35f;
-            float squash = Mathf.Sin(k * Mathf.PI) * 0.25f;
+            float k = _landSquashTimer / 0.38f;
+            float squash = Mathf.Sin(k * Mathf.PI) * 0.24f;
             animScale.x *= 1f + squash;
             animScale.z *= 1f + squash;
-            animScale.y *= 1f - squash * 0.85f;
+            animScale.y *= 1f - squash * 0.82f;
         }
 
         transform.localPosition = _baseLocalPos + posOffset;
         transform.localRotation = Quaternion.Slerp(transform.localRotation, Quaternion.Euler(eulerOffset), Time.deltaTime * 8f);
         transform.localScale = Vector3.Scale(_baseLocalScale * hpScale, animScale);
 
-        UpdateEyesExpression(state, t);
+        // 3. 肌肉雙臂、披風、濃煙漩渦尾、頭頂煙球與表情動畫
+        AnimateLimbsAndCape(state, t);
+        AnimateVortexTail(state, t);
+        AnimateCrownSmokePuffs(state, t);
+        UpdateExpressionAndGlow(state, t);
+    }
+
+    private void AnimateLimbsAndCape(BossState state, float t)
+    {
+        float armSpeed = state == BossState.Sky ? 4.2f : (state == BossState.Final ? 6.0f : 2.4f);
+        float armAmp = state == BossState.Sky ? 12f : 7f;
+        float skyOpen = state == BossState.Sky ? 16f : 0f;
+        float wave = Mathf.Sin(t * armSpeed) * armAmp;
+
+        if (_armPivotL != null)
+        {
+            _armPivotL.localRotation = _armLBaseRot * Quaternion.Euler(wave * 0.6f, 0f, -skyOpen - wave);
+        }
+        if (_armPivotR != null)
+        {
+            _armPivotR.localRotation = _armRBaseRot * Quaternion.Euler(-wave * 0.6f, 0f, skyOpen + wave);
+        }
+
+        if (_capePivot != null)
+        {
+            float billow = (state == BossState.Sky ? 14f : 6f) + Mathf.Sin(t * 3.8f) * 6f;
+            _capePivot.localRotation = _capeBaseRot * Quaternion.Euler(billow, 0f, Mathf.Sin(t * 2.1f) * 3f);
+        }
+    }
+
+    private void AnimateVortexTail(BossState state, float t)
+    {
+        if (_vortexRings == null || _vortexRings.Length == 0) return;
+        float spinMul = state == BossState.Sky ? 2.0f : 1.0f;
+        for (int i = 0; i < _vortexRings.Length; i++)
+        {
+            Transform ring = _vortexRings[i];
+            if (ring == null) continue;
+            float speed = (95f + i * 45f) * spinMul;
+            ring.Rotate(0f, speed * Time.deltaTime, 0f, Space.Self);
+        }
+    }
+
+    private void AnimateCrownSmokePuffs(BossState state, float t)
+    {
+        if (_crownPuffs == null || _crownPuffs.Length == 0) return;
+        float riseSpeed = state == BossState.Sky ? 0.42f : 0.28f;
+        const float maxHeight = 1.45f;
+
+        for (int i = 0; i < _crownPuffs.Length; i++)
+        {
+            Transform p = _crownPuffs[i];
+            if (p == null) continue;
+
+            float frac = Mathf.Repeat(t * riseSpeed + (float)i / _crownPuffs.Length, 1f);
+            float angle = frac * Mathf.PI * 2.2f + i * 1.1f;
+            float radius = Mathf.Lerp(0.18f, 0.58f, frac);
+            float y = frac * maxHeight;
+
+            float scale = frac < 0.72f
+                ? Mathf.Lerp(0.16f, 0.44f, frac / 0.72f)
+                : Mathf.Lerp(0.44f, 0.02f, (frac - 0.72f) / 0.28f);
+
+            p.localPosition = new Vector3(Mathf.Cos(angle) * radius, y, Mathf.Sin(angle) * radius);
+            p.localScale = Vector3.one * scale;
+            p.localRotation = Quaternion.Euler(t * 30f + i * 35f, t * 48f, i * 22f);
+        }
+    }
+
+    private void UpdateExpressionAndGlow(BossState state, float t)
+    {
+        Color eyeColor;
+        float browDelta = 0f;
+        switch (state)
+        {
+            case BossState.Sky:
+                eyeColor = new Color(1f, 0.55f, 0.08f, 1f) * 1.65f;
+                browDelta = 8f;
+                break;
+            case BossState.Final:
+                float flicker = 0.45f + 0.55f * Mathf.Abs(Mathf.Sin(t * 14f));
+                eyeColor = new Color(1f, 0.14f, 0.10f, 1f) * (1.2f * flicker);
+                browDelta = -22f; // 虛弱時眉頭下垂
+                break;
+            default:
+                eyeColor = new Color(1f, 0.38f, 0.08f, 1f) * 1.35f;
+                browDelta = Mathf.Sin(t * 2.3f) * 4f;
+                break;
+        }
+
+        if (_eyeMatInstance != null)
+        {
+            if (_eyeMatInstance.HasProperty(BaseColorId)) _eyeMatInstance.SetColor(BaseColorId, eyeColor);
+            if (_eyeMatInstance.HasProperty(ColorId)) _eyeMatInstance.SetColor(ColorId, eyeColor);
+            if (_eyeMatInstance.HasProperty(EmissionColorId)) _eyeMatInstance.SetColor(EmissionColorId, eyeColor);
+        }
+
+        if (_emberMatInstance != null && _emberMatInstance.HasProperty(EmissionColorId))
+        {
+            float glow = 1.25f + 0.45f * Mathf.Sin(t * 5.2f);
+            _emberMatInstance.SetColor(EmissionColorId, new Color(1f, 0.42f, 0.06f) * glow);
+        }
+
+        if (_browL != null) _browL.localRotation = _browLBaseRot * Quaternion.Euler(0f, 0f, -browDelta);
+        if (_browR != null) _browR.localRotation = _browRBaseRot * Quaternion.Euler(0f, 0f, browDelta);
+
+        if (_builtInLeftEye != null && _builtInRightEye != null)
+        {
+            float tilt = state == BossState.Final ? -12f : 18f;
+            _builtInLeftEye.localRotation = Quaternion.Euler(0f, 0f, -tilt);
+            _builtInRightEye.localRotation = Quaternion.Euler(0f, 0f, tilt);
+        }
+    }
+
+    private void BindModelJoints()
+    {
+        _armPivotL = FindChild("ArmPivot_L");
+        _armPivotR = FindChild("ArmPivot_R");
+        _capePivot = FindChild("CapePivot");
+        _vortexTailRoot = FindChild("VortexTailRoot");
+        _smokePuffsRoot = FindChild("SmokePuffsRoot");
+        _browL = FindChild("Brow_L");
+        _browR = FindChild("Brow_R");
+
+        if (_armPivotL != null) _armLBaseRot = _armPivotL.localRotation;
+        if (_armPivotR != null) _armRBaseRot = _armPivotR.localRotation;
+        if (_capePivot != null) _capeBaseRot = _capePivot.localRotation;
+        if (_browL != null) _browLBaseRot = _browL.localRotation;
+        if (_browR != null) _browRBaseRot = _browR.localRotation;
+
+        if (_vortexTailRoot != null)
+        {
+            int c = _vortexTailRoot.childCount;
+            _vortexRings = new Transform[c];
+            for (int i = 0; i < c; i++) _vortexRings[i] = _vortexTailRoot.GetChild(i);
+        }
+
+        if (_smokePuffsRoot != null)
+        {
+            int c = _smokePuffsRoot.childCount;
+            _crownPuffs = new Transform[c];
+            for (int i = 0; i < c; i++) _crownPuffs[i] = _smokePuffsRoot.GetChild(i);
+        }
+
+        // 抓取發光眼與燃燒環的獨立材質實例
+        Transform eyeL = FindChild("BossEyeGlow_L");
+        Transform eyeR = FindChild("BossEyeGlow_R");
+        if (eyeL != null && eyeL.TryGetComponent<Renderer>(out Renderer rL))
+        {
+            _eyeMatInstance = rL.material;
+            if (eyeR != null && eyeR.TryGetComponent<Renderer>(out Renderer rR))
+            {
+                rR.sharedMaterial = _eyeMatInstance;
+            }
+        }
+
+        Transform ember = FindChild("BossEmberRing");
+        if (ember != null && ember.TryGetComponent<Renderer>(out Renderer rEmber))
+        {
+            _emberMatInstance = rEmber.material;
+        }
     }
 
     private void BuildBuiltInEyes()
     {
         Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
-        _eyeMat = new Material(unlit) { name = "BossEyeGlowMat" };
-
-        _leftEye = CreateEye("BossEye_L", new Vector3(-_eyeSpacing * 0.5f, 0f, 0f));
-        _rightEye = CreateEye("BossEye_R", new Vector3(_eyeSpacing * 0.5f, 0f, 0f));
+        _eyeMatInstance = new Material(unlit) { name = "BossEyeGlowMat" };
+        _builtInLeftEye = CreateFallbackEye("BossEye_L", new Vector3(-_eyeSpacing * 0.5f, 0f, 0f));
+        _builtInRightEye = CreateFallbackEye("BossEye_R", new Vector3(_eyeSpacing * 0.5f, 0f, 0f));
     }
 
-    private Transform CreateEye(string eyeName, Vector3 sideOffset)
+    private Transform CreateFallbackEye(string eyeName, Vector3 sideOffset)
     {
         GameObject eye = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         eye.name = eyeName;
@@ -142,40 +328,16 @@ public class BossVisualAnimator : MonoBehaviour
         eye.transform.SetParent(transform, false);
         eye.transform.localPosition = _eyesLocalOffset + sideOffset;
         eye.transform.localScale = new Vector3(0.18f, 0.10f, 0.10f);
-        eye.GetComponent<Renderer>().sharedMaterial = _eyeMat;
+        eye.GetComponent<Renderer>().sharedMaterial = _eyeMatInstance;
         return eye.transform;
     }
 
-    private void UpdateEyesExpression(BossState state, float t)
+    private Transform FindChild(string targetName)
     {
-        if (_eyeMat == null || _leftEye == null || _rightEye == null) return;
-
-        Color eyeColor;
-        float angerTilt;
-        switch (state)
+        foreach (Transform t in GetComponentsInChildren<Transform>(true))
         {
-            case BossState.Sky:
-                // 空中俯視：熾烈橘紅怒眼
-                eyeColor = new Color(1f, 0.42f, 0.10f, 1f);
-                angerTilt = 20f;
-                break;
-            case BossState.Final:
-                // 虛弱不穩定：閃爍暗紅眼
-                float flicker = 0.45f + 0.55f * Mathf.Abs(Mathf.Sin(t * 14f));
-                eyeColor = new Color(1f * flicker, 0.12f * flicker, 0.12f * flicker, 1f);
-                angerTilt = -12f; // 眉眼下垂顯虛弱
-                break;
-            default:
-                // 地面：深紅怒氣眼
-                eyeColor = new Color(0.95f, 0.20f, 0.15f, 1f);
-                angerTilt = 14f;
-                break;
+            if (t.name == targetName) return t;
         }
-
-        if (_eyeMat.HasProperty("_BaseColor")) _eyeMat.SetColor("_BaseColor", eyeColor);
-        if (_eyeMat.HasProperty("_Color")) _eyeMat.SetColor("_Color", eyeColor);
-
-        _leftEye.localRotation = Quaternion.Euler(0f, 0f, -angerTilt);
-        _rightEye.localRotation = Quaternion.Euler(0f, 0f, angerTilt);
+        return null;
     }
 }
