@@ -1,6 +1,6 @@
 # INTERFACES.md — 共用介面規格（3.0／第三次檢核）
 
-> 更新日期：**2026-12-15（D12：第 25 節 `StoryStep` 新增 `Image`，Notice 提示視窗可顯示藏寶圖）**；**2026-12-15（ANI01–04：玩家動畫——第 8 節 PlayerController 新增唯讀成員與 `OnJumped`、新增第 33 節 `PlayerAnimationDriver`／`PlayerHandProps`／`StoryLocationController.OnPlayerSnuff`、第 25 節故事一改成玩家捏熄）**；**2026-12-15（A19：從第三階段重新挑戰完成——第 22 節起點流程定案、`Phase3StartPoint`、`OnPhase3Retry` 開始觸發、背包由 A 呼叫 `Inventory.SetCount` 還原）**；**2026-12-14（D01：第 15 節新增 `HeldCigarette`，捏熄後香菸掉到地上變菸蒂）**；**2026-12-12（A18：結算資料定案——頭銜、總分整數、失敗總分記 0、`CanRetryFromPhase3` 第三階段失敗為 true、`ScoreSettings`）**；2026-12-12（I5：第 25 節依 B 的實作定案、故事三取消菸怪、刪除 `MonsterSize.Large`）**；2026-12-11（A28：打擊回饋 HitFeedback／CameraShake、OnHitResolved 開始觸發、HitInfo.Source）**；2026-12-09（A26：數字鍵 1／2／3 使用道具；A27：BOSS 登場流程改版、重新挑戰可跳過登場）；3.0 版本 2026-12-07（A22）。依據 **`docs/GDD_3.0.pdf`**（舊的 GDD_v3.1 已作廢，移到 `docs/archive/`）與 `docs/DECISIONS.md`。
+> 更新日期：**2026-12-16（ANI07–09：第 35 節 NPC 動畫——開場路人揮拐杖、丟棒棒糖、揮衣架；ANI05 的 NpcAnimationDriver 一併補上）**；**2026-12-16（V13／V14：口嚼錠清除與捏熄菸蒂特效——第 34 節新增 V13、V14，第 14 節 `ClearableSmoke.OnSmokeCleared`、第 15 節 `HeldCigarette.OnAnyDropped`／`TipPosition`）**；**2026-12-16（V05／V07／V11／V12：淨化特效——新增第 34 節 `PurifyFx`／`PurifyFxSpawner`／`HealEdgeGlow`／`TutorialGlow`，第 5 節發光提示改成 V07、第 12 節噴霧與貼片特效改由 A 播放）**；**2026-12-15（D12：第 25 節 `StoryStep` 新增 `Image`，Notice 提示視窗可顯示藏寶圖）**；**2026-12-15（ANI01–04：玩家動畫——第 8 節 PlayerController 新增唯讀成員與 `OnJumped`、新增第 33 節 `PlayerAnimationDriver`／`PlayerHandProps`／`StoryLocationController.OnPlayerSnuff`、第 25 節故事一改成玩家捏熄）**；**2026-12-15（A19：從第三階段重新挑戰完成——第 22 節起點流程定案、`Phase3StartPoint`、`OnPhase3Retry` 開始觸發、背包由 A 呼叫 `Inventory.SetCount` 還原）**；**2026-12-14（D01：第 15 節新增 `HeldCigarette`，捏熄後香菸掉到地上變菸蒂）**；**2026-12-12（A18：結算資料定案——頭銜、總分整數、失敗總分記 0、`CanRetryFromPhase3` 第三階段失敗為 true、`ScoreSettings`）**；2026-12-12（I5：第 25 節依 B 的實作定案、故事三取消菸怪、刪除 `MonsterSize.Large`）**；2026-12-11（A28：打擊回饋 HitFeedback／CameraShake、OnHitResolved 開始觸發、HitInfo.Source）**；2026-12-09（A26：數字鍵 1／2／3 使用道具；A27：BOSS 登場流程改版、重新挑戰可跳過登場）；3.0 版本 2026-12-07（A22）。依據 **`docs/GDD_3.0.pdf`**（舊的 GDD_v3.1 已作廢，移到 `docs/archive/`）與 `docs/DECISIONS.md`。
 > 三人（以及三種 AI 工具）都必須照這份的名稱與參數寫程式。
 > **要改這份文件，先在群組講，由 A 更新並合併進 develop。**
 > C 使用 ChatGPT 時，每次請把這份文件（或相關段落）上傳／貼給 ChatGPT。
@@ -299,12 +299,14 @@ public interface IQteInteractable : IInteractable {
 | `event Action OnPhase3Retry` | （✅A19）**已經**從第三階段起點開始時（場景已重新載入、HP 與道具已還原、玩家已在起點），緊接著進入第三階段。重新挑戰、開發者一開場就跳都會觸發。意思見第 22 節 |
 | 🆕A19 `bool BeginFromPhase3Checkpoint(Phase3Snapshot s, float carriedElapsedTime)` | 【只給 PhaseManager】場景載入後套用第三階段起點，見第 22 節 |
 | 🆕A19 `void DevStartFromPhase3()` | 【只給開發者工具】開場中直接跳到第三階段（預設快照、重新載入） |
+| 🆕A30 `void DevReloadToPhase3(Phase3Snapshot fallback)` / `void DevReloadToJump(DevJumpTarget target)` | 【只給 A 的 PhaseManager 開發者跳關】任何狀態都可以：記下目的地 → 重新載入場景。用時接續（開場、教學中跳從 0 開始）。見第 22 節 |
+| 🆕A30 `bool BeginFromDevJump(Phase3Snapshot state, float carriedElapsedTime, int purificationUnits, bool hasPose, Vector3 position, Quaternion rotation)` | 【只給 PhaseManager】場景載入後套用故事前／寶箱前的起點（Playing、用時、HP、暴露值 0、淨化、背包、玩家位置）。不觸發 `OnPhase3Retry`、`OnRoundStarted` |
 | `void FinishWithVictory()` | 【只給 PhaseManager 用】結局動畫結束 → 勝利結算（BOSS 沒被打倒時無效） |
 | `void BeginRun()` | 【只給 PhaseManager 用】新手教學開始 → 進入 Playing |
 | `void ResetRunForPhase1()` | 【只給 PhaseManager 用】教學結束 → 用時、HP、暴露值、淨化重設 ⇒ `OnRunReset` |
 
 - Esc 仍由 GameManager 讀。**B、C 不要自己 `SceneManager.LoadScene`**，一律呼叫上面兩個方法。
-- 開發者用：`DevMode`、`DevForceEnd(bool)`、🆕A11 `DevSetPurification(int)`、🆕A18 `ScoreResult DevPreviewVictoryScore()`（若現在勝利的預估，不改狀態）、🆕A18 `static string FormatResult(ScoreResult)`（一行文字，Console 用）；Inspector 🆕A18 `scoreSettings`（留空 = 預設值）；Inspector 🆕A11 `devAutoStart`（Off／Tutorial／Phase1，取代舊的 autoStartRound；場景有 RouteManager 時忽略）。
+- 開發者用：`DevMode`（🆕A30：Inspector 勾了 devMode，**而且**在 Editor／Development Build 或正式版已按 Ctrl+Shift+F12 解鎖才是 true）、🆕A30 `IsDevModeChecked`、`static IsDevUnlocked`、`DevUnlock()`、`DevForceEnd(bool)`、🆕A11 `DevSetPurification(int)`、🆕A18 `ScoreResult DevPreviewVictoryScore()`（若現在勝利的預估，不改狀態）、🆕A18 `static string FormatResult(ScoreResult)`（一行文字，Console 用）；Inspector 🆕A18 `scoreSettings`（留空 = 預設值）；Inspector 🆕A11 `devAutoStart`（Off／Tutorial／Phase1，取代舊的 autoStartRound；場景有 RouteManager 時忽略）。
 - ⚠️Obsolete `RemainingTime`：**暫時回傳用時**（讓 C 的舊 HUD 顯示往上數的時間），C10 改讀 `ElapsedTime` 後刪除。
 - A11 已刪除：`RoundDuration`、`OnFinalMinute`、`StartRound()`、`DevSetRemainingTime()`。
 
@@ -423,7 +425,7 @@ public interface IQteInteractable : IInteractable {
 | `void NotifyEndingFinished()` | B 的結局演出 | 結局動畫播完 → 勝利結算（Ending 階段才有效） |
 | `void EnterPhase3()` | 【只給 A 的 TreasureChest】 | 寶箱打開（第二階段、拿到藏寶圖後才有效，只有第一次有效） |
 | 🆕A17 `bool DevPrepareTreasureChest()` | 【只給 A 的 DevTools】 | 補齊開寶箱條件（淨化 600、藏寶圖），只在第一、二階段有效；之後 DevTools 呼叫 `TreasureChest.Interact()` |
-| `void DevJumpToPhase3()` / `void DevSetEventGapRemaining(float)` / 🆕A14 `void DevStartBossFight()` / 🆕A15 `void DevSetRefusal(bool)` / 🆕A21 `void DevJumpToStory(int)` | 【只給 A 的 DevTools】 | 開發者快捷鍵（`DevStartBossFight`：跳過登場與規則視窗，直接開始 BOSS 戰；`DevSetRefusal`：不檢查事件順序，直接開始／結束拒絕狀態，效果和真的拒絕相同，第三階段以前有效；`DevJumpToStory`（A21，DevHotkeys Shift＋7／8／9）：跳到故事 0/1/2，走正式的 `OnStoryEventRequested` 流程，第一階段會直接切到第二階段、空檔會結束、拒絕會先結束，淨化值不補，故事進行中不能跳。**B 的 StoryEventDirector 不再自己讀 7／8／9，也不再呼叫 `DevSetRefusal`**） |
+| `void DevJumpToPhase3()` / `void DevSetEventGapRemaining(float)` / 🆕A14 `void DevStartBossFight()` / 🆕A15 `void DevSetRefusal(bool)` / 🆕A21 `void DevJumpToStory(int)` / 🆕A30 `void DevJumpToTreasureChest()` | 【只給 A 的 DevTools】 | 開發者快捷鍵（`DevStartBossFight`：跳過登場與規則視窗，直接開始 BOSS 戰；`DevSetRefusal`：不檢查事件順序，直接開始／結束拒絕狀態，效果和真的拒絕相同，第三階段以前有效；`DevJumpToStory`（DevHotkeys Shift＋7／8／9）／`DevJumpToTreasureChest`（Shift＋0）／`DevJumpToPhase3`（Shift＋2）：🆕A30 **一律重新載入場景**再套用狀態（任何狀態都可以按，故事演出、對話、小遊戲中也不會留下殘局），狀態表見第 22 節；跳到故事後走正式的 `OnStoryEventRequested` 流程。**B 的 StoryEventDirector 不再自己讀 7／8／9，也不再呼叫 `DevSetRefusal`**） |
 
 - 編號不對、順序不對（例如還沒接受就完成、空檔中回報）的呼叫會被忽略並在 Console 印黃色警告。
 
@@ -470,6 +472,7 @@ public interface IQteInteractable : IInteractable {
 - 鎖定方式：`PlayerController.SetActionLocked(action, "Tutorial", true)`。教學沒解鎖的 E、道具、攻擊，B、C 不用自己判斷。已經教過的操作保持可用（第 2 步起仍可按 V）。
 - 🆕A12 `bool DevCompleteTutorial()`【只給 A 的 DevTools】：走正式完成流程，沒打掉的教學菸怪會收起來；教學沒在進行時回傳 false。
 - 🆕A12 **缺少場景物件時**（印黃色警告，不卡住）：沒有 `MoveTarget` → 第 2 步走 3 公尺就完成；沒有 `TutorialMonster` → 跳過第 3、4 步。
+- 🆕V07（2026-12-16）**發光提示改成 A 的 V07 淨化發光**（第 34 節 `TutorialGlow`）：TutorialMarker.prefab 裡 B 的黃色圓柱 `TutorialMarkerVisual` 已在 A 的 Prefab 裡關掉（B 的檔案沒改），B 不用再做教學發光。
 - 🆕A12 **發光提示**：Inspector `_markerPrefab` = `Prefabs/Tutorial/TutorialMarker.prefab`（A），裡面巢狀 `TutorialMarkerVisual.prefab`（B，暫時是半透明黃色圓柱，沒有碰撞體）。第 2 步放在 `MoveTarget`，第 3、4 步跟著教學菸怪。B 換外觀只改 Visual；要另加特效可聽 `OnStepChanged`。
 - `MoveTarget` 請放在地面高度。
 - 用開發者 `devAutoStart = Phase1` 跳過時，不會觸發 `OnTutorialFinished`，操作會照樣解鎖。
@@ -558,7 +561,7 @@ public static class TaskHint {
 | 🆕 `void TakeDamage(float amount, DamageSource source)` | BOSS 攻擊用 |
 | 🆕 `event Action<float, DamageSource> OnDamaged` | 參數：扣多少、來源 → B 受擊特效、C 受傷紅框 |
 | `void Heal(float amount)` | 不變（尼古丁貼片 +30 用；EscortNPC 已刪除） |
-| 🆕 `void ResetHp(float hp)` | 【只給 GameManager、TutorialManager】教學結束／教學中歸零補滿、重新挑戰恢復快照（也會清掉「已死亡」狀態） |
+| 🆕 `void ResetHp(float hp)` | 【只給 GameManager、TutorialManager；🆕A30 A 的 DevHotkeys Shift+4／5／6 也用（最低 1）】教學結束／教學中歸零補滿、重新挑戰恢復快照（也會清掉「已死亡」狀態） |
 | 🆕A14 `bool DevInvincible { get; set; }` | 【只給 A 的 DevTools】玩家無敵：所有傷害都不扣（含暴露值 100 的扣血）。只有開發者模式下能設成 true |
 
 - 「暫停計時」期間不扣也不回。
@@ -631,9 +634,9 @@ public static class TaskHint {
 | `float SprayCooldown { get; }` / `float SprayCooldownRemaining { get; }` | C 的背包顯示噴霧冷卻（剩餘 ÷ 總秒數） |
 | 🆕A13 `bool IsPhase3ItemAvailable { get; }` | 貼片、口嚼錠現在能不能用（= 第三階段）。C 可以把圖示變灰 |
 | 🆕A13 `float GumClearRadius { get; }` | 口嚼錠清除半徑 |
-| `event Action<ItemType> OnItemUsed` | 道具成功使用（B 特效、音效） |
+| `event Action<ItemType> OnItemUsed` | 道具成功使用（B 特效、音效）。🆕V12：貼片的特效（身上光點＋畫面邊緣綠光）改由 A 的 `PurifyFxSpawner` 播放，✅B 的 `ItemVfxFeedback` 貼片綠球已由 A 代改刪除（2026-12-16，「HP 回復 +30」提示保留） |
 | 🆕A13 `event Action<ItemType, ItemUseResult, string> OnItemUseRejected` | 沒用成功（不消耗）。參數：道具、結果、原因文字。給音效、背包抖動用；**畫面文字不用 C 顯示**（見下表） |
-| `event Action<Vector3, Vector3, bool> OnSprayFired` | 參數：起點（玩家胸口）、終點（打中的點或最遠距離）、有沒有打到 BOSS → **B 播噴霧特效** |
+| `event Action<Vector3, Vector3, bool> OnSprayFired` | 參數：起點（玩家胸口）、終點（打中的點或最遠距離）、有沒有打到 BOSS → ~~B 播噴霧特效~~ 🆕V11：噴霧特效改由 A 的 `PurifyFxSpawner` 播放（瓶口噴出白色淨化霧），✅B 的 `ItemVfxFeedback` 噴霧光束與命中光球已由 A 代改刪除（2026-12-16，準星保留；口嚼錠波紋也已刪除，改由 A 的 V13 播放） |
 | 🆕A13 `event Action<Vector3, float, int> OnGumUsed` | 參數：中心（玩家腳底）、半徑、清掉幾個 |
 | ~~`ApplyItem`、`OnEffectStarted`、`OnEffectEnded`~~ | ✅A13 已刪除 |
 
@@ -858,6 +861,7 @@ public interface IClearableSmoke {
 public static class ClearableSmoke {
     public static IReadOnlyList<IClearableSmoke> All { get; }
     public static event Action<Vector3, float> OnCleared;   // 參數：中心、半徑 → B 的清除特效（範圍內沒東西也會觸發）
+    public static event Action<Vector3> OnSmokeCleared;     // 🆕V13 每清掉一個煙霧區觸發一次（在 OnCleared 之前）。參數：煙霧區位置 → A 的 V13 白色光點
     public static void Register(IClearableSmoke smoke);     // 出生時（OnEnable）
     public static void Unregister(IClearableSmoke smoke);   // 消失時（OnDisable）
     public static int  ClearInRadius(Vector3 center, float radius); // 【只給 PlayerEffects、BossAttack】回傳清掉幾個
@@ -928,6 +932,8 @@ public static class ClearableSmoke {
 |---|---|
 | `static void DropAllUnder(Transform root)` | 讓 `root` 底下（包含隱藏中的）所有手上的香菸掉到地上：離開手、約 0.5 秒落到腳邊地面、轉成平躺，落地後換成 `Item_CigaretteButt` 留在地上。`root` 是 null 時不做事 |
 | `void Drop()` | 只讓這一支掉落。重複呼叫只有第一次有效 |
+| 🆕V14 `static event Action<HeldCigarette, Transform, Vector3> OnAnyDropped` | 任何一支香菸**開始掉落的那一刻**（還在手上）。參數：這支香菸、原本的父物件（手）、菸頭的世界座標。捏熄、吸菸者走開、玩家暈倒都會觸發 → A 的 V14 只在捏熄通知的同一幀使用 |
+| 🆕V14 `Vector3 TipPosition { get; }` | 菸頭的世界座標（`Item_Cigarette` 子物件 `SmokePoint`；找不到時用香菸本身的位置） |
 
 - 呼叫的地方：A 的 `SmokerNPC.Snuff()`（第三階段捏熄）；B 的 `StoryLocationController` 停止煙霧時（`PlaySceneAction` 與舊的結局演出，`smokerNPC`、`secondaryNPC` 都會掉，A 代改）。
 - Inspector：`_buttPrefab`（菸蒂 Prefab）、`_fallDuration`（0.5 秒）、`_forwardOffset`（往前 0.25 公尺）、`_groundSearchDistance`（往下找地面 5 公尺）。
@@ -1321,7 +1327,8 @@ public class ScoreSettings : ScriptableObject {
 | 重新挑戰次數 | 結算畫面**不顯示**，只在 DevOverlay 顯示（3.0-D41） |
 | 二手菸暴露秒數（`SmokeSeconds`） | **不累計**，每次重新載入歸零（3.0 結算畫面沒有這一項、也不計分；3.0-D41） |
 | 開發者一開場就跳到第三階段（開場中按 Shift+2） | 沒有快照時用**預設快照**：HP 100，貼片 1、口嚼錠 1、噴霧 1；用時從 0 開始；不算重新挑戰次數 |
-| 開發者在第一、二階段中跳過去（Shift+2） | 和正常進入一樣，用當下真實的 HP 與道具（沒有噴霧先補一個）；在場景內切換，不重新載入 |
+| 開發者在第一、二階段中跳過去（Shift+2） | 🆕A30 **改成重新載入**（3.0-D51）：已經有快照就用快照；沒有時用當下真實的 HP 與道具（沒有噴霧先補一個）存成快照。用時接續、不算重新挑戰次數、登場不能跳過 |
+| 🆕A30 開發者跳到故事前、寶箱前（Shift+7／8／9／0） | 重新載入；**清掉舊快照**（等於新的一局）；狀態見下方 (f) |
 
 ### (a) 快照資料
 ```csharp
@@ -1341,7 +1348,8 @@ public class ScoreSettings : ScriptableObject {
 public static class Phase3Checkpoint {
     public static bool HasSnapshot { get; }
     public static Phase3Snapshot Snapshot { get; }        // 回傳複製品；沒有時 null
-    public static bool  IsRetryPending { get; }           // 下一次載入 GameScene 要直接從第三階段起點開始（B 的開場、序章看這個跳過）
+    public static bool  IsRetryPending { get; }           // 🆕A30 意思放寬：下一次載入 GameScene 要「跳過序章與開場」，由 A 直接套用起點（重新挑戰或開發者跳關；B 的開場、序章看這個跳過，B 不用改）
+    public static DevJumpTarget PendingDevJump { get; }   // 🆕A30 開發者跳關的目的地（None／Story1／Story2／Story3／TreasureChest／Phase3）
     public static bool  IsPendingDevStart { get; }        // ✅A19 待處理的是「開發者一開場就跳」（不是真正的重新挑戰）
     public static float CarriedElapsedTime { get; }       // 重新挑戰要接續的用時
     public static int   RetryCount { get; }               // 重新挑戰次數
@@ -1349,6 +1357,8 @@ public static class Phase3Checkpoint {
     public static Phase3Snapshot CreateDefault();         // 預設快照
     public static bool  RequestRetry(float elapsed);      // ✅A19【只給 GameManager】沒有快照回傳 false；次數 +1
     public static void  RequestDevStart();                // ✅A19【只給 GameManager 的開發者跳關】沒有快照就存預設快照
+    public static void  RequestDevStart(float carried, Phase3Snapshot fallback); // 🆕A30 沒有快照時存 fallback（null = 預設快照）
+    public static bool  RequestDevJump(DevJumpTarget t, float carried);          // 🆕A30 故事前／寶箱前；清掉舊快照與重新挑戰次數
     public static void  ConsumePendingRetry();            // ✅A19【只給 PhaseManager】套用起點時取消待處理標記
     public static void  Clear();
 }
@@ -1372,6 +1382,19 @@ public static class Phase3Checkpoint {
 ### (d) 🆕A19 `Phase3StartPoint`（`Scripts/Core/Phase3StartPoint.cs`，擁有者：A）
 - 只有位置與方向，沒有邏輯（Scene 視窗畫橘色圓圈與箭頭）。重新挑戰、開發者一開場就跳時，玩家放到這裡。
 - **B 在 GameScene 放一個空物件掛上它**，建議放在吸菸室旁的寶箱附近（和正常打開寶箱時玩家所在的位置差不多）；場景裡只放一個。
+
+### (f) 🆕A30 開發者跳關的狀態（DECISIONS 3.0-D51）
+| 跳到哪裡（按鍵） | 階段 | 淨化 | 已完成的故事 | 背包 | HP／暴露值 | 玩家位置 |
+|---|---|---|---|---|---|---|
+| 故事一開始前（Shift+7） | 第二階段，故事一等待接受 | 200 | 無 | 無 | 滿／0 | B 的 `StoryEventDirector.streetReturnPoint`（沒有就 `Phase3StartPoint`） |
+| 故事二開始前（Shift+8） | 第二階段，故事二等待接受 | 350 | 一 | 貼片 1 | 滿／0 | 同上 |
+| 故事三開始前（Shift+9） | 第二階段，故事三等待接受 | 500 | 一、二 | 貼片 1、口嚼錠 1 | 滿／0 | 同上 |
+| 寶箱前（Shift+0） | 第二階段，有藏寶圖 | 600 | 全部 | 貼片 1、口嚼錠 1 | 滿／0 | 寶箱正前方（藍色 Z 軸）3 公尺、面向寶箱（PhaseManager `_devChestStandDistance`） |
+| 第三階段（Shift+2） | 第三階段 | 600 鎖住 | 全部 | 快照 | 快照 HP／0 | `Phase3StartPoint` |
+
+- 淨化 = 第一階段 200 + 每段完成的故事 100 + 已過的空檔（每段 2 隻 × 25，視為都打掉）。不觸發淨化飄字；空檔菸怪不會出現在街上。
+- 序章、開場選擇、新手教學、第一階段都跳過；序章視為看過（之後「重新開始」直接回到開場選擇）。
+- 流程：`RequestDevJump` → 重新載入 → PhaseManager 等一幀 → `ConsumePendingRetry()` → 藏教學菸怪 → `GameManager.BeginFromDevJump` → 切到第二階段 → 對已完成的故事觸發 `OnStoryStateChanged(Completed)` → `RequestStoryEvent(n)`（寶箱前：`OnTreasureMapObtained`）。
 
 ### (e) B、C 配合狀況
 | 誰 | 內容 | 狀態 |
@@ -1973,6 +1996,98 @@ public static class GameSettings {
 接受路線兩個玩家倒地的地方先呼叫 `PlayerAnimationDriver.TryPlayFaint(player)`；回傳 true 時不再旋轉、移動玩家物件（路人的手部演出不變）。
 
 ---
+
+## 34. 🆕V05／V07／V11／V12／V13／V14 淨化特效（擁有者：A；`Scripts/Combat/`、`Scripts/Core/TutorialGlow.cs`、`Scripts/Player/HealEdgeGlow.cs`；資產在 `Assets/_Project/VFX/Purify/`）
+
+整體風格：白色光為主，帶一點淡綠、淡青（代表「淨化」，和灰色菸怪對比）。全部用一般遊戲時間（Esc 暫停時停住、A28 頓幀時跟著變慢），鏡頭震動設 0 不影響。**暫停、中斷狀態、結算時不播放新的特效**（DECISIONS 3.0-D45～D50）。
+
+| 特效 | Prefab | 什麼時候 | 播在哪裡 |
+|---|---|---|---|
+| V05 命中 | `FX_PurifyHit` | `PlayerAttack.OnHitResolved`；`Blocked`（打不動）不播；揮空沒有事件 | 命中點。菸怪 1 倍、近戰打中 BOSS 1.5 倍、噴霧打中 BOSS 1 倍 |
+| V11 噴霧 | `FX_SprayMist` | `PlayerEffects.OnSprayFired`（冷卻中不觸發） | 第三人稱：噴霧瓶口 `PlayerHandProps.SprayMuzzle`；第一人稱：鏡頭右下前方 0.8 公尺、0.6 倍。朝噴霧終點 |
+| V12 貼片 | `FX_PatchHeal` ＋ `HealEdgeGlow` | `PlayerEffects.OnItemUsed(NicotinePatch)`（只有真的用掉） | 玩家腳底（跟著玩家）＋畫面邊緣淡綠光 0.5 秒淡出 |
+| V07 教學發光 | `FX_TutorialGlow`（在 `TutorialMarker.prefab` 底下） | TutorialManager 開關標記時 | 第 2 步發光位置（直徑 3 公尺）；第 3 步菸怪附近（直徑 6 公尺）；第 4 步貼著菸怪（0.5 倍）。不改目標物件的材質 |
+| 🆕V13 口嚼錠光環 | `FX_GumClearRing` | `PlayerEffects.OnGumUsed`（只有真的用掉：數量 0、第三階段前不觸發）。附近沒有煙霧區也照常播（道具照樣消耗） | 玩家腳下的地面（往下找地面）。淡青光環 0.5 秒【可調】擴散到 `OnGumUsed` 傳來的**實際清除半徑**（15 公尺）後淡出 |
+| 🆕V13 煙霧區光點 | `FX_GumClearPuff` | 同一次口嚼錠清掉的每個煙霧區（`ClearableSmoke.OnSmokeCleared`） | 煙霧區中心往上 0.4 公尺，白色小光點散開往上飄（約 0.9 秒）。範圍外的煙霧區沒有 |
+| 🆕V14 捏熄菸蒂 | `FX_SnuffSpark` | 故事一 `StoryLocationController.OnPlayerSnuff`；第三階段 `SmokerNPC.OnAnySnuffed`（QTE 成功）。兩個都可在 Inspector 關掉 | 那位吸菸者手上香菸的菸頭（`HeldCigarette.OnAnyDropped` 的 `SmokePoint`）；找不到香菸時用吸菸者身上的備用位置。暖橘小火星＋一縷細白煙，約 0.6 秒 |
+
+### `PurifyFx` `Scripts/Combat/PurifyFx.cs`（掛在每個特效 Prefab 根物件）
+| 成員 | 說明 |
+|---|---|
+| `void Play(float scale = 1f)` | 從頭播一次；scale = 這次的大小倍率 |
+| 🆕V13 `void Play(float scale, float timeScale)` | 同上，另外指定時間倍率（粒子存活與發射時間一起乘上；2 = 慢一倍） |
+| `void StopLoop()` | 循環特效停止產生新粒子，剩下的淡出 |
+| `void StopImmediately()` | 立刻清掉 |
+| `bool IsPlaying` / `bool IsLooping` | |
+| `event Action<PurifyFx> OnFinished` | 播完；**有人監聽時不會自動刪除**（物件池用） |
+| `void ApplySettings(float scale = 1f)` | 把 Inspector 的大小、數量、持續時間、亮度、染色套用到粒子（Play 會自動呼叫） |
+- Inspector 可調：`_sizeMultiplier`、`_countMultiplier`、`_durationMultiplier`、`_alphaMultiplier`、`_tint`。**不要直接改子物件的粒子設定**（會被蓋掉）。
+- 共用顏色 `PurifyFxPalette`（`VFX/Purify/PurifyFxPalette.asset`）：Core 白、Mint 淡薄荷綠、Cyan 淡青、Mist 霧白、EdgeGlow 邊緣綠、🆕V14 Ember 火星暖橘（`PurifyColorRole.Ember`）。共用材質 `M_PurifyAdditive`（發光）、`M_PurifyAlpha`（霧）、`M_PurifyRingAdditive`（光圈），URP Particles/Unlit。
+
+### `PurifyFxSpawner` `Scripts/Combat/PurifyFxSpawner.cs`（掛在 Player 上）
+| 成員 | 說明 |
+|---|---|
+| `PurifyFx Spawn(PurifyFx prefab, Vector3 position, Quaternion rotation, float scale)` | 從物件池取出並播放（每種最多 12 個，超過重複使用最早的） |
+| 🆕V13 `PurifyFx Spawn(PurifyFx prefab, Vector3 position, Quaternion rotation, float scale, float timeScale)` | 同上，另外指定時間倍率 |
+| `static bool CanPlayNewEffects()` | 遊戲進行中、沒有暫停、沒有中斷才是 true |
+| `int PooledObjectCount` | 物件池裡的物件數（測試用） |
+- 特效物件放在場景最上層的 `PurifyFxPool` 物件底下（不受玩家縮放影響）。
+- 🆕V13／V14 Inspector：`_gumRingExpandSeconds`（擴散秒數 0.5）、`_gumRingRadiusScale`（光環半徑 ÷ 清除半徑，1）、`_gumPuffScale`、`_gumPuffHeight`；`_snuffScale`、`_snuffInStory`、`_snuffInPhase3`、`_snuffFallbackOffset`。
+- 🆕V13／V14 只聽事件，**不改道具效果、不改捏熄流程**。同一幀收到的「煙霧區被清掉」「香菸開始掉落」先記下來，口嚼錠／捏熄通知來時使用，`LateUpdate` 清空（走開、暈倒造成的掉落不會播 V14）。
+
+### `HealEdgeGlow` `Scripts/Player/HealEdgeGlow.cs`（掛在 Player 上）
+- `void Play()`、`void StopImmediately()`。執行時自己建一張全螢幕 Canvas（sortingOrder 100，在所有 HUD、提示 UI 下面）。**不用 URP 暗角**（暗角是 B 的 V06 `ExposureScreenEffect` 在用），所以和受傷閃紅可以同時出現、不會互相蓋掉。
+
+### `TutorialGlow` `Scripts/Core/TutorialGlow.cs`（掛在 `TutorialMarker.prefab` 根物件）
+- 沒有公開成員。監聽 `TutorialManager.OnStepChanged` 調整大小，往下找地面讓光圈貼地。
+
+### 選單（A 的 Editor）
+- `Tools/Smokee/A - V 淨化特效：建立全部（V05 V07 V11 V12）`：產生貼圖、材質、顏色設定與 4 個 Prefab（**重按會重設 Prefab 上調過的數值**）
+- 🆕`Tools/Smokee/A - V 淨化特效：建立 V13 V14（口嚼錠、捏熄）`：只產生 V13、V14 的 3 個 Prefab（不會重設 V05～V12）
+- `Tools/Smokee/A - V 淨化特效：掛到 Player 與教學標記`：Player.prefab 加 `PurifyFxSpawner`、`HealEdgeGlow`（🆕並填好 V13、V14 的 Prefab）；TutorialMarker.prefab 關掉黃色圓柱、加 V07
+- `Tools/Smokee/A - V 淨化特效：截圖全部`：截圖存到專案根目錄 `VfxCaptures/`（不提交）；🆕`截圖 V13 V14` 只截這兩個
+
+### 和 B、C 的特效同時出現
+- 打中菸怪：B27 灰白煙霧（`HitVfxSpawner`）＋ A 閃白後退 ＋ V05 白綠小閃光（0.3 秒內消失）。打倒時 V04 消散特效 ＋ C26「淨化 +4%」。
+- 打中 BOSS：B27 煙霧（噴霧命中時 B 另加淡綠光點）＋ V05 ＋ C26 傷害數字。
+- 貼片＋受傷：V06 暗角變紅（B）＋ V12 邊緣綠光（A 的 UI），兩者分開畫。
+- 🆕口嚼錠：B 的 `ItemVfxFeedback` 口嚼錠波紋（綠色圓柱）和 V13 是同一個效果，✅**已刪除**（2026-12-16 A 決定並代改，DECISIONS 3.0-D52），只保留提示文字。B 的煙霧區外觀（`SmokeZoneVisual`）被清掉時沒有自己的消失特效，V13 光點不會和它重複。
+- 🆕捏熄：B 的 V01 `CigaretteAndExhaleVfx`（✅2026-12-16 A 代改）也聽 `HeldCigarette.OnAnyDropped`：香菸一掉落就熄滅、**不冒熄滅白煙**，熄滅的火星與細煙只有 V14；平常火星、細煙跟著 `HeldCigarette.TipPosition`，吐煙從 Humanoid 頭部前方（見 DECISIONS 3.0-D53）。
+
+## 35. 🆕NPC 動畫（ANI05、ANI07–09；擁有者：A；`Scripts/Interaction/NpcAnimationDriver.cs`、`ThrownProp.cs`）
+
+> 交接細節見 `docs/integration/ANI07-09_NpcAttack.md`。Controller：`Assets/_Project/Models/Animations/NPC/NpcAnimator.controller`（選單 `Tools/Smokee/A - ANI07-09 2` 或 `A - ANI05 2` 重建，兩個一樣）。
+> 掛在 NPC 根物件，模型（Humanoid Animator）放在底下任何一層。**Root Motion 關閉，NPC 的位置一律由程式移動**；走、跑由 driver 量根物件速度自動切換。找不到 Animator／Avatar／Controller 時所有方法都不會出錯（回呼會立刻被呼叫）。
+
+### a. ANI05（吸菸、遞菸、通用欄位）
+| 成員 | 說明 |
+|---|---|
+| `void StartSmoking()`／`StopSmoking(CigaretteEnd end)` | 拿著菸待機＋每 4～8 秒吸一口；停止時香菸 `Drop`／`Hide`／`Keep` |
+| `void OfferCigarette(Transform target)`／`EndOffer(bool keepSmoking)` | 遞菸，伸出去後停住直到收回 |
+| `void PlayAction(AnimationClip clip, bool loop, Action onFinished = null)`／`StopAction()` | 給 B 的 ANI06：上半身播任意片段（片段放 B 自己的資料夾） |
+| `event Action<NpcAnimationDriver> OnExhale` | 吸一口播完、吐煙的那一刻 |
+| `bool IsReady`、`IsSmoking`、`IsOffering`、`HasCigarette`；`Transform CigaretteTip`、`MouthPoint` | 狀態與位置 |
+
+### b. 🆕ANI07–09（開場路人動手）
+| 成員 | 說明 |
+|---|---|
+| `bool SwingCane(Transform target, Action onHit = null, Action onFinished = null)` | ANI07 老奶奶揮拐杖。`onHit` = 揮到命中的那一刻 |
+| `bool ThrowLollipop(Transform target, Action onHit = null, Action onFinished = null)` | ANI08 小朋友丟棒棒糖。放手時複製一支沿拋物線飛向 target，`onHit` = 棒棒糖打到 target 的那一刻；之後彈開落地、停留後消失 |
+| `bool SwingHanger(Transform target, Action onHit = null, Action onFinished = null)` | ANI09 媽媽揮衣架 |
+| `bool PlayAttack(Transform target, Action onHit = null, Action onFinished = null)` | 依 `AttackKind` 自動選上面其中一個 |
+| `static bool TryPlayAttack(Transform npc, Transform target, Action onHit, Action onFinished = null)` | **給 B 的開場用**：npc 能動手 → 播並回傳 true；否則 false、什麼都不做（請用原本的演出） |
+| `static float GetAttackDistance(Transform npc, float fallback)` | 能動手時回傳建議停下的距離（拐杖 1.1、棒棒糖 3、衣架 1.0 公尺），否則 fallback |
+| `event Action<NpcAnimationDriver, NpcAttackMoment> OnAttackMoment` | `Impact`（拐杖、衣架命中）、`Release`（棒棒糖放手）、`ProjectileHit`（棒棒糖打到）、`Finished`（播完）。**B 的音效、特效請接這個事件** |
+| `NpcAttackKind AttackKind`（`None`／`Cane`／`Lollipop`／`Hanger`）、`bool CanAttack`、`IsAttacking`、`float AttackDistance`、`Transform AttackProp` | 狀態 |
+| `void SetAttackProp(Transform prop, NpcAttackKind kind = None)`、`ResetAttackProp()` | 換道具／道具拿回手上並清掉場上的棒棒糖 |
+| `static bool ComputeRightGrip(Animator, out Vector3, out Quaternion)` | 右手握把位置（相對手骨）：+Y 朝大拇指側、+Z 朝手指 |
+
+- **道具綁手**：Inspector `_attackProp` 留空時，自動找根物件底下名稱以 **`AttackProp_`** 開頭的物件（GameScene 開場三位路人的 `AttackProp_Item_Cane／Lollipop／Hanger` 就是），移到右手骨頭下的 `AttackSocket_R`。動手方式依名稱含 `Cane／Lollipop／Hanger` 判斷，也可在 Inspector `_attackKind` 指定。每種道具的位置角度在 Inspector「Cane／Lollipop／Hanger → Prop Position／Prop Euler」調整。
+- **關鍵時間點**：driver 讀上半身層動畫播放進度（0～1），到 Inspector 的 `Key Time` 時發事件（**不用 Animation Event**，和 ANI05 吐煙同一種做法）。
+- **命中鏡頭震動**：命中時 driver 自己呼叫 `CameraShake.Shake(0.15, 0.05)`【可調，Inspector「命中時的鏡頭震動」，0 = 不震】，B 不用再震。
+- Animator 參數（B 不用直接設）：`Attack`（Trigger）、`AttackType`（Int：1 拐杖／2 棒棒糖／3 衣架）、`AttackSpeed`（Float）；上半身層狀態 `SwingCane`、`ThrowLollipop`、`SwingHanger`。
+- **`ThrownProp`**（A，`Scripts/Interaction/ThrownProp.cs`）：被丟出去的道具，由 driver 自動加上，不用手動掛。`Launch(...)` 參數見程式註解。
+- **A 代改 B 的 `OpeningSequence.RouteA_PunchAndRestartRoutine`（2026-12-16，經 A 同意）**：跑向玩家時停在 `GetAttackDistance(...)`；動手時先 `TryPlayAttack(...)`，等 `onHit` 才往下播玩家暈倒；回傳 false 時照舊推 `attackProp`。
 
 ## 附錄：2.x（第二次檢核）更新紀錄
 

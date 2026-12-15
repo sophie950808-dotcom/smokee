@@ -9,6 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1578090395006564441}
+  - component: {fileID: 1636529590919548992}
   m_Layer: 0
   m_Name: TutorialMarker
   m_TagString: Untagged
@@ -30,8 +31,99 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1482662613119576098}
+  - {fileID: 3259466304426542362}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1636529590919548992
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 672115904921148875}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d63a00854d350d2428cbc29f15756707, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _glow: {fileID: 1845240822926970425}
+  _moveScale: 1
+  _approachScale: 2
+  _attackScale: 0.5
+  _groundSearchDistance: 4
+--- !u!1001 &3559031808070688528
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1578090395006564441}
+    m_Modifications:
+    - target: {fileID: 2044576811558214154, guid: c09bc3218209fc64e9cffa27fd0b4462, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2044576811558214154, guid: c09bc3218209fc64e9cffa27fd0b4462, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2044576811558214154, guid: c09bc3218209fc64e9cffa27fd0b4462, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2044576811558214154, guid: c09bc3218209fc64e9cffa27fd0b4462, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2044576811558214154, guid: c09bc3218209fc64e9cffa27fd0b4462, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2044576811558214154, guid: c09bc3218209fc64e9cffa27fd0b4462, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2044576811558214154, guid: c09bc3218209fc64e9cffa27fd0b4462, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2044576811558214154, guid: c09bc3218209fc64e9cffa27fd0b4462, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2044576811558214154, guid: c09bc3218209fc64e9cffa27fd0b4462, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2044576811558214154, guid: c09bc3218209fc64e9cffa27fd0b4462, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8941834643439296868, guid: c09bc3218209fc64e9cffa27fd0b4462, type: 3}
+      propertyPath: m_Name
+      value: FX_TutorialGlow
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: c09bc3218209fc64e9cffa27fd0b4462, type: 3}
+--- !u!114 &1845240822926970425 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 2954260556292428073, guid: c09bc3218209fc64e9cffa27fd0b4462, type: 3}
+  m_PrefabInstance: {fileID: 3559031808070688528}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8cd69fda62c630849b8820602bb012a2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+--- !u!4 &3259466304426542362 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 2044576811558214154, guid: c09bc3218209fc64e9cffa27fd0b4462, type: 3}
+  m_PrefabInstance: {fileID: 3559031808070688528}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &6064724142102846734
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -43,6 +135,10 @@ PrefabInstance:
     - target: {fileID: 2459528085150194528, guid: 78e69b051c766ff4ab086b62475fe126, type: 3}
       propertyPath: m_Name
       value: TutorialMarkerVisual
+      objectReference: {fileID: 0}
+    - target: {fileID: 2459528085150194528, guid: 78e69b051c766ff4ab086b62475fe126, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4663833325708260652, guid: 78e69b051c766ff4ab086b62475fe126, type: 3}
       propertyPath: m_LocalPosition.x

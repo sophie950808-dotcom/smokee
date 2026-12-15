@@ -7,11 +7,17 @@ using UnityEngine;
 /// - 提示型 NPC（canWander = false）：站原地自然待機（Idle），玩家走近時平滑轉身面向玩家並揮手打招呼（Greeting）。
 /// - 其他路人／吸菸／戒菸 NPC（canWander = true）：在站點半徑 2.5 公尺內悠閒散步（Walking）與停下休息（Idle），
 ///   前方遇障礙（牆、車、長椅、玩家、其他 NPC）自動停步換方向，劇情與暫停期間立即停住待機。
+/// 【A 經使用者授權修改 B 的檔案，2026-12-16】
+/// - 開場（GameState.Opening，含「接受」路線）也照常走動；只有暫停、結算、中斷（對話、過場）時停下。
+/// - Rigidbody 改成 Kinematic、關掉插值，位置與方向直接由本腳本設定（原本插值會把方向蓋回去，造成「身體朝前、人往旁邊滑」或原地踏步）。
+/// - roamWholeStreet：和 A 的 AmbientPedestrians 路人一樣，在整個路人走動範圍內隨意走動（找不到範圍時照舊在站點附近散步）。
 /// </summary>
 public class AmbientNpcWanderAndIdle : MonoBehaviour
 {
     [Header("移動設定")]
     public bool canWander = true;
+    [Tooltip("（A 代改）勾選 = 和路人一樣在整個路人走動範圍（AmbientPedestrians 的範圍）內隨意走動；不勾 = 在站點半徑內散步")]
+    public bool roamWholeStreet = false;
     public float wanderRadius = 2.5f;
     public float walkSpeed = 1.05f;
     public float pauseMin = 1.8f;
@@ -30,6 +36,7 @@ public class AmbientNpcWanderAndIdle : MonoBehaviour
     private float _stateTimer;
     private float _seed;
     private Transform _player;
+    private AmbientPedestrians _pedestrians; // A 代改：整條街走動時借用路人的走動範圍
 
     private Animator _animator;
     private Rigidbody _rb;
@@ -74,9 +81,10 @@ public class AmbientNpcWanderAndIdle : MonoBehaviour
         _rb.linearDamping = 10f;
         _rb.angularDamping = 10f;
         _rb.useGravity = false;
-        _rb.isKinematic = false;
-        _rb.interpolation = RigidbodyInterpolation.Interpolate;
-        _rb.collisionDetectionMode = CollisionDetectionMode.Continuous;
+        // A 代改（12/16）：Kinematic＋不插值。不會被玩家推走，玩家仍然撞得到；位置、方向由本腳本直接設定，不會被物理蓋回去
+        _rb.isKinematic = true;
+        _rb.interpolation = RigidbodyInterpolation.None;
+        _rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
         _rb.constraints = RigidbodyConstraints.FreezeRotation | RigidbodyConstraints.FreezePositionY;
     }
 
@@ -127,8 +135,11 @@ public class AmbientNpcWanderAndIdle : MonoBehaviour
     private void Update()
     {
         // 劇情、對話、小互動、暫停期間靜止並切回 Idle
+        // A 代改（12/16）：開場（Opening）整段照常走動（序章的 "Prologue" 中斷會一直持續到開場演出結束，所以開場不看中斷）；
+        // 遊戲中只有暫停、結算、中斷（對話、小互動、過場）時停下
         GameManager gm = GameManager.Instance;
-        if (gm != null && (gm.State != GameState.Playing || gm.IsInterrupted))
+        if (gm != null && (gm.State == GameState.Paused || gm.State == GameState.Ended
+                           || (gm.State == GameState.Playing && gm.IsInterrupted)))
         {
             SetWalkingAnim(false);
             return;
@@ -208,6 +219,30 @@ public class AmbientNpcWanderAndIdle : MonoBehaviour
 
     private void PickNextTarget()
     {
+        // A 代改（12/16）：在整個路人走動範圍內挑目的地；只檢查前方一小段有沒有擋住，走路途中被擋住再停下換方向
+        if (roamWholeStreet)
+        {
+            if (_pedestrians == null) _pedestrians = FindFirstObjectByType<AmbientPedestrians>(FindObjectsInactive.Include);
+            if (_pedestrians != null)
+            {
+                for (int attempt = 0; attempt < 6; attempt++)
+                {
+                    if (!_pedestrians.TryGetRandomWalkPoint(out Vector3 point)) break;
+                    Vector3 dir = point - transform.position;
+                    dir.y = 0f;
+                    if (dir.magnitude < 1.5f) continue;
+                    if (IsPathBlocked(dir.normalized, 1.2f)) continue;
+                    _targetPos = point;
+                    _isWalking = true;
+                    _stateTimer = dir.magnitude / Mathf.Max(0.1f, walkSpeed) + 3f;
+                    SetWalkingAnim(true);
+                    return;
+                }
+                _stateTimer = Random.Range(pauseMin, pauseMax);
+                return;
+            }
+        }
+
         for (int attempt = 0; attempt < 6; attempt++)
         {
             Vector2 rnd = Random.insideUnitCircle * wanderRadius;
@@ -237,6 +272,7 @@ public class AmbientNpcWanderAndIdle : MonoBehaviour
             Transform ht = hits[i].transform;
             if (ht == transform || ht.IsChildOf(transform)) continue;
             if (hits[i].normal.y > 0.7f) continue; // 地面或緩坡不算阻擋
+            if (ht.GetComponentInParent<SmokeMonster>() != null) continue; // A 代改：跟著吸菸者繞圈的菸怪不算阻擋，否則吸菸者幾乎走不動
             return true;
         }
         return false;
@@ -270,15 +306,14 @@ public class AmbientNpcWanderAndIdle : MonoBehaviour
 
         Vector3 nextPos = transform.position + dir * Mathf.Min(walkSpeed * dt, dist);
         if (Physics.Raycast(nextPos + Vector3.up * 1.5f, Vector3.down, out RaycastHit ground, 4f, ~0, QueryTriggerInteraction.Ignore)
-            && !ground.transform.IsChildOf(transform))
+            && !ground.transform.IsChildOf(transform)
+            && Mathf.Abs(ground.point.y - transform.position.y) < 0.5f) // A 代改：打到菸怪、長椅等高處時不要跳上去
         {
             nextPos.y = ground.point.y;
         }
 
-        if (_rb != null)
-            _rb.MovePosition(nextPos);
-        else
-            transform.position = nextPos;
+        // A 代改（12/16）：Kinematic，直接設定位置（原本在 Update 呼叫 MovePosition，和物理更新頻率不同步）
+        transform.position = nextPos;
 
         Quaternion moveRot = Quaternion.LookRotation(dir);
         transform.rotation = Quaternion.Slerp(transform.rotation, moveRot, dt * 6.5f);

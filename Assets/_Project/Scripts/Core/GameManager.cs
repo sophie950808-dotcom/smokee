@@ -81,8 +81,9 @@ public class GameManager : MonoBehaviour
     [Tooltip("權重、用時分、等第門檻、頭銜的設定檔（Create → Smokee → Score Settings）。留空 = 使用企劃書 3.0 的預設值")]
     [SerializeField] private ScoreSettings _scoreSettings;
 
-    [Header("開發者模式（正式版請取消勾選）")]
-    [Tooltip("勾選後 DevOverlay（左上角狀態面板）與 DevHotkeys 才會生效")]
+    [Header("開發者模式（A30：正式版也可以勾，要按 Ctrl+Shift+F12 解鎖才會生效）")]
+    [Tooltip("勾選後 DevOverlay（狀態面板）與 DevHotkeys 才會生效。" +
+             "A30：Editor 與 Development Build 直接生效；正式版（沒勾 Development Build）要先按 Ctrl+Shift+F12 解鎖，避免一般玩家誤按")]
     [SerializeField] private bool _devMode = false;
 
     [Tooltip("開發者模式下，進入場景就自動開始：Tutorial = 從新手教學開始；Phase1 = 跳過教學直接從第一階段開始。" +
@@ -154,8 +155,20 @@ public class GameManager : MonoBehaviour
     /// </summary>
     public bool CanRetryFromPhase3 => _canRetryFromPhase3;
 
-    /// <summary>【只給開發者工具用，B、C 不要使用】是否開啟開發者模式。</summary>
-    public bool DevMode => _devMode;
+    /// <summary>
+    /// 【只給開發者工具用，B、C 不要使用】開發者工具現在能不能用：
+    /// Inspector 勾了 devMode，而且（在 Editor、Development Build，或正式版已經按 Ctrl+Shift+F12 解鎖）（A30）。
+    /// </summary>
+    public bool DevMode => _devMode && (Debug.isDebugBuild || s_devUnlocked);
+
+    /// <summary>【只給開發者工具用】（A30）Inspector 有沒有勾 devMode（不管有沒有解鎖）。DevHotkeys 用來判斷能不能解鎖。</summary>
+    public bool IsDevModeChecked => _devMode;
+
+    /// <summary>【只給開發者工具用】（A30）正式版的開發者工具是否已經解鎖（重新載入場景後還在，按 Play／重開遊戲會清掉）。</summary>
+    public static bool IsDevUnlocked => s_devUnlocked;
+
+    // A30：正式版按 Ctrl+Shift+F12 解鎖（static：重新載入場景、跳關後還在）
+    private static bool s_devUnlocked;
 
     /// <summary>淨化進度改變時觸發。參數：目前進度 0–100。</summary>
     public event Action<float> OnProgressChanged;
@@ -199,6 +212,22 @@ public class GameManager : MonoBehaviour
     private static void ResetStatics()
     {
         Instance = null;
+        s_devUnlocked = false;
+    }
+
+    /// <summary>
+    /// 【只給 A 的 DevHotkeys】（A30）正式版解鎖開發者工具（Ctrl+Shift+F12）。只有 Inspector 勾了 devMode 時有效；
+    /// Editor 與 Development Build 本來就能用，不需要解鎖。
+    /// </summary>
+    public void DevUnlock()
+    {
+        if (!_devMode || s_devUnlocked)
+        {
+            return;
+        }
+        s_devUnlocked = true;
+        Debug.Log("[GameManager] 開發者工具已解鎖（正式版）。", this);
+        TaskHint.ShowToast("開發者工具已開啟", 2f);
     }
 
     private void Awake()
@@ -251,7 +280,7 @@ public class GameManager : MonoBehaviour
                 Debug.Log("[GameManager] 從第三階段起點開始，已忽略 devAutoStart。", this);
             }
         }
-        else if (_devMode && _devAutoStart != DevAutoStartMode.Off)
+        else if (DevMode && _devAutoStart != DevAutoStartMode.Off)
         {
             // 所有 Awake 都比 Start 早執行，所以這裡 RouteManager.Instance 已經設定好了
             if (RouteManager.Instance != null)
@@ -657,7 +686,7 @@ public class GameManager : MonoBehaviour
     /// </summary>
     public void DevStartFromPhase3()
     {
-        if (!_devMode || _state != GameState.Opening)
+        if (!DevMode || _state != GameState.Opening)
         {
             return;
         }
@@ -665,6 +694,108 @@ public class GameManager : MonoBehaviour
         Debug.Log("[GameManager] 開發者一開場就跳到第三階段（重新載入場景）。", this);
         Phase3Checkpoint.RequestDevStart();
         ReloadActiveScene();
+    }
+
+    /// <summary>
+    /// 【只給 A 的 PhaseManager 開發者跳關】（A30）重新載入場景後從第三階段起點開始（任何狀態都可以，含對話、小遊戲、結算畫面）。
+    /// 已經有第一次進入的快照就用它；沒有時用 fallbackSnapshot（null = 預設快照）。用時接續（開場、教學中跳從 0 開始）。
+    /// </summary>
+    public void DevReloadToPhase3(Phase3Snapshot fallbackSnapshot)
+    {
+        if (!DevMode)
+        {
+            return;
+        }
+
+        float carried = GetDevJumpCarriedElapsed();
+        Debug.Log("[GameManager] 開發者跳到第三階段（重新載入場景，接續用時 " + carried.ToString("F1") + " 秒）。", this);
+        Phase3Checkpoint.RequestDevStart(carried, fallbackSnapshot);
+        ReloadActiveScene();
+    }
+
+    /// <summary>
+    /// 【只給 A 的 PhaseManager 開發者跳關】（A30）重新載入場景後跳到故事一／二／三開始前、或寶箱前（任何狀態都可以）。
+    /// 會清掉舊的第三階段快照（等於新的一局）；用時接續（開場、教學中跳從 0 開始）。
+    /// </summary>
+    public void DevReloadToJump(DevJumpTarget target)
+    {
+        if (!DevMode)
+        {
+            return;
+        }
+
+        if (Phase3Checkpoint.RequestDevJump(target, GetDevJumpCarriedElapsed()))
+        {
+            ReloadActiveScene();
+        }
+    }
+
+    /// <summary>A30：開發者跳關要接續的用時。開場、新手教學中（還沒正式開始計時）→ 0；其他 → 目前用時（DECISIONS 3.0-D51）。</summary>
+    private float GetDevJumpCarriedElapsed()
+    {
+        GamePhase phase = PhaseManager.Instance != null ? PhaseManager.Instance.CurrentPhase : GamePhase.Opening;
+        GameState state = _state == GameState.Paused ? _stateBeforePause : _state;
+        if (state == GameState.Opening || phase == GamePhase.Opening || phase == GamePhase.Tutorial)
+        {
+            return 0f;
+        }
+        return _elapsedTime;
+    }
+
+    /// <summary>
+    /// 【只給 A 的 PhaseManager】（A30）開發者跳到故事前、寶箱前：場景重新載入後套用起點。
+    /// 進入 Playing、用時 = 接續用時、HP = state.Hp、暴露值歸零、淨化 = purificationUnits（不觸發淨化飄字）、
+    /// 背包 = state.Items（Inventory.SetCount）、開啟玩家操作、玩家移到指定位置（hasPose = false 時留在出生點）。
+    /// 只在 Opening 狀態有效；回傳是否成功。不觸發 OnPhase3Retry、OnRoundStarted。
+    /// </summary>
+    public bool BeginFromDevJump(Phase3Snapshot state, float carriedElapsedTime, int purificationUnits,
+                                 bool hasPose, Vector3 position, Quaternion rotation)
+    {
+        if (_state != GameState.Opening || state == null)
+        {
+            Debug.LogWarning("[GameManager] 只有 Opening 狀態才能套用開發者跳關起點（目前 " + _state + "）。", this);
+            return false;
+        }
+
+        _state = GameState.Playing;
+        _elapsedTime = Mathf.Max(0f, carriedElapsedTime);
+        Time.timeScale = 1f;
+
+        if (_playerHealth != null)
+        {
+            _playerHealth.ResetHp(state.Hp);
+        }
+        if (_exposureSystem != null)
+        {
+            _exposureSystem.ResetExposure();
+        }
+
+        // 呼叫時 PhaseManager 還在 Opening 階段，淨化改變只會觸發里程碑，不會自動進入第二階段
+        SetPurificationUnits(purificationUnits);
+
+        RestoreInventory(state);
+
+        if (_playerController != null)
+        {
+            _playerController.SetControlEnabled(true);
+            if (hasPose)
+            {
+                _playerController.TeleportTo(position, rotation);
+            }
+            else
+            {
+                Debug.LogWarning("[GameManager] 開發者跳關：找不到要放玩家的位置，玩家留在原本的出生點。", this);
+            }
+        }
+        else
+        {
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
+
+        Debug.Log("[GameManager] 開發者跳關起點：用時 " + _elapsedTime.ToString("F1") + " 秒、淨化 " + _purificationUnits
+                  + "、" + state, this);
+        return true;
     }
 
     /// <summary>
@@ -776,7 +907,7 @@ public class GameManager : MonoBehaviour
     /// </summary>
     public void DevForceEnd(bool isWin)
     {
-        if (!_devMode || _state != GameState.Playing)
+        if (!DevMode || _state != GameState.Playing)
         {
             return;
         }
@@ -789,7 +920,7 @@ public class GameManager : MonoBehaviour
     /// </summary>
     public void DevSetPurification(int units)
     {
-        if (!_devMode || _state != GameState.Playing)
+        if (!DevMode || _state != GameState.Playing)
         {
             return;
         }

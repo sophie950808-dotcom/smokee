@@ -24,8 +24,26 @@ public class HeldCigarette : MonoBehaviour
     [Tooltip("往下找地面的最遠距離（公尺）")]
     [SerializeField] private float _groundSearchDistance = 5f;
 
+    private const string TipChildName = "SmokePoint"; // Item_Cigarette.prefab 裡標示菸頭位置的子物件
+
     private bool _dropped;
     private readonly List<Collider> _ignoredColliders = new List<Collider>();
+
+    /// <summary>
+    /// （V14）任何一支香菸開始掉落的那一刻觸發（還沒離開手）。參數：這支香菸、原本拿著它的物件（父物件）、菸頭的世界座標。
+    /// 捏熄、吸菸者走開、玩家暈倒都會觸發；A 的 PurifyFxSpawner 只在捏熄通知時才拿來播 V14。
+    /// </summary>
+    public static event System.Action<HeldCigarette, Transform, Vector3> OnAnyDropped;
+
+    /// <summary>（V14）菸頭（點燃那一端）的世界座標：子物件 SmokePoint 的位置；找不到時用香菸本身的位置。</summary>
+    public Vector3 TipPosition
+    {
+        get
+        {
+            Transform tip = FindChildRecursive(transform, TipChildName);
+            return tip != null ? tip.position : transform.position;
+        }
+    }
 
     /// <summary>讓 root 底下（包含隱藏中的）所有手上的香菸掉到地上變成菸蒂。root 是 null 時不做事。</summary>
     public static void DropAllUnder(Transform root)
@@ -49,6 +67,8 @@ public class HeldCigarette : MonoBehaviour
             return;
         }
         _dropped = true;
+
+        OnAnyDropped?.Invoke(this, transform.parent, TipPosition);
 
         // 拿著香菸的人（所有上層物件）身上的碰撞體不算地面
         _ignoredColliders.Clear();
@@ -126,5 +146,29 @@ public class HeldCigarette : MonoBehaviour
         }
 
         return point + Vector3.down;
+    }
+
+    private static Transform FindChildRecursive(Transform parent, string childName)
+    {
+        foreach (Transform child in parent)
+        {
+            if (child.name == childName)
+            {
+                return child;
+            }
+            Transform found = FindChildRecursive(child, childName);
+            if (found != null)
+            {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>每次進入 Play 時清空 static 事件（就算關閉 Domain Reload 也不會留下舊的監聽）。</summary>
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics()
+    {
+        OnAnyDropped = null;
     }
 }

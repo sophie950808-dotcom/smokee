@@ -2,6 +2,7 @@
 
 > 擁有者：A。建立日期：2026-12-15。規格見 `docs/DECISIONS.md` 3.0-D39、3.0-D40。
 > 這次**只準備模型**，還沒有換進遊戲（換進遊戲是 ART01 的工作）。
+> **2026-12-15 更新（D09–D12）**：GameScene 的 7 個故事 NPC（`NPC_Boy`、`NPC_Father`、`NPC_Girl`、`NPC_Friend a`、`NPC_Friend b`、`NPC_Grandma`、`NPC_Grandpa`）由選單 `Tools/Smokee/A - ART01 GameScene 故事 NPC 換成角色模型`（`Editor/StoryNpcModelTools.cs`）換成模型：膠囊外觀拿掉、模型在子物件 `Visual`、`HeldCigarette` 移到右手 `PropSocket_R`。故事道具用變體 Prefab `CharacterVisual_P03_Boy_Drawing`、`P05_Girl_Phone`、`P08_Grandma_Map`、`P09_Grandpa_Phone`（選單 `A - D09-D12 建立手拿道具的角色變體`）。**還沒換的**：P01 玩家、車庫 `SmokingNPC`（P02）、開場路人、第三階段 `SmokerNPCVisual_○○`。
 
 ## 一、模型來源與工具
 - 素材包：Hodaart「Low Poly Character Collection 3」（`Assets/Hodaart/HodaartLowPolyCharacterCollection3/`，**原始檔不要改**）

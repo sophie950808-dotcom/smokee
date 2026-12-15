@@ -848,6 +848,14 @@ public class StoryEventDirector : MonoBehaviour
                         Time.deltaTime * 10f);
                 }
             }
+            else if (to.sqrMagnitude > 0.0001f)
+            {
+                // 【A 經使用者授權修改 B 的檔案，2026-12-15】停下來時也轉向玩家（換成角色模型後看得出正面背面）
+                helperNpc.transform.rotation = Quaternion.Slerp(
+                    helperNpc.transform.rotation,
+                    Quaternion.LookRotation(to),
+                    Time.deltaTime * 8f);
+            }
             yield return null;
         }
     }

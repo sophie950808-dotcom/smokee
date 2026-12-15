@@ -22,6 +22,20 @@ using UnityEngine;
 ///   子物件 Model：手機本體（側面與背面 = 手機殼材質，正面 = 黑色邊框，背面左上有鏡頭凸起）。
 ///   子物件 Screen：螢幕（7 × 14 公分，比例 1:2，貼圖 512 × 1024），URP/Unlit 材質，看起來像在發亮。
 ///   螢幕貼圖還沒有時，自動產生暫代圖（已經存在就不覆蓋，你換上的正式圖會保留）。
+///
+/// D11 阿公的 AI 短劇（選單「Tools/Smokee/A - D11 產生短劇畫面並設定阿公手機」）：
+///   用路人 Passerby04（阿梅）、Passerby01（麥可）在獨立的預覽場景擺姿勢、加字幕，拍成 3 張 512 × 1024 PNG：
+///   Tex_Item_PhoneScreen_Drama_01（兩人對峙「阿梅，妳竟然是……！？」）、_02（阿梅大特寫「三年了麥可，我終於找到你」）、
+///   _03（「下集更精彩」）。不會動到目前開著的場景。
+///   接著把阿公手機的螢幕材質換成第 1 張，並在 Item_Phone_Grandpa 的 Screen 掛上 PhoneScreenSlideshow（輪播）。
+///   內容是本組原創；角色模型來自 Hodaart 素材包（Standard Unity Asset Store EULA，可以用在作品裡）。
+///
+/// D09 全家福、D12 藏寶圖的紙片（選單「Tools/Smokee/A - D09-D12 建立畫與藏寶圖紙片」）：
+///   Item_FamilyDrawing（30 × 18.75 公分，16:10）、Item_TreasureMap（30 × 20 公分，3:2），厚 0.2 公分。
+///   方向：圖案朝 +Z、上緣朝 +Y；根物件 = 下緣中央（手拿的位置）。子物件 Model = 紙（背面與側邊），Art = 正面的圖。
+///   全家福：有 C 的 Tex_Item_FamilyDrawing_Color.png 就用它，沒有就產生暫代圖 Tex_Item_FamilyDrawing_Placeholder.png
+///   （米白紙、蠟筆風的爸爸牽小男孩、太陽、樹、草地）。藏寶圖：用 Tex_Item_TreasureMap.png（沒有就先產生暫代圖）。
+///   每次執行都會把正面材質換成目前的圖，所以 C 交圖、你描好藏寶圖之後，再執行一次就會換上。
 /// </summary>
 public static class StoryPropTools
 {
@@ -170,6 +184,7 @@ public static class StoryPropTools
         var screenRenderer = screenGo.AddComponent<MeshRenderer>();
         screenRenderer.sharedMaterial = screenMat;
         screenRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        if (name == "Item_Phone_Grandpa") SetSlideshowFrames(screenGo, LoadDramaFrames()); // D11：已經產生過短劇畫面就自動掛上輪播
 
         PrefabUtility.SaveAsPrefabAsset(root, PrefabPath(name));
         Object.DestroyImmediate(root);
@@ -259,10 +274,582 @@ public static class StoryPropTools
         var mesh = new Mesh { name = "Mesh_Item_PhoneScreen" };
         mesh.SetVertices(new List<Vector3> { Cm(-hw, -hh, z), Cm(hw, -hh, z), Cm(hw, hh, z), Cm(-hw, hh, z) });
         mesh.SetNormals(new List<Vector3> { Vector3.forward, Vector3.forward, Vector3.forward, Vector3.forward });
-        mesh.SetUVs(0, new List<Vector2> { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1) });
+        // 從正面（+Z 那一側）看過來時，+X 在畫面左邊，所以 U 要反過來（x = −hw 對 U = 1），圖才不會左右顛倒
+        mesh.SetUVs(0, new List<Vector2> { new Vector2(1, 0), new Vector2(0, 0), new Vector2(0, 1), new Vector2(1, 1) });
         mesh.SetTriangles(new[] { 0, 1, 2, 0, 2, 3 }, 0);
         mesh.RecalculateBounds();
         return mesh;
+    }
+
+    // ─────────────────────────── D09 全家福、D12 藏寶圖紙片 ───────────────────────────
+
+    private const string DrawingColorPath = TextureFolder + "/Tex_Item_FamilyDrawing_Color.png";
+    private const string DrawingPlaceholderPath = TextureFolder + "/Tex_Item_FamilyDrawing_Placeholder.png";
+    private const int DrawingTexWidth = 1280, DrawingTexHeight = 800;
+    private const float PaperThicknessCm = 0.2f;
+
+    /// <summary>建立（或重新產生）小男孩的全家福與老奶奶的藏寶圖紙片 Prefab。</summary>
+    [MenuItem("Tools/Smokee/A - D09-D12 建立畫與藏寶圖紙片")]
+    public static void CreatePaperProps()
+    {
+        if (Shader.Find("Universal Render Pipeline/Lit") == null)
+        {
+            EditorUtility.DisplayDialog("建立紙片", "找不到 URP Lit Shader，已取消。請確認專案使用 URP。", "好");
+            return;
+        }
+        bool exists = File.Exists(PrefabPath("Item_FamilyDrawing")) || File.Exists(PrefabPath("Item_TreasureMap"));
+        if (exists && !EditorUtility.DisplayDialog("建立紙片",
+                "紙片的 Prefab 已經存在。要重新產生模型與 Prefab 嗎？\n\n" +
+                "・Prefab 的 GUID 不變，已經用到它的地方不會斷掉\n" +
+                "・正面的圖會換成目前資料夾裡的圖（C 的正式全家福、你描好的藏寶圖）",
+                "重新產生", "取消"))
+        {
+            return;
+        }
+
+        EnsureFolder(ModelFolder);
+        EnsureFolder(MaterialFolder);
+        EnsureFolder(PrefabFolder);
+        EnsureFolder(TextureFolder);
+
+        // 全家福：C 的彩色版優先，沒有就用暫代圖
+        bool hasDrawing = File.Exists(DrawingColorPath);
+        string drawingPath = hasDrawing ? DrawingColorPath : DrawingPlaceholderPath;
+        if (!hasDrawing && !File.Exists(DrawingPlaceholderPath))
+        {
+            WriteTextureSized(DrawingPlaceholderPath, DrawFamilyDrawingPlaceholder(), DrawingTexWidth, DrawingTexHeight);
+        }
+        ApplyPaperImportSettings(drawingPath);
+
+        // 藏寶圖：沿用 D12 的圖，沒有就先產生暫代圖
+        bool hasMap = File.Exists(TreasureMapPath);
+        if (!hasMap) CreatePlaceholder(TreasureMapPath);
+        ApplyImportSettings(TreasureMapPath);
+
+        Texture2D drawingTex = AssetDatabase.LoadAssetAtPath<Texture2D>(drawingPath);
+        Texture2D mapTex = AssetDatabase.LoadAssetAtPath<Texture2D>(TreasureMapPath);
+
+        Material paper = GetOrCreateLit("M_Item_Paper", new Color(0.97f, 0.96f, 0.92f), 0f, 0.1f);
+        Material oldPaper = GetOrCreateLit("M_Item_MapPaper", new Color(0.86f, 0.76f, 0.55f), 0f, 0.1f);
+        Material drawingFront = GetOrCreateTexturedLit("M_Item_FamilyDrawing", drawingTex);
+        Material mapFront = GetOrCreateTexturedLit("M_Item_TreasureMap", mapTex);
+
+        SavePaperPrefab("Item_FamilyDrawing", 30f, 18.75f, paper, drawingFront);
+        SavePaperPrefab("Item_TreasureMap", 30f, 20f, oldPaper, mapFront);
+
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+
+        EditorUtility.DisplayDialog("建立紙片",
+            "完成！已產生 Item_FamilyDrawing（全家福）、Item_TreasureMap（藏寶圖），放在 " + PrefabFolder + "。\n\n" +
+            "・圖案朝 +Z（藍色箭頭）、上緣朝 +Y（綠色箭頭），中心點在紙的下緣中央（手拿的位置）\n" +
+            "・全家福目前用：" + Path.GetFileName(drawingPath) + (hasDrawing ? "（C 的正式圖）" : "（暫代圖）") + "\n" +
+            "・藏寶圖目前用：" + Path.GetFileName(TreasureMapPath) + (hasMap ? "" : "（剛產生的暫代圖）") + "\n\n" +
+            "正式圖放好後（同樣檔名），再執行一次這個選單就會換上。",
+            "好");
+        Selection.activeObject = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath("Item_FamilyDrawing"));
+    }
+
+    /// <summary>紙片 Prefab：根物件 = 下緣中央；Model = 紙（薄方塊）；Art = 正面的圖（朝 +Z，UV 左右反過來，從正面看才不會顛倒）。</summary>
+    private static void SavePaperPrefab(string name, float widthCm, float heightCm, Material back, Material front)
+    {
+        float hw = widthCm * 0.5f, ht = PaperThicknessCm * 0.5f;
+
+        // 紙：方塊（x −hw～hw、y 0～height、z −ht～ht），平面著色
+        Vector3[] c =
+        {
+            Cm(-hw, 0f, -ht), Cm(hw, 0f, -ht), Cm(hw, heightCm, -ht), Cm(-hw, heightCm, -ht),
+            Cm(-hw, 0f, ht), Cm(hw, 0f, ht), Cm(hw, heightCm, ht), Cm(-hw, heightCm, ht),
+        };
+        int[,] faces = { {0,3,2,1}, {4,5,6,7}, {0,4,7,3}, {1,2,6,5}, {0,1,5,4}, {3,7,6,2} };
+        Vector3[] faceNormals = { Vector3.back, Vector3.forward, Vector3.left, Vector3.right, Vector3.down, Vector3.up };
+        var verts = new List<Vector3>();
+        var normals = new List<Vector3>();
+        var tris = new List<int>();
+        for (int f = 0; f < 6; f++)
+        {
+            int start = verts.Count;
+            for (int k = 0; k < 4; k++) { verts.Add(c[faces[f, k]]); normals.Add(faceNormals[f]); }
+            // 這個專案的做法：正面三角形 = 從外面看順時針（Unity 左手座標）
+            Vector3 n = Vector3.Cross(verts[start + 1] - verts[start], verts[start + 2] - verts[start]);
+            if (Vector3.Dot(n, faceNormals[f]) >= 0f) tris.AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
+            else tris.AddRange(new[] { start, start + 2, start + 1, start, start + 3, start + 2 });
+        }
+        var paperMesh = new Mesh { name = "Mesh_" + name };
+        paperMesh.SetVertices(verts);
+        paperMesh.SetNormals(normals);
+        paperMesh.SetUVs(0, new List<Vector2>(new Vector2[verts.Count]));
+        paperMesh.SetTriangles(tris, 0);
+        paperMesh.RecalculateBounds();
+        paperMesh = SaveMesh(paperMesh);
+
+        // 正面的圖：比紙稍微往外 0.03 公分
+        float z = ht + 0.03f;
+        var artMesh = new Mesh { name = "Mesh_" + name + "_Art" };
+        artMesh.SetVertices(new List<Vector3> { Cm(-hw, 0f, z), Cm(hw, 0f, z), Cm(hw, heightCm, z), Cm(-hw, heightCm, z) });
+        artMesh.SetNormals(new List<Vector3> { Vector3.forward, Vector3.forward, Vector3.forward, Vector3.forward });
+        artMesh.SetUVs(0, new List<Vector2> { new Vector2(1, 0), new Vector2(0, 0), new Vector2(0, 1), new Vector2(1, 1) });
+        artMesh.SetTriangles(new[] { 0, 1, 2, 0, 2, 3 }, 0); // 和手機螢幕相同的頂點順序（已確認從 +Z 看得到）
+        artMesh.RecalculateBounds();
+        artMesh = SaveMesh(artMesh);
+
+        var root = new GameObject(name);
+        var model = new GameObject("Model");
+        model.transform.SetParent(root.transform, false);
+        model.AddComponent<MeshFilter>().sharedMesh = paperMesh;
+        model.AddComponent<MeshRenderer>().sharedMaterial = back;
+
+        var art = new GameObject("Art");
+        art.transform.SetParent(root.transform, false);
+        art.AddComponent<MeshFilter>().sharedMesh = artMesh;
+        var artRenderer = art.AddComponent<MeshRenderer>();
+        artRenderer.sharedMaterial = front;
+        artRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+        PrefabUtility.SaveAsPrefabAsset(root, PrefabPath(name));
+        Object.DestroyImmediate(root);
+    }
+
+    /// <summary>有貼圖的 URP Lit 材質（紙上的圖會受光影響，比較自然）。已經存在時只更新貼圖，不動其他設定。</summary>
+    private static Material GetOrCreateTexturedLit(string materialName, Texture2D texture)
+    {
+        string path = MaterialFolder + "/" + materialName + ".mat";
+        Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (material == null)
+        {
+            material = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = materialName };
+            material.SetColor("_BaseColor", Color.white);
+            material.SetFloat("_Metallic", 0f);
+            material.SetFloat("_Smoothness", 0.1f);
+            AssetDatabase.CreateAsset(material, path);
+        }
+        material.SetTexture("_BaseMap", texture);
+        material.mainTexture = texture;
+        EditorUtility.SetDirty(material);
+        return material;
+    }
+
+    /// <summary>紙上圖片的匯入設定：不縮成 2 的次方（保持比例）、Clamp、產生 Mipmap、sRGB。</summary>
+    private static void ApplyPaperImportSettings(string path)
+    {
+        TextureImporter importer = AssetImporter.GetAtPath(path) as TextureImporter;
+        if (importer == null) return;
+        importer.textureType = TextureImporterType.Default;
+        importer.npotScale = TextureImporterNPOTScale.None;
+        importer.wrapMode = TextureWrapMode.Clamp;
+        importer.mipmapEnabled = true;
+        importer.sRGBTexture = true;
+        importer.maxTextureSize = 2048;
+        importer.SaveAndReimport();
+    }
+
+    /// <summary>全家福暫代圖（1280 × 800）：米白紙、天空、太陽、樹、草地，蠟筆風的爸爸牽著小男孩。座標以左上為原點。</summary>
+    private static Color[] DrawFamilyDrawingPlaceholder()
+    {
+        int w = DrawingTexWidth, h = DrawingTexHeight;
+        var px = new Color[w * h];
+        Color paperColor = new Color(0.98f, 0.96f, 0.90f);
+        for (int i = 0; i < px.Length; i++) px[i] = paperColor;
+
+        void PaintRect(int x0, int y0, int rw, int rh, Color col)
+        {
+            for (int y = Mathf.Max(0, y0); y < Mathf.Min(h, y0 + rh); y++)
+                for (int x = Mathf.Max(0, x0); x < Mathf.Min(w, x0 + rw); x++)
+                    px[(h - 1 - y) * w + x] = col;
+        }
+        void PaintCircle(float cx, float cy, float r, Color col)
+        {
+            for (int y = Mathf.Max(0, (int)(cy - r)); y <= Mathf.Min(h - 1, (int)(cy + r)); y++)
+                for (int x = Mathf.Max(0, (int)(cx - r)); x <= Mathf.Min(w - 1, (int)(cx + r)); x++)
+                    if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r) px[(h - 1 - y) * w + x] = col;
+        }
+        void PaintLine(float x0, float y0, float x1, float y1, float thick, Color col)
+        {
+            int steps = Mathf.CeilToInt(Vector2.Distance(new Vector2(x0, y0), new Vector2(x1, y1)) / 2f) + 1;
+            for (int i = 0; i <= steps; i++)
+            {
+                float t = (float)i / steps;
+                PaintCircle(Mathf.Lerp(x0, x1, t), Mathf.Lerp(y0, y1, t), thick * 0.5f, col);
+            }
+        }
+
+        PaintRect(0, 0, w, 260, new Color(0.72f, 0.86f, 0.96f));          // 天空
+        PaintRect(0, 610, w, 190, new Color(0.55f, 0.80f, 0.42f));        // 草地
+        PaintCircle(1090, 140, 80, new Color(1f, 0.82f, 0.25f));           // 太陽
+        PaintRect(170, 380, 56, 240, new Color(0.55f, 0.36f, 0.20f));      // 樹幹
+        PaintCircle(198, 340, 115, new Color(0.35f, 0.66f, 0.32f));        // 樹冠
+
+        Color skin = new Color(0.98f, 0.78f, 0.62f), outline = new Color(0.25f, 0.20f, 0.18f);
+        // 爸爸（大）
+        PaintLine(560, 385, 560, 560, 26, new Color(0.30f, 0.45f, 0.80f)); // 身體（藍上衣）
+        PaintLine(560, 560, 520, 690, 16, outline);                          // 腳
+        PaintLine(560, 560, 600, 690, 16, outline);
+        PaintLine(560, 420, 495, 500, 14, outline);                          // 左手
+        PaintLine(560, 420, 660, 500, 14, outline);                          // 右手（牽小男孩）
+        PaintCircle(560, 330, 58, skin);                                     // 頭
+        PaintCircle(540, 320, 6, outline); PaintCircle(580, 320, 6, outline);    // 眼睛
+        PaintLine(540, 352, 580, 352, 6, new Color(0.85f, 0.30f, 0.30f));   // 笑臉
+        // 小男孩（小）
+        PaintLine(735, 490, 735, 600, 22, new Color(0.90f, 0.35f, 0.30f));  // 身體（紅上衣）
+        PaintLine(735, 600, 705, 690, 14, outline);
+        PaintLine(735, 600, 765, 690, 14, outline);
+        PaintLine(735, 510, 662, 500, 12, outline);                          // 左手（牽爸爸）
+        PaintLine(735, 510, 790, 560, 12, outline);
+        PaintCircle(735, 450, 42, skin);
+        PaintCircle(722, 442, 5, outline); PaintCircle(748, 442, 5, outline);
+        PaintLine(722, 466, 748, 466, 5, new Color(0.85f, 0.30f, 0.30f));
+        PaintCircle(661, 500, 12, skin);                                     // 兩人牽著的手
+        return px;
+    }
+
+    private static void WriteTextureSized(string path, Color[] pixels, int width, int height)
+    {
+        var tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
+        tex.SetPixels(pixels);
+        tex.Apply();
+        File.WriteAllBytes(path, tex.EncodeToPNG());
+        Object.DestroyImmediate(tex);
+        AssetDatabase.ImportAsset(path);
+    }
+
+    // ─────────────────────────── D11 阿公的 AI 短劇畫面 ───────────────────────────
+
+    private const string DramaFrameFormat = TextureFolder + "/Tex_Item_PhoneScreen_Drama_{0:00}.png";
+    private const int DramaFrameCount = 3;
+    private const string AmeiPrefabPath = "Assets/_Project/Prefabs/Characters/Passersby/CharacterVisual_Passerby04.prefab";   // 阿梅：年輕女性
+    private const string MichaelPrefabPath = "Assets/_Project/Prefabs/Characters/Passersby/CharacterVisual_Passerby01.prefab"; // 麥可：上班族男
+    private const string IdleClipPath = "Assets/Hodaart/HodaartLowPolyCharacterCollection3/Animations/Idle.anim";
+    private const string GreetingClipPath = "Assets/Hodaart/HodaartLowPolyCharacterCollection3/Animations/Greeting.anim";
+    private const string CaptionFontPath = "Assets/_Project/UI/Fonts/NotoSansTC-VariableFont_wght.ttf";
+    private const int CaptionFontSize = 96;
+    private const float CaptionCharacterSize = 0.01f;
+
+    /// <summary>產生 3 張短劇畫面，設定阿公手機的螢幕材質，並在 Item_Phone_Grandpa 掛上輪播。</summary>
+    [MenuItem("Tools/Smokee/A - D11 產生短劇畫面並設定阿公手機")]
+    public static void CreateDramaFrames()
+    {
+        GameObject amei = AssetDatabase.LoadAssetAtPath<GameObject>(AmeiPrefabPath);
+        GameObject michael = AssetDatabase.LoadAssetAtPath<GameObject>(MichaelPrefabPath);
+        AnimationClip idle = AssetDatabase.LoadAssetAtPath<AnimationClip>(IdleClipPath);
+        AnimationClip greeting = AssetDatabase.LoadAssetAtPath<AnimationClip>(GreetingClipPath);
+        Font font = AssetDatabase.LoadAssetAtPath<Font>(CaptionFontPath);
+        if (amei == null || michael == null || font == null)
+        {
+            EditorUtility.DisplayDialog("D11 短劇畫面",
+                "找不到需要的檔案，已取消：\n" +
+                (amei == null ? AmeiPrefabPath + "\n" : "") +
+                (michael == null ? MichaelPrefabPath + "\n" : "") +
+                (font == null ? CaptionFontPath + "\n" : ""), "好");
+            return;
+        }
+        if (!File.Exists(PrefabPath("Item_Phone_Grandpa")))
+        {
+            EditorUtility.DisplayDialog("D11 短劇畫面", "還沒有阿公的手機。請先執行「Tools/Smokee/A - D10-D11 建立手機」。", "好");
+            return;
+        }
+        if (!EditorUtility.DisplayDialog("D11 短劇畫面",
+                "會產生（或覆蓋）3 張短劇畫面：\n" + string.Format(DramaFrameFormat, 1) + " 到 _03\n\n" +
+                "並把阿公手機（Item_Phone_Grandpa）的螢幕改成輪播。不會動到目前開著的場景。\n\n要繼續嗎？",
+                "繼續", "取消"))
+        {
+            return;
+        }
+
+        EnsureFolder(TextureFolder);
+        var frames = new List<Texture2D>();
+        AnimationMode.StartAnimationMode();
+        try
+        {
+            RenderDramaShot1(string.Format(DramaFrameFormat, 1), amei, michael, idle, greeting, font);
+            RenderDramaShot2(string.Format(DramaFrameFormat, 2), amei, idle, font);
+            RenderDramaShot3(string.Format(DramaFrameFormat, 3), font);
+        }
+        finally
+        {
+            AnimationMode.StopAnimationMode();
+        }
+
+        for (int i = 1; i <= DramaFrameCount; i++)
+        {
+            string path = string.Format(DramaFrameFormat, i);
+            AssetDatabase.ImportAsset(path);
+            ApplyScreenImportSettings(path);
+        }
+        frames.AddRange(LoadDramaFrames());
+
+        // 阿公手機的螢幕材質：編輯時（還沒按 Play）先顯示第 1 張
+        Material screenGrandpa = AssetDatabase.LoadAssetAtPath<Material>(MaterialFolder + "/M_Item_PhoneScreen_Grandpa.mat");
+        if (screenGrandpa != null && frames.Count > 0)
+        {
+            screenGrandpa.SetTexture("_BaseMap", frames[0]);
+            screenGrandpa.mainTexture = frames[0];
+            EditorUtility.SetDirty(screenGrandpa);
+        }
+
+        // 在 Prefab 的 Screen 掛上輪播
+        GameObject root = PrefabUtility.LoadPrefabContents(PrefabPath("Item_Phone_Grandpa"));
+        try
+        {
+            Transform screen = root.transform.Find("Screen");
+            if (screen != null) SetSlideshowFrames(screen.gameObject, frames);
+            PrefabUtility.SaveAsPrefabAsset(root, PrefabPath("Item_Phone_Grandpa"));
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(root);
+        }
+
+        AssetDatabase.SaveAssets();
+        EditorUtility.DisplayDialog("D11 短劇畫面",
+            "完成！已產生 " + frames.Count + " 張短劇畫面，放在 " + TextureFolder + "。\n\n" +
+            "・請在 Project 視窗點圖片檢查：角色姿勢、字幕有沒有被切到\n" +
+            "・Item_Phone_Grandpa 的 Screen 已掛上 PhoneScreenSlideshow（每張 2 秒，可在 Inspector 調）\n" +
+            "・角色若是 T 字姿勢（雙手平舉），代表動畫取樣失敗，請把 Console 訊息貼給 Claude",
+            "好");
+        Selection.activeObject = frames.Count > 0 ? frames[0] : null;
+    }
+
+    private static List<Texture2D> LoadDramaFrames()
+    {
+        var frames = new List<Texture2D>();
+        for (int i = 1; i <= DramaFrameCount; i++)
+        {
+            Texture2D t = AssetDatabase.LoadAssetAtPath<Texture2D>(string.Format(DramaFrameFormat, i));
+            if (t != null) frames.Add(t);
+        }
+        return frames;
+    }
+
+    /// <summary>在螢幕物件掛上（或更新）PhoneScreenSlideshow；沒有畫面就不掛。</summary>
+    private static void SetSlideshowFrames(GameObject screen, List<Texture2D> frames)
+    {
+        if (screen == null || frames == null || frames.Count == 0) return;
+        var slideshow = screen.GetComponent<PhoneScreenSlideshow>();
+        if (slideshow == null) slideshow = screen.AddComponent<PhoneScreenSlideshow>();
+        var so = new SerializedObject(slideshow);
+        SerializedProperty list = so.FindProperty("_frames");
+        list.arraySize = frames.Count;
+        for (int i = 0; i < frames.Count; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = frames[i];
+        so.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    /// <summary>第 1 張：阿梅與麥可對峙，麥可舉手震驚。字幕「阿梅，妳竟然是……！？」</summary>
+    private static void RenderDramaShot1(string path, GameObject amei, GameObject michael, AnimationClip idle, AnimationClip greeting, Font font)
+    {
+        var preview = new PreviewRenderUtility();
+        try
+        {
+            // 攝影機在 +Z 往回看：畫面左邊是世界 +X
+            SpawnActor(preview, amei, new Vector3(-0.45f, 0f, 0f), 90f, idle, 0.2f);    // 阿梅在畫面右邊，面向麥可
+            SpawnActor(preview, michael, new Vector3(0.45f, 0f, 0f), -90f, greeting, 0.35f); // 麥可在畫面左邊，舉手
+            Camera cam = SetupDramaCamera(preview, new Vector3(1.4f, 1.3f, 4.0f), new Vector3(0f, 1.0f, 0f), 38f, -6f,
+                new Color(0.30f, 0.10f, 0.34f), new Color(1f, 0.82f, 0.9f));
+            AddCaption(preview, cam, font, "阿梅，妳竟然是……！？", Color.white, -0.62f, 0.86f, true);
+            SaveDramaShot(preview, path, 1);
+        }
+        finally
+        {
+            preview.Cleanup();
+        }
+    }
+
+    /// <summary>第 2 張：阿梅臉部大特寫（麥可的視角）。字幕「三年了麥可，我終於找到你」</summary>
+    private static void RenderDramaShot2(string path, GameObject amei, AnimationClip idle, Font font)
+    {
+        var preview = new PreviewRenderUtility();
+        try
+        {
+            GameObject a = SpawnActor(preview, amei, Vector3.zero, 0f, idle, 0.5f);
+            // 臉的高度：用 Humanoid 的頭部骨頭（取樣後的姿勢）往上一點；找不到骨頭才用模型最高點往下估
+            // （第一版用最高點量，鏡頭跑到頭頂上方，只拍到下巴；素材包角色是大頭卡通比例）
+            float faceY;
+            Animator animator = a.GetComponentInChildren<Animator>();
+            Transform head = animator != null && animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.Head) : null;
+            if (head != null) faceY = head.position.y + 0.13f;
+            else faceY = (MeasureTop(a, out float top) ? top : 1.63f) - 0.2f;
+            Camera cam = SetupDramaCamera(preview, new Vector3(0.12f, faceY + 0.03f, 1.05f), new Vector3(0f, faceY - 0.06f, 0f), 32f, 4f,
+                new Color(0.34f, 0.05f, 0.09f), new Color(1f, 0.93f, 0.85f));
+            AddCaption(preview, cam, font, "三年了麥可，\n我終於找到你", Color.white, -0.62f, 0.80f, true);
+            SaveDramaShot(preview, path, 2);
+        }
+        finally
+        {
+            preview.Cleanup();
+        }
+    }
+
+    /// <summary>第 3 張：片尾字卡「下集更精彩」。</summary>
+    private static void RenderDramaShot3(string path, Font font)
+    {
+        var preview = new PreviewRenderUtility();
+        try
+        {
+            Camera cam = SetupDramaCamera(preview, new Vector3(0f, 1f, 4f), new Vector3(0f, 1f, 0f), 38f, 0f,
+                new Color(0.05f, 0.05f, 0.10f), Color.white);
+            AddCaption(preview, cam, font, "下集更精彩", new Color(1f, 0.84f, 0.2f), 0f, 0.84f, false);
+            SaveDramaShot(preview, path, 3);
+        }
+        finally
+        {
+            preview.Cleanup();
+        }
+    }
+
+    /// <summary>把角色放進預覽場景，並取樣動畫的某一個時間點當作姿勢（t01 = 0～1）。</summary>
+    private static GameObject SpawnActor(PreviewRenderUtility preview, GameObject prefab, Vector3 position, float yaw, AnimationClip clip, float t01)
+    {
+        GameObject go = Object.Instantiate(prefab);
+        go.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+        preview.AddSingleGO(go);
+
+        Animator animator = go.GetComponentInChildren<Animator>();
+        if (animator != null && clip != null)
+        {
+            AnimationMode.BeginSampling();
+            AnimationMode.SampleAnimationClip(animator.gameObject, clip, clip.length * t01);
+            AnimationMode.EndSampling();
+        }
+        else
+        {
+            Debug.LogWarning("[D11 短劇畫面] " + prefab.name + " 沒有 Animator 或找不到動畫，會用預設姿勢。");
+        }
+        return go;
+    }
+
+    private static Camera SetupDramaCamera(PreviewRenderUtility preview, Vector3 position, Vector3 lookAt, float fov, float roll,
+        Color background, Color keyLight)
+    {
+        Camera cam = preview.camera;
+        cam.fieldOfView = fov;
+        cam.nearClipPlane = 0.05f;
+        cam.farClipPlane = 50f;
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = background;
+        cam.aspect = (float)ScreenTexWidth / ScreenTexHeight;
+        cam.transform.position = position;
+        cam.transform.LookAt(lookAt);
+        cam.transform.Rotate(0f, 0f, roll, Space.Self); // 鏡頭稍微歪一點，比較有「八點檔」的戲劇感
+
+        preview.lights[0].intensity = 1.2f;
+        preview.lights[0].color = keyLight;
+        preview.lights[0].transform.rotation = Quaternion.Euler(30f, 200f, 0f);
+        preview.lights[1].intensity = 0.5f;
+        preview.lights[1].transform.rotation = Quaternion.Euler(15f, 20f, 0f);
+        preview.ambientColor = new Color(0.35f, 0.35f, 0.38f);
+        return cam;
+    }
+
+    /// <summary>
+    /// 在攝影機正前方放一段字幕（TextMesh＋思源黑體，正對鏡頭），寬度自動縮放到畫面的 widthFrac。
+    /// yFrac：−1 = 畫面最下、0 = 中間、1 = 最上。band = 字幕後面加一條黑底。另外放一層黑色陰影讓字更清楚。
+    /// </summary>
+    private static void AddCaption(PreviewRenderUtility preview, Camera cam, Font font, string text, Color color,
+        float yFrac, float widthFrac, bool band)
+    {
+        float distance = cam.nearClipPlane + 0.3f;
+        float halfH = distance * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+        float halfW = halfH * cam.aspect;
+        Transform ct = cam.transform;
+        Vector3 center = ct.position + ct.forward * distance + ct.up * (yFrac * halfH);
+
+        // 用字型的字寬估算字幕大小（TextMesh：每個字型像素 = characterSize × 0.1 公尺）
+        font.RequestCharactersInTexture(text.Replace("\n", ""), CaptionFontSize, FontStyle.Bold);
+        string[] lines = text.Split('\n');
+        float maxAdvance = 1f;
+        foreach (string line in lines)
+        {
+            float advance = 0f;
+            foreach (char ch in line)
+            {
+                if (font.GetCharacterInfo(ch, out CharacterInfo info, CaptionFontSize, FontStyle.Bold)) advance += info.advance;
+                else advance += CaptionFontSize;
+            }
+            maxAdvance = Mathf.Max(maxAdvance, advance);
+        }
+        float unit = CaptionCharacterSize * 0.1f;
+        float textWidth = maxAdvance * unit;
+        float scale = (halfW * 2f * widthFrac) / textWidth;
+        float textHeight = lines.Length * CaptionFontSize * unit * 1.25f * scale;
+
+        if (band)
+        {
+            GameObject quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.DestroyImmediate(quad.GetComponent<Collider>());
+            var mat = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+            mat.SetColor("_BaseColor", new Color(0.04f, 0.04f, 0.05f));
+            quad.GetComponent<MeshRenderer>().sharedMaterial = mat;
+            quad.transform.SetPositionAndRotation(center + ct.forward * 0.004f, ct.rotation);
+            quad.transform.localScale = new Vector3(halfW * 2.2f, textHeight * 1.35f, 1f);
+            preview.AddSingleGO(quad);
+        }
+
+        float shadowOffset = halfH * 0.012f;
+        CreateCaptionText(preview, font, text, new Color(0f, 0f, 0f, 0.85f), scale,
+            center + ct.forward * 0.002f + ct.right * shadowOffset - ct.up * shadowOffset, ct.rotation);
+        CreateCaptionText(preview, font, text, color, scale, center, ct.rotation);
+    }
+
+    private static void CreateCaptionText(PreviewRenderUtility preview, Font font, string text, Color color, float scale,
+        Vector3 position, Quaternion rotation)
+    {
+        var go = new GameObject("Caption");
+        var tm = go.AddComponent<TextMesh>();
+        tm.font = font;
+        tm.text = text;
+        tm.fontSize = CaptionFontSize;
+        tm.fontStyle = FontStyle.Bold;
+        tm.characterSize = CaptionCharacterSize;
+        tm.anchor = TextAnchor.MiddleCenter;
+        tm.alignment = TextAlignment.Center;
+        tm.lineSpacing = 1.1f;
+        tm.color = color;
+        go.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+        go.transform.SetPositionAndRotation(position, rotation); // 文字的 +Z 和攝影機同方向 = 正對鏡頭
+        go.transform.localScale = Vector3.one * scale;
+        preview.AddSingleGO(go);
+    }
+
+    /// <summary>拍照、縮成 512 × 1024、畫上短影片的進度條，存成 PNG。</summary>
+    private static void SaveDramaShot(PreviewRenderUtility preview, string path, int frameNumber)
+    {
+        preview.BeginStaticPreview(new Rect(0, 0, ScreenTexWidth, ScreenTexHeight));
+        preview.Render(true, false);
+        Texture2D shot = preview.EndStaticPreview();
+
+        // 螢幕縮放（DPI）不是 100% 時拍出來的尺寸會不同，統一縮成 512 × 1024
+        var pixels = new Color[ScreenTexWidth * ScreenTexHeight];
+        for (int y = 0; y < ScreenTexHeight; y++)
+        {
+            for (int x = 0; x < ScreenTexWidth; x++)
+            {
+                Color c = shot.GetPixelBilinear((x + 0.5f) / ScreenTexWidth, (y + 0.5f) / ScreenTexHeight);
+                c.a = 1f;
+                pixels[y * ScreenTexWidth + x] = c;
+            }
+        }
+        Object.DestroyImmediate(shot);
+
+        // 短影片的進度條（第幾張就填多少）
+        FillRect(pixels, 24, 996, 464, 8, new Color(0.45f, 0.45f, 0.50f), 4);
+        FillRect(pixels, 24, 996, 464 * frameNumber / DramaFrameCount, 8, new Color(0.95f, 0.25f, 0.30f), 4);
+
+        WriteTexture(path, pixels);
+    }
+
+    /// <summary>角色模型最高點的世界 Y（用目前的姿勢烘焙網格來量）。</summary>
+    private static bool MeasureTop(GameObject root, out float maxY)
+    {
+        maxY = float.MinValue;
+        foreach (var smr in root.GetComponentsInChildren<SkinnedMeshRenderer>())
+        {
+            if (smr.sharedMesh == null) continue;
+            var baked = new Mesh();
+            smr.BakeMesh(baked, true);
+            Transform t = smr.transform;
+            foreach (Vector3 v in baked.vertices) maxY = Mathf.Max(maxY, (t.position + t.rotation * v).y);
+            Object.DestroyImmediate(baked);
+        }
+        return maxY > float.MinValue;
     }
 
     // ── 螢幕暫代圖（512 × 1024，y 從上往下算） ──

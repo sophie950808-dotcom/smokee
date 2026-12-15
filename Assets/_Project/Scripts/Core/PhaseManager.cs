@@ -16,6 +16,7 @@ using UnityEngine.InputSystem;
 /// 【A27 完成】取消規則介紹視窗：登場演出結束（或 B16 還沒接上）→ 直接開戰（OnBossFightStarted 只觸發一次）；
 ///        重新挑戰時登場動畫可以「按左鍵跳過」（StartPhase3(isRetry: true)，A19 呼叫）。
 /// 【A19 完成】從第三階段重新挑戰：場景重新載入後（Phase3Checkpoint.IsRetryPending）等一幀，直接從第三階段起點開始。
+/// 【A30 完成】開發者跳關（故事一／二／三前、寶箱前、第三階段）一律重新載入場景，再依 Phase3Checkpoint.PendingDevJump 套用狀態。
 /// </summary>
 public class PhaseManager : MonoBehaviour
 {
@@ -88,6 +89,10 @@ public class PhaseManager : MonoBehaviour
 
     [Tooltip("暫代用的 Toast 顯示幾秒")]
     [SerializeField] private float _bossIntroSkipToastSeconds = 4f;
+
+    [Header("開發者跳關（A30）")]
+    [Tooltip("跳到寶箱前時，玩家站在寶箱正前方（寶箱的藍色 Z 軸方向）幾公尺")]
+    [SerializeField] private float _devChestStandDistance = 3f;
 
     private GamePhase _currentPhase = GamePhase.Opening;
     private int _currentEventIndex = -1;
@@ -288,8 +293,150 @@ public class PhaseManager : MonoBehaviour
         // A19：從第三階段重新挑戰（或開發者一開場就跳）→ 等一幀，讓所有物件的 Start 都跑完、監聽都接好，再套用起點
         if (Phase3Checkpoint.IsRetryPending)
         {
-            StartCoroutine(BeginFromPhase3CheckpointNextFrame());
+            DevJumpTarget jump = Phase3Checkpoint.PendingDevJump;
+            if (jump != DevJumpTarget.None && jump != DevJumpTarget.Phase3)
+            {
+                // A30：開發者跳到故事前、寶箱前
+                StartCoroutine(BeginFromDevJumpNextFrame(jump));
+            }
+            else
+            {
+                StartCoroutine(BeginFromPhase3CheckpointNextFrame());
+            }
         }
+    }
+
+    /// <summary>
+    /// A30：場景重新載入後套用開發者跳關（故事一／二／三開始前、寶箱前），狀態和正常玩到那裡一致（DECISIONS 3.0-D51）：
+    /// 淨化 = 第一階段 200 + 每段完成的故事 100 + 已過的空檔各 2 隻 × 25；背包 = 已完成故事給的道具；HP 滿、暴露值 0；
+    /// 序章視為看過、教學菸怪收起來；然後切到第二階段，請求那段故事（NPC 跑來求救）或拿到藏寶圖（寶箱出現）。
+    /// </summary>
+    private System.Collections.IEnumerator BeginFromDevJumpNextFrame(DevJumpTarget target)
+    {
+        yield return null;
+
+        float carriedElapsedTime = Phase3Checkpoint.CarriedElapsedTime;
+        Phase3Checkpoint.ConsumePendingRetry();
+
+        GameManager gameManager = GameManager.Instance;
+        if (gameManager == null)
+        {
+            Debug.LogWarning("[PhaseManager] 開發者跳關：場景裡沒有 GameManager，已取消。", this);
+            yield break;
+        }
+
+        // 已完成幾段故事：故事一前 0、故事二前 1、故事三前 2、寶箱前 3
+        int completed = target == DevJumpTarget.Story1 ? 0
+            : target == DevJumpTarget.Story2 ? 1
+            : target == DevJumpTarget.Story3 ? 2
+            : StoryEventCount;
+        int gapsPassed = Mathf.Min(completed, StoryEventCount - 1);
+        int units = _phase1TargetUnits
+                    + completed * _storyCompletedUnits
+                    + gapsPassed * _gapMonstersPerGap * gameManager.GetMonsterUnits(MonsterGroup.EventGap);
+
+        PlayerHealth playerHealth = FindFirstObjectByType<PlayerHealth>();
+        Phase3Snapshot state = new Phase3Snapshot
+        {
+            Hp = playerHealth != null ? playerHealth.MaxHp : 100f,
+            ItemsCaptured = true,
+            IsDefault = true,
+        };
+        state.Items.Add(new ItemStack(ItemType.NicotinePatch, completed >= 1 ? 1 : 0));
+        state.Items.Add(new ItemStack(ItemType.NicotineGum, completed >= 2 ? 1 : 0));
+        state.Items.Add(new ItemStack(ItemType.NicotineSpray, 0));
+
+        bool hasPose = TryGetDevJumpPose(target, out Vector3 position, out Quaternion rotation);
+
+        // 序章視為看過（之後按「重新開始」直接回到開場選擇，和正常玩到這裡一樣）
+        RouteManager.MarkPrologueSeen();
+
+        if (TutorialManager.Instance != null)
+        {
+            TutorialManager.Instance.HideTutorialMonsterForPhase3Start();
+        }
+
+        Debug.Log("[PhaseManager] 開發者跳關：" + target + "（已完成 " + completed + " 段故事，淨化 " + units + "）。", this);
+        if (!gameManager.BeginFromDevJump(state, carriedElapsedTime, units, hasPose, position, rotation))
+        {
+            yield break;
+        }
+
+        for (int i = 0; i < completed && i < StoryEventCount; i++)
+        {
+            _storyRewarded[i] = true;
+        }
+
+        SetPhase(GamePhase.Phase2);
+        TaskHint.SetTask(PhaseHintSource, _phase2Hint);
+
+        if (completed >= StoryEventCount)
+        {
+            // 寶箱前：三段故事都完成、拿到藏寶圖（寶箱出現、任務提示改成找寶箱）
+            _currentEventIndex = StoryEventCount - 1;
+            _eventStage = EventStage.Completed;
+            for (int i = 0; i < StoryEventCount; i++)
+            {
+                OnStoryStateChanged?.Invoke(i, StoryState.Completed);
+            }
+            GrantTreasureMap();
+        }
+        else
+        {
+            // 故事 n 開始前：前面的故事已完成 → 請求故事 n（B 的 StoryEventDirector 讓 NPC 跑來求救）
+            _currentEventIndex = completed;
+            for (int i = 0; i < completed; i++)
+            {
+                OnStoryStateChanged?.Invoke(i, StoryState.Completed);
+            }
+            RequestStoryEvent(completed);
+        }
+    }
+
+    /// <summary>
+    /// A30：開發者跳關時玩家要放在哪裡。故事前：B 的 StoryEventDirector.streetReturnPoint（故事結束回到的街道點，只讀），
+    /// 沒有時用 Phase3StartPoint；寶箱前：寶箱正前方 _devChestStandDistance 公尺、面向寶箱，沒有寶箱時用 Phase3StartPoint。
+    /// 都找不到時回傳 false（玩家留在出生點）。
+    /// </summary>
+    private bool TryGetDevJumpPose(DevJumpTarget target, out Vector3 position, out Quaternion rotation)
+    {
+        position = Vector3.zero;
+        rotation = Quaternion.identity;
+
+        if (target == DevJumpTarget.TreasureChest && TreasureChest.Instance != null)
+        {
+            Transform chest = TreasureChest.Instance.transform;
+            Vector3 forward = chest.forward;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.0001f)
+            {
+                forward = Vector3.forward;
+            }
+            forward.Normalize();
+            position = chest.position + forward * _devChestStandDistance;
+            rotation = Quaternion.LookRotation(-forward, Vector3.up);
+            return true;
+        }
+
+        if (target != DevJumpTarget.TreasureChest)
+        {
+            StoryEventDirector director = StoryEventDirector.Instance;
+            if (director != null && director.streetReturnPoint != null)
+            {
+                position = director.streetReturnPoint.position;
+                rotation = director.streetReturnPoint.rotation;
+                return true;
+            }
+        }
+
+        Phase3StartPoint startPoint = FindFirstObjectByType<Phase3StartPoint>();
+        if (startPoint != null)
+        {
+            position = startPoint.transform.position;
+            rotation = startPoint.transform.rotation;
+            return true;
+        }
+        return false;
     }
 
     /// <summary>
@@ -310,6 +457,12 @@ public class PhaseManager : MonoBehaviour
         {
             Debug.LogWarning("[PhaseManager] 要從第三階段起點開始，但場景裡沒有 GameManager 或沒有快照，已取消。", this);
             yield break;
+        }
+
+        // A30：開發者跳關時序章視為看過（之後按「重新開始」直接回到開場選擇）
+        if (isDevStart)
+        {
+            RouteManager.MarkPrologueSeen();
         }
 
         // 教學不會進行：車庫裡的教學菸怪收起來，不留在場上
@@ -626,7 +779,7 @@ public class PhaseManager : MonoBehaviour
         }
         if (_currentPhase != GamePhase.Phase3 || _bossFlowStage != BossFlowStage.Intro)
         {
-            Debug.Log("[PhaseManager] 開發者開始 BOSS 戰：要先進入第三階段（按 2），而且 BOSS 戰還沒開始（目前 "
+            Debug.Log("[PhaseManager] 開發者開始 BOSS 戰：要先進入第三階段（Shift+2），而且 BOSS 戰還沒開始（目前 "
                       + _currentPhase + "，" + _bossFlowStage + "）。", this);
             return;
         }
@@ -667,9 +820,10 @@ public class PhaseManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 【只給 A 的 DevTools】直接跳到第三階段。
-    /// 【A11】遊戲進行中（第一、二階段）：在場景內直接切到第三階段，快照用當下真實的 HP。
-    /// 【A19】開場中（還沒開始）：GameManager.DevStartFromPhase3()，用預設快照、重新載入場景，走和重新挑戰相同的起點流程。
+    /// 【只給 A 的 DevTools】直接跳到第三階段（Shift+2）。
+    /// 【A30】任何狀態都改成重新載入場景，走和重新挑戰相同的起點流程（對話、小遊戲、故事演出中按也不會留下殘局）：
+    /// 已經有第一次進入的快照就用它；第一、二階段中按、還沒有快照時，用當下的 HP 與道具（沒有噴霧補 1 個）；
+    /// 其他情況（開場、教學、結算後）用預設快照（HP 100、三種道具各 1）。用時接續（開場、教學中從 0 開始）。登場不能跳過。
     /// </summary>
     public void DevJumpToPhase3()
     {
@@ -678,29 +832,41 @@ public class PhaseManager : MonoBehaviour
         {
             return;
         }
-        if (gameManager.State == GameState.Opening && _currentPhase == GamePhase.Opening)
+
+        Phase3Snapshot fallback = null;
+        GameState state = gameManager.State;
+        bool inRun = state == GameState.Playing || state == GameState.Paused;
+        if (inRun && (_currentPhase == GamePhase.Phase1 || _currentPhase == GamePhase.Phase2))
         {
-            gameManager.DevStartFromPhase3();
+            // 和正常進入一樣用當下的 HP 與道具；跳過了寶箱，所以沒有噴霧補一個
+            fallback = CaptureSnapshot(gameManager);
+            if (fallback.ItemsCaptured)
+            {
+                for (int i = 0; i < fallback.Items.Count; i++)
+                {
+                    if (fallback.Items[i].Type == ItemType.NicotineSpray && fallback.Items[i].Count <= 0)
+                    {
+                        fallback.Items[i] = new ItemStack(ItemType.NicotineSpray, 1);
+                    }
+                }
+            }
+        }
+
+        gameManager.DevReloadToPhase3(fallback);
+    }
+
+    /// <summary>
+    /// 【只給 A 的 DevTools】（A30）跳到寶箱前（Shift+0）：重新載入場景，三段故事完成、淨化 600、拿到藏寶圖、
+    /// 背包貼片 1 與口嚼錠 1，玩家站在寶箱前方。任何狀態都可以按。
+    /// </summary>
+    public void DevJumpToTreasureChest()
+    {
+        GameManager gameManager = GameManager.Instance;
+        if (gameManager == null || !gameManager.DevMode)
+        {
             return;
         }
-        if (gameManager.State != GameState.Playing
-            || (_currentPhase != GamePhase.Phase1 && _currentPhase != GamePhase.Phase2))
-        {
-            Debug.Log("[PhaseManager] 開發者跳到第三階段：只支援開場中、第一、二階段（目前 " + _currentPhase
-                      + "）；教學中請先按 F1。", this);
-            return;
-        }
-
-        Debug.Log("[PhaseManager] 開發者跳到第三階段（教學與三個事件視為完成）。", this);
-
-        // 跳過了寶箱：背包沒有噴霧就補一個，第三階段快照才會完整
-        Inventory inventory = Inventory.Instance;
-        if (inventory == null || inventory.GetCount(ItemType.NicotineSpray) <= 0)
-        {
-            ItemRewards.Grant(ItemType.NicotineSpray);
-        }
-
-        StartPhase3();
+        gameManager.DevReloadToJump(DevJumpTarget.TreasureChest);
     }
 
     /// <summary>
@@ -771,11 +937,10 @@ public class PhaseManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 【只給 A 的 DevTools】（A21）直接跳到第 n 段故事（index 0/1/2），走正式流程：
-    /// 設成那段故事的「等待接受」，觸發 OnStoryEventRequested，B 的 StoryEventDirector 讓那位 NPC 跑來求救。
-    /// 第一階段時直接切到第二階段（不請求故事一）；空檔中會結束空檔；拒絕中會先結束拒絕。
-    /// 淨化值不自動補（跳過的故事不加 +100）。故事進行中（等待接受、拒絕中、進行中）不能跳，請在故事和故事之間按。
-    /// 只在遊戲進行中的第一、二階段有效。
+    /// 【只給 A 的 DevTools】直接跳到第 n 段故事開始前（index 0/1/2，Shift+7／8／9）。
+    /// 【A30】改成重新載入場景後套用狀態（取代 A21 的場景內跳關）：任何狀態都可以按（含故事演出、對話、小遊戲、結算畫面）。
+    /// 淨化、背包、已完成的故事和正常玩到那裡一致（故事一前 200；故事二前 350、貼片；故事三前 500、貼片、口嚼錠），
+    /// HP 滿、暴露值 0、用時接續，舊的第三階段快照會清掉。之後走正式流程：OnStoryEventRequested → NPC 跑來求救。
     /// </summary>
     public void DevJumpToStory(int index)
     {
@@ -789,46 +954,11 @@ public class PhaseManager : MonoBehaviour
             Debug.LogWarning("[PhaseManager] 開發者跳到故事：編號 " + index + " 超出範圍（0～" + (StoryEventCount - 1) + "）。", this);
             return;
         }
-        if (gameManager.State != GameState.Playing
-            || (_currentPhase != GamePhase.Phase1 && _currentPhase != GamePhase.Phase2))
-        {
-            Debug.Log("[PhaseManager] 開發者跳到故事：只支援第一、二階段（目前 " + _currentPhase
-                      + "）；教學中請先按 F1。", this);
-            return;
-        }
-        if (_currentPhase == GamePhase.Phase2 && !_isInEventGap
-            && (_eventStage == EventStage.Requested || _eventStage == EventStage.Refused || _eventStage == EventStage.InProgress))
-        {
-            Debug.Log("[PhaseManager] 開發者跳到故事：事件 " + _currentEventIndex + " 正在進行（" + _eventStage
-                      + "），B 的故事演出中不會接新的故事。請先完成這段（或按 F8），在故事和故事之間再跳。", this);
-            return;
-        }
 
-        Debug.Log("[PhaseManager] 開發者跳到故事 " + index + "（淨化值不自動補，需要時按 Shift+1）。", this);
-
-        if (_isHelpRefused)
-        {
-            SetHelpRefused(false);
-        }
-
-        if (_isInEventGap)
-        {
-            int gapIndex = _eventGapIndex;
-            _isInEventGap = false;
-            _eventGapIndex = -1;
-            _eventGapRemaining = 0f;
-            Debug.Log("[PhaseManager] 空檔 " + gapIndex + " 因開發者跳關結束。", this);
-            OnEventGapEnded?.Invoke(gapIndex);
-        }
-
-        if (_currentPhase == GamePhase.Phase1)
-        {
-            // 不呼叫 EnterPhase2()，因為它會請求故事一
-            SetPhase(GamePhase.Phase2);
-            TaskHint.SetTask(PhaseHintSource, _phase2Hint);
-        }
-
-        RequestStoryEvent(index);
+        DevJumpTarget target = index == 0 ? DevJumpTarget.Story1
+            : index == 1 ? DevJumpTarget.Story2
+            : DevJumpTarget.Story3;
+        gameManager.DevReloadToJump(target);
     }
 
     private void HandleOpeningFinished(OpeningRoute route)
