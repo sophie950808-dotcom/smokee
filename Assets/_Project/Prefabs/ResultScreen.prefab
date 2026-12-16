@@ -68,8 +68,8 @@ MonoBehaviour:
   m_text: "\u7528\u6642  04:30\n\u5269\u9918\u8840\u91CF  80\n\u4E8C\u624B\u83F8\u66B4\u9732\u6642\u9593 
     35 \u79D2\n\u7E3D\u5206  81.3\n\u8A55\u7D1A  A"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 5d22ef768ed0f42e8a29eaaf99550862, type: 2}
-  m_sharedMaterial: {fileID: 7209738257041722256, guid: 5d22ef768ed0f42e8a29eaaf99550862, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: fe7e45e34f8aa4425bdf649af9788980, type: 2}
+  m_sharedMaterial: {fileID: 6751578650358876625, guid: fe7e45e34f8aa4425bdf649af9788980, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -282,8 +282,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\u6DE8\u5316\u6210\u529F"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 5d22ef768ed0f42e8a29eaaf99550862, type: 2}
-  m_sharedMaterial: {fileID: 7209738257041722256, guid: 5d22ef768ed0f42e8a29eaaf99550862, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: fe7e45e34f8aa4425bdf649af9788980, type: 2}
+  m_sharedMaterial: {fileID: 6751578650358876625, guid: fe7e45e34f8aa4425bdf649af9788980, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -418,8 +418,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\u4E8C\u624B\u83F8\u66B4\u9732\u6C92\u6709\u5B89\u5168\u5291\u91CF\uFF0C\u77ED\u66AB\u66B4\u9732\u4E5F\u53EF\u80FD\u5371\u5BB3\u5065\u5EB7\u3002\n\u8CC7\u6599\u4F86\u6E90\uFF1A\u885B\u751F\u798F\u5229\u90E8\u570B\u6C11\u5065\u5EB7\u7F72"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 5d22ef768ed0f42e8a29eaaf99550862, type: 2}
-  m_sharedMaterial: {fileID: 7209738257041722256, guid: 5d22ef768ed0f42e8a29eaaf99550862, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: fe7e45e34f8aa4425bdf649af9788980, type: 2}
+  m_sharedMaterial: {fileID: 6751578650358876625, guid: fe7e45e34f8aa4425bdf649af9788980, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -605,5 +605,15 @@ MonoBehaviour:
   _panel: {fileID: 2702594124495840147}
   _titleText: {fileID: 7926924081076176654}
   _statsText: {fileID: 6336900196119509645}
+  _gradeText: {fileID: 0}
+  _rankTitleText: {fileID: 0}
+  _gradeAccent: {fileID: 0}
+  _gradeArtwork: {fileID: 0}
+  _retryButton: {fileID: 0}
+  _restartButton: {fileID: 0}
+  _menuButton: {fileID: 0}
+  _creditsButton: {fileID: 0}
+  _creditUI: {fileID: 0}
   _winTitle: "\u6DE8\u5316\u6210\u529F"
   _loseTitle: "\u6DE8\u5316\u5931\u6557"
+  _gradeLooks: []

@@ -67,8 +67,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\u5927\u7159\u602A BOSS"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: ae7199f641c3d425590e60cf6ce43cb9, type: 2}
-  m_sharedMaterial: {fileID: 717843737164804976, guid: ae7199f641c3d425590e60cf6ce43cb9, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: fe7e45e34f8aa4425bdf649af9788980, type: 2}
+  m_sharedMaterial: {fileID: 6751578650358876625, guid: fe7e45e34f8aa4425bdf649af9788980, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -203,8 +203,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\u5269\u9918\u83F8\u6E90 4 \u4F4D"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: ae7199f641c3d425590e60cf6ce43cb9, type: 2}
-  m_sharedMaterial: {fileID: 717843737164804976, guid: ae7199f641c3d425590e60cf6ce43cb9, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: fe7e45e34f8aa4425bdf649af9788980, type: 2}
+  m_sharedMaterial: {fileID: 6751578650358876625, guid: fe7e45e34f8aa4425bdf649af9788980, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -510,8 +510,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: 150 / 150 HP
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: ae7199f641c3d425590e60cf6ce43cb9, type: 2}
-  m_sharedMaterial: {fileID: 717843737164804976, guid: ae7199f641c3d425590e60cf6ce43cb9, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: fe7e45e34f8aa4425bdf649af9788980, type: 2}
+  m_sharedMaterial: {fileID: 6751578650358876625, guid: fe7e45e34f8aa4425bdf649af9788980, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
