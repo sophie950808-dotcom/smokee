@@ -44,7 +44,7 @@ public class BossAttack : MonoBehaviour
     [Tooltip("煙霧區 Prefab（Prefabs/Boss/SmokeZone.prefab）。留空 = 不留煙霧區")]
     [SerializeField] private BossSmokeZone _smokeZonePrefab;
     [Tooltip("煙霧區存在幾秒")]
-    [SerializeField] private float _smokeZoneDuration = 3f;
+    [SerializeField] private float _smokeZoneDuration = 20f;
     [Tooltip("煙霧區半徑（公尺）【暫定】")]
     [SerializeField] private float _smokeZoneRadius = 3f;
 
@@ -439,10 +439,11 @@ public class BossAttack : MonoBehaviour
 
         BossSmokeZone zone = Instantiate(_smokeZonePrefab, position, Quaternion.identity);
         _activeZones.Add(zone);
-        zone.Initialize(_smokeZoneDuration, _smokeZoneRadius, HandleZoneEnded);
-        Debug.Log("[BossAttack] 菸圈落地，留下煙霧區（半徑 " + _smokeZoneRadius + "、" + _smokeZoneDuration + " 秒）。", this);
+        float zoneSeconds = _smokeZoneDuration < 10f ? 20f : _smokeZoneDuration;
+        zone.Initialize(zoneSeconds, _smokeZoneRadius, HandleZoneEnded);
+        Debug.Log("[BossAttack] 菸圈落地，留下煙霧區（半徑 " + _smokeZoneRadius + "、" + zoneSeconds + " 秒）。", this);
 
-        OnSmokeZoneSpawned?.Invoke(position, _smokeZoneRadius, _smokeZoneDuration);
+        OnSmokeZoneSpawned?.Invoke(position, _smokeZoneRadius, zoneSeconds);
     }
 
     private void HandleZoneEnded(BossSmokeZone zone)

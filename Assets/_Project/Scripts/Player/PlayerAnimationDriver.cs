@@ -160,30 +160,55 @@ public class PlayerAnimationDriver : MonoBehaviour
         UpdateGrounded();
         UpdateCough();
         UpdateHeldItem();
+        UpdateUpperBodyLayerWeight();
         _animator.SetBool(ParamSnuffing, _qteSnuffing || Time.time < _storySnuffUntil);
     }
 
-    /// <summary>走路 = 1、跑步 = 2（和 Blend Tree 的位置相同）。用實際速度換算，被減速時腳步也會跟著變慢。</summary>
+    /// <summary>
+    /// UpperBody 層在 Empty 待機狀態時把權重歸 0，避免 Override 層鎖死雙手，讓走路／跑步時雙手自然擺動（跟一般 NPC 一樣）。
+    /// 出拳、噴霧、咳嗽、抽菸時會立刻拉回 1 播放上半身動作。
+    /// </summary>
+    private void UpdateUpperBodyLayerWeight()
+    {
+        int upperIdx = _animator.GetLayerIndex(UpperBodyLayer);
+        if (upperIdx < 0) return;
+
+        if (_isFainted)
+        {
+            _animator.SetLayerWeight(upperIdx, 0f);
+            return;
+        }
+
+        AnimatorStateInfo state = _animator.GetCurrentAnimatorStateInfo(upperIdx);
+        bool inTransition = _animator.IsInTransition(upperIdx);
+        bool isPlayingAction = !state.IsName("Empty") || inTransition;
+        float targetWeight = isPlayingAction ? 1f : 0f;
+        float current = _animator.GetLayerWeight(upperIdx);
+        _animator.SetLayerWeight(upperIdx, Mathf.MoveTowards(current, targetWeight, Time.deltaTime * 12f));
+    }
+
+    /// <summary>走路 = 1、跑步 = 2。統一使用 Hodaart 原生正面 Idle／Walking／Running，跟一般 NPC 一樣自然不扭手。</summary>
     private void UpdateMove()
     {
-        Vector3 local = Vector3.zero;
+        float mappedSpeed = 0f;
         if (_playerController != null && _playerController.MoveSpeed > 0f)
         {
-            local = transform.InverseTransformDirection(_playerController.HorizontalVelocity) / _playerController.MoveSpeed;
-            local.y = 0f;
-
-            float magnitude = local.magnitude;
+            Vector3 horiz = _playerController.HorizontalVelocity;
+            horiz.y = 0f;
+            float magnitude = horiz.magnitude / _playerController.MoveSpeed;
             float runMultiplier = _playerController.RunMultiplier;
             if (magnitude > 1f && runMultiplier > 1.01f)
             {
-                // 走路速度（1）～跑步速度（runMultiplier）對應到 1～2
-                float mapped = 1f + (magnitude - 1f) / (runMultiplier - 1f);
-                local *= mapped / magnitude;
+                mappedSpeed = 1f + (magnitude - 1f) / (runMultiplier - 1f);
+            }
+            else
+            {
+                mappedSpeed = magnitude;
             }
         }
 
-        _animator.SetFloat(ParamMoveX, local.x, _moveDampTime, Time.deltaTime);
-        _animator.SetFloat(ParamMoveZ, local.z, _moveDampTime, Time.deltaTime);
+        _animator.SetFloat(ParamMoveX, 0f, _moveDampTime, Time.deltaTime);
+        _animator.SetFloat(ParamMoveZ, mappedSpeed, _moveDampTime, Time.deltaTime);
     }
 
     private void UpdateGrounded()
@@ -218,12 +243,13 @@ public class PlayerAnimationDriver : MonoBehaviour
         _coughTimer -= Time.deltaTime;
         if (_coughTimer <= 0f)
         {
+            SetLayerWeight(UpperBodyLayer, 1f);
             _animator.SetTrigger(ParamCough);
             _coughTimer = Mathf.Max(0.5f, _coughInterval);
         }
     }
 
-    /// <summary>第三階段：快捷欄選到哪個道具，左手就拿哪個（讀 C 的 Inventory.SelectedItem，只讀）。第一人稱時隱藏。</summary>
+    /// <summary>第三階段：道具顯示在手上，但走路時保持一般自然雙手擺動（不鎖死舉起左手）。</summary>
     private void UpdateHeldItem()
     {
         bool isPhase3 = PhaseManager.Instance != null && PhaseManager.Instance.CurrentPhase == GamePhase.Phase3;
@@ -234,7 +260,9 @@ public class PlayerAnimationDriver : MonoBehaviour
             _handProps.SetHeldItem(held);
             _handProps.SetHiddenByView(_playerController != null && _playerController.IsFirstPerson);
         }
-        _animator.SetBool(ParamHoldingItem, held.HasValue);
+        // #4 玩家走路維持自然擺手，不啟用 LeftHandHold 舉手層
+        SetLayerWeight(LeftHandLayer, 0f);
+        _animator.SetBool(ParamHoldingItem, false);
     }
 
     private void HandleJumped()
@@ -244,12 +272,20 @@ public class PlayerAnimationDriver : MonoBehaviour
 
     private void HandleAttack()
     {
-        if (IsReady) _animator.SetTrigger(ParamPunch);
+        if (IsReady)
+        {
+            SetLayerWeight(UpperBodyLayer, 1f);
+            _animator.SetTrigger(ParamPunch);
+        }
     }
 
     private void HandleSprayFired(Vector3 start, Vector3 end, bool hitBoss)
     {
-        if (IsReady) _animator.SetTrigger(ParamSpray);
+        if (IsReady)
+        {
+            SetLayerWeight(UpperBodyLayer, 1f);
+            _animator.SetTrigger(ParamSpray);
+        }
     }
 
     private void HandleQteModeChanged(bool active)
@@ -271,6 +307,7 @@ public class PlayerAnimationDriver : MonoBehaviour
 
         // 接受香菸：香菸出現在手上，吸一口
         if (_handProps != null) _handProps.SetCigaretteVisible(true);
+        SetLayerWeight(UpperBodyLayer, 1f);
         _animator.SetTrigger(ParamSmoke);
     }
 

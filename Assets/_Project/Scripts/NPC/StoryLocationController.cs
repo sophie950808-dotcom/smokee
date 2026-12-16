@@ -74,9 +74,12 @@ public class StoryLocationController : MonoBehaviour, IInteractable
         rot = transform.rotation;
     }
 
+    private int _currentStoryZeroBasedIndex = -1;
+
     /// <summary>B20／B21 步驟序列用：傳送到本故事地點時顯示吸菸者、開啟範圍限制並自動補齊 StoryActorMarker Id。</summary>
     public void PrepareLocationForSequence(int oneBasedStoryIndex, Transform helper)
     {
+        _currentStoryZeroBasedIndex = oneBasedStoryIndex - 1;
         if (helper != null) helperNPC = helper;
         centerPoint = transform.position;
         isConfining = true;
@@ -190,8 +193,102 @@ public class StoryLocationController : MonoBehaviour, IInteractable
         bool ccWasEnabled = existingCc != null && existingCc.enabled;
         if (existingCc != null) existingCc.enabled = false;
 
-        // 決定一個沒有牆壁阻擋的離開方向
+        Animator npcAnim = npc.GetComponentInChildren<Animator>();
+        SetNpcWalkingParam(npcAnim, true);
+
+        // #7 找家裡的大門（IndoorFrontDoor）：讓爸爸／阿公走到門前、實木門片從門軸推開、走出門外並關門
+        Transform frontDoor = FindChildByName(transform, "IndoorFrontDoor");
+        if (frontDoor == null) frontDoor = FindChildByName(transform, "HomeFrontDoor");
+        if (frontDoor != null)
+        {
+            Vector3 doorCenter = frontDoor.position;
+            doorCenter.y = fixedY;
+            Vector3 toDoor = doorCenter - npc.position;
+            toDoor.y = 0f;
+            Vector3 outDir = toDoor.sqrMagnitude > 0.04f ? toDoor.normalized : (-frontDoor.forward);
+            // 目標設在門外 2.6 公尺處，讓角色完全走出大門外
+            Vector3 outsideTarget = doorCenter + outDir * 2.6f;
+
+            // 取得或建立左側門軸（DoorHinge），把門片、線板、門把一起平滑推開 88 度！
+            Transform doorHinge = EnsureDoorHinge(frontDoor);
+            Quaternion doorClosedRot = doorHinge != null ? doorHinge.localRotation : Quaternion.identity;
+            Quaternion doorOpenRot = doorClosedRot * Quaternion.Euler(0f, 88f, 0f);
+            bool doorOpened = false;
+
+            float doorElapsed = 0f;
+            float speedDoor = Mathf.Max(1.45f, walkAwaySpeed);
+            while (doorElapsed < 5.0f && npc != null)
+            {
+                Vector3 toTarget = outsideTarget - npc.position;
+                toTarget.y = 0f;
+                if (toTarget.magnitude <= 0.35f) break;
+
+                float distToDoor = Vector3.Distance(new Vector3(npc.position.x, 0f, npc.position.z), new Vector3(doorCenter.x, 0f, doorCenter.z));
+                Vector3 stepDir = toTarget.normalized;
+                if (distToDoor > 2.0f && IsWallAhead(npc, stepDir, 0.7f))
+                {
+                    Vector3 alt = FindUnblockedDirection(npc, stepDir);
+                    if (alt != Vector3.zero) stepDir = alt;
+                }
+                Vector3 nextPos = npc.position + stepDir * (speedDoor * Time.deltaTime);
+                nextPos.y = fixedY;
+                npc.position = nextPos;
+                npc.rotation = Quaternion.Slerp(npc.rotation, Quaternion.LookRotation(stepDir), Time.deltaTime * 8f);
+
+                // 靠近大門 2.6 公尺內自動推開大門
+                if (distToDoor < 2.6f) doorOpened = true;
+                if (doorHinge != null && doorOpened)
+                {
+                    doorHinge.localRotation = Quaternion.Slerp(doorHinge.localRotation, doorOpenRot, Time.deltaTime * 6f);
+                }
+
+                doorElapsed += Time.deltaTime;
+                yield return null;
+            }
+
+            Vector3 handoffPos = outsideTarget;
+            Quaternion handoffRot = Quaternion.LookRotation(outDir);
+
+            SetNpcWalkingParam(npcAnim, false);
+            if (npc != null)
+            {
+                npc.gameObject.SetActive(false);
+                npc.position = startPos;
+            }
+            if (existingCc != null) existingCc.enabled = ccWasEnabled;
+
+            // 走出家門後交棒給 SmokingRoomOccupants，讓爸爸／阿公繼續沿無碰撞最短路徑一路走到吸菸室！
+            if (_currentStoryZeroBasedIndex >= 0 && SmokingRoomOccupants.Instance != null)
+            {
+                SmokingRoomOccupants.Instance.SpawnWalkingOccupant(_currentStoryZeroBasedIndex, handoffPos, handoffRot);
+            }
+
+            // 走出門後把門緩緩關回原狀
+            if (doorHinge != null && doorOpened)
+            {
+                for (float c = 0f; c < 0.45f; c += Time.deltaTime)
+                {
+                    doorHinge.localRotation = Quaternion.Slerp(doorHinge.localRotation, doorClosedRot, c / 0.45f);
+                    yield return null;
+                }
+                doorHinge.localRotation = doorClosedRot;
+            }
+            yield break;
+        }
+
+        // 故事二（戶外北友會朋友 A）：朝吸菸室方向避障起步走出視野，接著交棒繼續一路走到吸菸室！
         Vector3 walkDir = PickClearExitDirection(npc);
+        GameObject srObj = GameObject.Find("SmokingRoom");
+        if (srObj != null)
+        {
+            Vector3 toSr = srObj.transform.position - npc.position;
+            toSr.y = 0f;
+            if (toSr.sqrMagnitude > 1f)
+            {
+                Vector3 clearToSr = FindUnblockedDirection(npc, toSr.normalized);
+                walkDir = clearToSr != Vector3.zero ? clearToSr : toSr.normalized;
+            }
+        }
         float total = Mathf.Max(1.5f, walkAwaySeconds);
         float speed = Mathf.Max(1.2f, walkAwaySpeed);
 
@@ -246,13 +343,70 @@ public class StoryLocationController : MonoBehaviour, IInteractable
             yield return null;
         }
 
-        // 離開視野後隱藏，並把原始座標歸位以防之後重開
+        // 離開視野後交棒給 SmokingRoomOccupants 繼續沿最短路徑走到吸菸室，並把原始座標歸位以防之後重開
+        Vector3 exitWorldPos = npc != null ? npc.position : startPos;
+        Quaternion exitWorldRot = npc != null ? npc.rotation : Quaternion.identity;
+
+        SetNpcWalkingParam(npcAnim, false);
         if (npc != null && npc != transform && !transform.IsChildOf(npc))
         {
             npc.gameObject.SetActive(false);
             npc.position = startPos;
         }
         if (existingCc != null) existingCc.enabled = ccWasEnabled;
+
+        if (_currentStoryZeroBasedIndex >= 0 && SmokingRoomOccupants.Instance != null)
+        {
+            SmokingRoomOccupants.Instance.SpawnWalkingOccupant(_currentStoryZeroBasedIndex, exitWorldPos, exitWorldRot);
+        }
+    }
+
+    /// <summary>在 IndoorFrontDoor 左側建立真實門軸（DoorHinge），把門片、線板、門把一起平滑推開。</summary>
+    private static Transform EnsureDoorHinge(Transform frontDoor)
+    {
+        Transform existing = frontDoor.Find("DoorHinge");
+        if (existing != null) return existing;
+
+        GameObject hingeGo = new GameObject("DoorHinge");
+        hingeGo.transform.SetParent(frontDoor, false);
+        hingeGo.transform.localPosition = new Vector3(-0.56f, 0f, 0f);
+        hingeGo.transform.localRotation = Quaternion.identity;
+
+        string[] leafParts = { "DoorLeaf", "Panel_Top", "Panel_Bot", "DoorKnob", "DoorPanel" };
+        for (int i = 0; i < leafParts.Length; i++)
+        {
+            Transform part = frontDoor.Find(leafParts[i]);
+            if (part != null)
+            {
+                part.SetParent(hingeGo.transform, true);
+                Collider c = part.GetComponent<Collider>();
+                if (c != null) c.enabled = false; // 讓角色能順暢穿過打開的門口
+            }
+        }
+        return hingeGo.transform;
+    }
+
+    private static Transform FindChildByName(Transform root, string targetName)
+    {
+        if (root == null) return null;
+        foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+        {
+            if (t != null && t.name == targetName) return t;
+        }
+        return null;
+    }
+
+    private static void SetNpcWalkingParam(Animator anim, bool walking)
+    {
+        if (anim == null || anim.runtimeAnimatorController == null) return;
+        foreach (AnimatorControllerParameter p in anim.parameters)
+        {
+            if (p.name == "Walking" && p.type == AnimatorControllerParameterType.Bool)
+            {
+                anim.SetBool("Walking", walking);
+                return;
+            }
+        }
     }
 
     private Vector3 PickClearExitDirection(Transform npc)

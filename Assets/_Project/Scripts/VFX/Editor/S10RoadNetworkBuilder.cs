@@ -73,13 +73,13 @@ public static class S10RoadNetworkBuilder
         List<GameObject> existingMainRoads = CollectExistingMainRoadTiles();
         DetectCenterHouseYaw(out float northSideYaw, out float southSideYaw);
 
-        // 3. 棋盤格馬路座標（全部對齊 4m 網格，且完全避開中心核心區的房屋，每條路 100% 暢通不斷裂！）
+        // 3. 緊湊一圈外環馬路座標（只包住中心主街外圍一圈，不再過大）
         float[] nsRoadsX = isWideCross
-            ? new[] { -48f, -12f, 132f, 172f }
-            : new[] { -46f, -10f, 134f, 174f };
+            ? new[] { -12f, 132f }
+            : new[] { -10f, 134f };
         float[] ewRoadsZ = isWideCross
-            ? new[] { -88f, -44f, 0f, 44f, 88f }
-            : new[] { -86f, -42f, 0f, 42f, 86f };
+            ? new[] { -44f, 0f, 44f }
+            : new[] { -42f, 0f, 42f };
 
         float minX = nsRoadsX[0];
         float maxX = nsRoadsX[nsRoadsX.Length - 1];
@@ -239,6 +239,9 @@ public static class S10RoadNetworkBuilder
             }
         }
 
+        // 8. #18 強化遠處景深霧（讓外圍背景柔和融入遠景霧氣）
+        EnhanceDepthFog();
+
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
 
         string msg =
@@ -258,8 +261,39 @@ public static class S10RoadNetworkBuilder
         RestoreHiddenObjects();
         GameObject oldRoot = FindSceneObjectIncludingInactive(RootName);
         if (oldRoot != null) Undo.DestroyObjectImmediate(oldRoot);
+        // 8. #18 強化遠處景深霧（讓外圍背景柔和融入遠景霧氣）
+        EnhanceDepthFog();
+
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
         EditorUtility.DisplayDialog("已還原", "已移除重排的馬路與房屋，並恢復原本的 Backdrop 與主幹道。", "了解");
+    }
+
+    private static void EnhanceDepthFog()
+    {
+        RenderSettings.fog = true;
+        RenderSettings.fogMode = FogMode.ExponentialSquared;
+        RenderSettings.fogDensity = 0.015f;
+
+        PhaseLighting pl = Object.FindFirstObjectByType<PhaseLighting>(FindObjectsInactive.Include);
+        if (pl != null)
+        {
+            SerializedObject so = new SerializedObject(pl);
+            SerializedProperty enFog = so.FindProperty("_enableFog");
+            if (enFog != null) enFog.boolValue = true;
+            SetFogDensity(so, "_morning", 0.015f);
+            SetFogDensity(so, "_afternoon", 0.013f);
+            SetFogDensity(so, "_dusk", 0.018f);
+            so.ApplyModifiedProperties();
+            EditorUtility.SetDirty(pl);
+        }
+    }
+
+    private static void SetFogDensity(SerializedObject so, string fieldName, float density)
+    {
+        SerializedProperty p = so.FindProperty(fieldName);
+        if (p == null) return;
+        SerializedProperty d = p.FindPropertyRelative("FogDensity");
+        if (d != null) d.floatValue = density;
     }
 
     private static int CountSafe(this float[] arr) => arr != null ? arr.Length : 0;

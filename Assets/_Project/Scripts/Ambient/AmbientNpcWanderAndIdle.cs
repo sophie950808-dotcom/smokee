@@ -275,6 +275,21 @@ public class AmbientNpcWanderAndIdle : MonoBehaviour
             if (ht.GetComponentInParent<SmokeMonster>() != null) continue; // A 代改：跟著吸菸者繞圈的菸怪不算阻擋，否則吸菸者幾乎走不動
             return true;
         }
+
+        // 個人防穿模空間檢查：偵測前方 0.9 公尺內是否有其他 NPC 或玩家，避免 NPC 彼此穿模
+        Collider[] nearby = Physics.OverlapSphere(origin + dir * 0.45f, 0.48f, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < nearby.Length; i++)
+        {
+            Transform nt = nearby[i].transform;
+            if (nt == transform || nt.IsChildOf(transform)) continue;
+            if (nt.GetComponentInParent<AmbientNpcWanderAndIdle>() != null
+                || nt.GetComponentInParent<SmokerWalkToRoomAgent>() != null
+                || nt.GetComponentInParent<SmokerNPC>() != null
+                || nt.GetComponentInParent<PlayerController>() != null)
+            {
+                return true;
+            }
+        }
         return false;
     }
 

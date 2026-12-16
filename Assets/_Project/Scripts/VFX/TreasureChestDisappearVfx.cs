@@ -1,0 +1,163 @@
+using System.Collections;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+/// <summary>
+/// 寶箱開完後閃亮縮小消失控制器：
+/// - 監聽組員 A 的 TreasureChest.OnChestOpened（不修改 A 的 TreasureChest.cs）。
+/// - 開箱後噴出金色閃亮微光，0.55 秒內平滑縮小並隱藏所有寶箱子物件（保持根物件啟用以維持 TreasureChest.Instance）。
+/// </summary>
+public class TreasureChestDisappearVfx : MonoBehaviour
+{
+    public static TreasureChestDisappearVfx Instance { get; private set; }
+
+    private TreasureChest _boundChest;
+    private bool _disappeared;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void AutoBootstrap()
+    {
+        if (Instance != null) return;
+        GameObject go = new GameObject("TreasureChestDisappearVfx_Auto");
+        DontDestroyOnLoad(go);
+        go.AddComponent<TreasureChestDisappearVfx>();
+    }
+
+    private void Awake()
+    {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+        Instance = this;
+        DontDestroyOnLoad(gameObject);
+    }
+
+    private void OnEnable() => SceneManager.sceneLoaded += HandleSceneLoaded;
+
+    private void OnDisable()
+    {
+        SceneManager.sceneLoaded -= HandleSceneLoaded;
+        UnbindChest();
+    }
+
+    private void OnDestroy()
+    {
+        SceneManager.sceneLoaded -= HandleSceneLoaded;
+        UnbindChest();
+        if (Instance == this) Instance = null;
+    }
+
+    private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        UnbindChest();
+        _disappeared = false;
+    }
+
+    private void Update()
+    {
+        if (_boundChest == null && TreasureChest.Instance != null)
+        {
+            _boundChest = TreasureChest.Instance;
+            _boundChest.OnChestOpened += HandleChestOpened;
+            if (_boundChest.IsOpened && !_disappeared)
+            {
+                HideChestChildrenImmediate(_boundChest.transform);
+                _disappeared = true;
+            }
+        }
+    }
+
+    private void UnbindChest()
+    {
+        if (_boundChest != null)
+        {
+            _boundChest.OnChestOpened -= HandleChestOpened;
+            _boundChest = null;
+        }
+    }
+
+    private void HandleChestOpened()
+    {
+        if (_disappeared || _boundChest == null) return;
+        _disappeared = true;
+        StartCoroutine(DisappearChestRoutine(_boundChest.transform));
+    }
+
+    private IEnumerator DisappearChestRoutine(Transform chestRoot)
+    {
+        if (chestRoot == null) yield break;
+
+        // 噴出金色開箱閃光微粒
+        SpawnChestSparkles(chestRoot.position + Vector3.up * 0.6f);
+
+        // 等 0.35 秒讓玩家看到開箱瞬間，接著在 0.55 秒內平滑縮小消失
+        yield return new WaitForSecondsRealtime(0.35f);
+
+        Transform[] children = new Transform[chestRoot.childCount];
+        Vector3[] origScales = new Vector3[chestRoot.childCount];
+        for (int i = 0; i < chestRoot.childCount; i++)
+        {
+            children[i] = chestRoot.GetChild(i);
+            origScales[i] = children[i].localScale;
+        }
+
+        float t = 0f;
+        const float duration = 0.55f;
+        while (t < duration)
+        {
+            t += Time.unscaledDeltaTime;
+            float u = Mathf.Clamp01(t / duration);
+            float scale = 1f - u * u;
+            for (int i = 0; i < children.Length; i++)
+            {
+                if (children[i] != null) children[i].localScale = origScales[i] * scale;
+            }
+            yield return null;
+        }
+
+        HideChestChildrenImmediate(chestRoot);
+    }
+
+    private static void HideChestChildrenImmediate(Transform chestRoot)
+    {
+        if (chestRoot == null) return;
+        for (int i = 0; i < chestRoot.childCount; i++)
+        {
+            Transform c = chestRoot.GetChild(i);
+            if (c != null) c.gameObject.SetActive(false);
+        }
+    }
+
+    private static void SpawnChestSparkles(Vector3 pos)
+    {
+        GameObject go = new GameObject("ChestOpenSparkles");
+        go.transform.position = pos;
+        ParticleSystem ps = go.AddComponent<ParticleSystem>();
+        var main = ps.main;
+        main.loop = false;
+        main.duration = 1.2f;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.6f, 1.2f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(1.8f, 4.5f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.18f, 0.42f);
+        main.startColor = new ParticleSystem.MinMaxGradient(
+            new Color(1f, 0.92f, 0.42f, 1f),
+            new Color(0.75f, 1f, 0.85f, 1f));
+        main.gravityModifier = -0.15f;
+
+        var emission = ps.emission;
+        emission.rateOverTime = 0f;
+        emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 32) });
+
+        var shape = ps.shape;
+        shape.shapeType = ParticleSystemShapeType.Sphere;
+        shape.radius = 0.55f;
+
+        ParticleSystemRenderer pr = ps.GetComponent<ParticleSystemRenderer>();
+        if (pr != null) pr.sharedMaterial = HitVfxSpawner.GetSharedParticleMaterial();
+
+        ps.Play();
+        Destroy(go, 2.5f);
+    }
+}
