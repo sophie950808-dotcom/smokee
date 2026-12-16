@@ -603,13 +603,24 @@ public class NpcAnimationDriver : MonoBehaviour
         }
         foreach (string candidate in _speakerName.Split('、', ',', '，'))
         {
-            if (NormalizeName(candidate) == speaker)
+            string name = NormalizeName(candidate);
+            if (name == speaker || (SpeakerAliases.TryGetValue(name, out string alias) && alias == speaker))
             {
                 return true;
             }
         }
         return false;
     }
+
+    /// <summary>（2026-12-17）C 把故事角色改了名字（對話裡的說話者），舊的說話者名稱也要認得。</summary>
+    private static readonly System.Collections.Generic.Dictionary<string, string> SpeakerAliases =
+        new System.Collections.Generic.Dictionary<string, string>
+        {
+            { "小男孩", "小明" },
+            { "女孩", "小梅" },
+            { "老奶奶", "胡奶奶" },
+            { "阿公", "堂爺爺" },
+        };
 
     private static string NormalizeName(string value)
     {

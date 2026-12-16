@@ -37,16 +37,17 @@ public class HUD : MonoBehaviour
         foreach(var text in GetComponentsInChildren<TMP_Text>(true))if(text!=_hpText&&text!=_timeText&&text!=_progressText&&text!=_taskText&&text!=_toastText&&text!=_interactPromptText&&!text.name.StartsWith("UArtTextShadow"))text.enabled=false;
         void Label(TMP_Text text,Vector2 anchor,Vector2 pivot,Vector2 size,Vector2 pos,float font,TextAlignmentOptions align)
         {if(!text)return;var r=text.rectTransform;r.SetParent(parent,false);r.anchorMin=r.anchorMax=anchor;r.pivot=pivot;r.sizeDelta=size;r.anchoredPosition=pos;text.fontSize=font;text.enableAutoSizing=false;text.alignment=align;text.color=new Color(1,1,1,.9f);text.margin=Vector4.zero;UArtTheme.Plain(text);}
-        Label(_hpText,new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(720,38),new Vector2(0,-45),26,TextAlignmentOptions.Center);
+        Label(_hpText,new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(720,38),new Vector2(0,-100),28,TextAlignmentOptions.Center);
         Label(_timeText,Vector2.one,Vector2.one,new Vector2(230,64),new Vector2(-34,-25),44,TextAlignmentOptions.Right);if(_timeText)_timeText.color=new Color(1,1,1,.65f);
         Label(_progressText,new Vector2(1,.58f),new Vector2(1,.5f),new Vector2(230,86),new Vector2(-18,-126),26,TextAlignmentOptions.Center);
-        Label(_taskText,new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(1100,76),new Vector2(0,-104),34,TextAlignmentOptions.Center);
+        Label(_taskText,new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(1100,76),new Vector2(0,-154),34,TextAlignmentOptions.Center);
         Label(_toastText,new Vector2(.5f,0),new Vector2(.5f,0),new Vector2(1420,80),new Vector2(0,214),32,TextAlignmentOptions.Center);
         Label(_interactPromptText,new Vector2(.5f,0),new Vector2(.5f,0),new Vector2(1000,60),new Vector2(0,126),30,TextAlignmentOptions.Center);
         Image Make(string name,Vector2 size,Vector2 pos,Color color,Vector2 anchor)
         {var found=parent.Find(name);var image=found?found.GetComponent<Image>():CUIBuilder.Image(parent,name,size,pos,color);var r=image.rectTransform;r.anchorMin=r.anchorMax=anchor;r.pivot=new Vector2(.5f,.5f);r.sizeDelta=size;r.anchoredPosition=pos;image.color=color;image.raycastTarget=false;return image;}
-        var track=Make("UArtHUDHealthTrack",new Vector2(720,22),new Vector2(0,-30),new Color(.12f,.1f,.08f,.55f),new Vector2(.5f,1));track.sprite=UArtTheme.Art("flat-panel");track.type=Image.Type.Sliced;
-        _artHpFill=Make("UArtHUDHealthFill",new Vector2(712,14),new Vector2(0,-30),UArtTheme.Olive,new Vector2(.5f,1));_artHpFill.sprite=CUIBuilder.SolidSprite;_artHpFill.type=Image.Type.Filled;_artHpFill.fillMethod=Image.FillMethod.Horizontal;
+        var track=Make("UArtHUDHealthTrack",new Vector2(744,54),new Vector2(0,-76),new Color(.16f,.12f,.11f,.94f),new Vector2(.5f,1));track.sprite=UArtTheme.Art("health-tube");track.type=Image.Type.Sliced;
+        _artHpFill=Make("UArtHUDHealthFill",new Vector2(736,46),new Vector2(0,-76),new Color32(204,54,52,255),new Vector2(.5f,1));_artHpFill.sprite=UArtTheme.Art("health-tube");_artHpFill.type=Image.Type.Filled;_artHpFill.fillMethod=Image.FillMethod.Horizontal;
+        var glass=Make("UArtHUDHealthGlass",new Vector2(744,54),new Vector2(0,-76),Color.white,new Vector2(.5f,1));glass.sprite=UArtTheme.Art("health-glass");glass.type=Image.Type.Sliced;
         var bottle=Make("UArtHUDBottleMask",new Vector2(88,178),new Vector2(-132,0),Color.white,new Vector2(1,.58f));bottle.sprite=UArtTheme.Art("bottle-mask");bottle.type=Image.Type.Simple;var mask=bottle.GetComponent<Mask>();if(!mask)mask=bottle.gameObject.AddComponent<Mask>();mask.showMaskGraphic=false;
         var water=bottle.transform.Find("UArtHUDWater");_artProgressFill=water?water.GetComponent<Image>():CUIBuilder.Image(bottle.transform,"UArtHUDWater",new Vector2(88,178),Vector2.zero,new Color(.36f,.74f,.83f,.85f));_artProgressFill.sprite=CUIBuilder.SolidSprite;_artProgressFill.type=Image.Type.Filled;_artProgressFill.fillMethod=Image.FillMethod.Vertical;_artProgressFill.fillOrigin=0;_artProgressFill.raycastTarget=false;if(!water)_artProgressFill.fillAmount=0;
         var outline=Make("UArtHUDBottleOutline",new Vector2(88,178),new Vector2(-132,0),Color.white,new Vector2(1,.58f));outline.sprite=UArtTheme.Art("bottle-outline");outline.type=Image.Type.Simple;

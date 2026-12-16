@@ -35,6 +35,12 @@ public static class UArtTheme
     }
     private static void StyleImage(Image i)
     {
+        if(i.GetComponentInParent<QteBarUI>(true)&&!i.name.StartsWith("ComboTile_")){i.enabled=false;return;}
+        if((Under<WordRebuildMiniGame>(i)||Under<AlbumFlipMiniGame>(i))&&i.rectTransform.rect.width>=1800){i.sprite=null;i.color=Color.clear;return;}
+        if(i.name=="PausePanel"&&i.GetComponentInParent<PauseMenuUI>(true)){i.sprite=Art("flat-panel");i.type=Image.Type.Sliced;i.color=new Color(1,1,1,.86f);return;}
+        if(i.GetComponentInParent<PauseMenuUI>(true)&&i.name=="UArtReadingSurface"){i.gameObject.SetActive(false);return;}
+        if(i.GetComponentInParent<AmbientDialogueBubble>(true)&&(i.name=="Panel"||i.name=="Tail")){i.color=new Color(1,1,1,.58f);return;}
+        if(i.GetComponentInParent<HotbarUI>(true)&&i.name.StartsWith("Slot")){i.sprite=Art("flat-panel");i.type=Image.Type.Sliced;return;}
         if(i.GetComponentInParent<HotbarUI>(true)&&i.name=="BossGuideBanner"){i.enabled=false;return;}
         if(i.name.StartsWith("UArtHUD"))return;
         if(i.rectTransform.rect.width>=1800&&i.rectTransform.rect.height>=1000&&(i.GetComponentInParent<HUD>(true)||i.GetComponentInParent<DialogueUI>(true)))
@@ -66,7 +72,9 @@ public static class UArtTheme
     /// <summary>四態按鈕由同一套 Sprite 驅動，保留原本點擊事件與鍵盤焦點。</summary>
     public static void StyleButton(Button b)
     {
+        if(Application.isPlaying&&!b.GetComponent<UButtonSound>())b.gameObject.AddComponent<UButtonSound>();
         var image=b.targetGraphic as Image;if(!image)image=b.GetComponent<Image>();if(!image)return;
+        if(b.name=="BreakWords"){image.sprite=null;image.color=Color.clear;var sentence=b.GetComponentInChildren<TMP_Text>();sentence.fontSize=44;sentence.enableAutoSizing=true;sentence.fontSizeMin=32;sentence.fontSizeMax=44;sentence.color=Color.white;Plain(sentence);return;}
         bool word=b.GetComponentInParent<WordRebuildMiniGame>(true);bool crayon=b.GetComponentInParent<ColoringMiniGame>(true)&&b.name.StartsWith("Crayon");
         if(word||crayon)
         {
@@ -100,15 +108,19 @@ public static class UArtTheme
     public static void StyleText(TMP_Text t)
     {
         if(!t||t.name.StartsWith("UArt"))return;
-        t.font=CubicFontThemeRuntime.Resolve(t.font);t.fontStyle=FontStyles.Normal;
+        t.font=CubicFontThemeRuntime.Resolve(t.font);if(!Under<CreditUI>(t))t.fontStyle=FontStyles.Normal;
         var r=t.rectTransform;bool bubble=Under<AmbientDialogueBubble>(t), floating=Under<CombatTextUI>(t);
         if(Under<CreditUI>(t)||Under<HealthInfoUI>(t))return;
         Color c=Ink;c.a=t.color.a;t.color=c;
-        if(t.GetComponentInParent<Button>(true))return;
+        if(t.GetComponentInParent<Button>(true)){if(t.GetComponentInParent<Button>(true).name=="BreakWords")Plain(t);return;}
+        if(Under<WordRebuildMiniGame>(t)&&t.name!="Word"&&t.name!="Index"){Plain(t);if(t.name=="Hint")t.color=new Color(.78f,.78f,.75f,1);return;}
         if(floating){t.fontSize=36;Plain(t);return;}
         if(bubble)return;
         if(t.GetComponentInParent<Button>(true))return;
         if(Under<HUD>(t)||Under<DynamicHintUI>(t)||Under<NearbySmokerUI>(t)||Under<ExposureWarning>(t)){Plain(t);return;}
+        if(Under<HotbarUI>(t)&&(t.name=="BossGuideText"||t.name=="ControlTip")){Plain(t);return;}
+        if(Under<QteBarUI>(t)){if(t.name!="KeyLabel")Plain(t);return;}
+        if(Under<MedicalRecordUI>(t))return;
         if(Under<ChoiceUI>(t)||Under<DialogueUI>(t)||Under<NarrationUI>(t)||Under<CreditUI>(t)||Under<HealthInfoUI>(t)||Under<ItemAcquiredUI>(t)||Under<MiniGameView>(t))return;
         string n=t.name.ToLowerInvariant();
         if(Under<SettingsUI>(t)||Under<PauseMenuUI>(t)||Under<CreditUI>(t)||Under<HealthInfoUI>(t))t.alignment=n=="body"?TextAlignmentOptions.Top:TextAlignmentOptions.Center;

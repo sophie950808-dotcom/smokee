@@ -197,11 +197,13 @@ public class PrologueSequence : MonoBehaviour
         // ── 第一階段：序章灰色城市鏡頭＋三行旁白 ──
         SetPrologueInterrupt(true);
         SetPrologueControlLock(true);
+        UStageAudio.Mood("Comfortable Mystery");
         EnterGreyCityView();
 
         yield return PlayPrologueNarration();
 
         // ── 第二階段：切回車庫第一幕（只能轉滑鼠看四周＋左鍵推進對話）──
+        UStageAudio.Mood(null);
         ExitGreyCityView();
         EnterAct1LookOnlyMode();
 

@@ -16,6 +16,8 @@ public sealed class ColoringMiniGame:MiniGameView
     private Button[] _paletteButtons;
     private int _count,_palette;
     private bool _finishing;
+    private float _displayCoverage;
+    private const float CompletionCoverage=.94f;
     private Vector2? _last;
     /// <summary>真正塗過的畫紙比例，重複塗色不累加。</summary>
     public float Coverage=>_painted!=null?(float)_count/_painted.Length:0;
@@ -36,7 +38,7 @@ public sealed class ColoringMiniGame:MiniGameView
             var swatch=CUIBuilder.Image(button.transform,"UArtSwatch",new Vector2(30,30),new Vector2(-52,0),Settings.Palette[i]);swatch.sprite=UArtTheme.Art("circle-mask");swatch.raycastTarget=false;
             button.onClick.AddListener(()=>SelectColor(index));
         }
-        _message=CUIBuilder.Text(Panel,"Message",new Vector2(1600,66),new Vector2(0,-491),"先選顏色，再按住左鍵塗色；整張畫紙都能塗，不會自動補滿。",26,Font);SelectColor(0);
+        _message=CUIBuilder.Text(Panel,"Message",new Vector2(1600,66),new Vector2(0,-491),"先選顏色，再按住左鍵塗色；整張畫紙都能塗，留下一點小空隙也沒關係。",26,Font);SelectColor(0);
     }
     /// <summary>選擇蠟筆顏色，接下來的筆畫立即使用此顏色。</summary>
     public void SelectColor(int index)
@@ -52,6 +54,7 @@ public sealed class ColoringMiniGame:MiniGameView
     }
     private void Update()
     {
+        if(_progress&&_fill){_displayCoverage=Mathf.MoveTowards(_displayCoverage,_finishing?1:Mathf.Min(.99f,Coverage/CompletionCoverage),Time.unscaledDeltaTime*.18f);_fill.fillAmount=_displayCoverage;_progress.text="全家福塗色  "+Mathf.FloorToInt(_displayCoverage*100)+"%";}
         if(!CanOperate||_finishing||Mouse.current==null){_last=null;return;}var screen=Mouse.current.position.ReadValue();
         if(!Mouse.current.leftButton.isPressed||!RectTransformUtility.RectangleContainsScreenPoint(_paper,screen)){_last=null;return;}
         RectTransformUtility.ScreenPointToLocalPointInRectangle(_paper,screen,null,out Vector2 p);var uv=new Vector2(p.x/_paper.rect.width+.5f,p.y/_paper.rect.height+.5f);
@@ -69,10 +72,10 @@ public sealed class ColoringMiniGame:MiniGameView
     }
     private void CommitStroke()
     {
-        Apply();_fill.fillAmount=Coverage;_progress.text="全家福塗色  "+Mathf.FloorToInt(Coverage*100)+"%";
-        if(!_finishing&&_count==_painted.Length){_finishing=true;_message.text=Settings.ColoringMessage;if(_paletteButtons!=null)foreach(var button in _paletteButtons)button.interactable=false;if(Application.isPlaying)StartCoroutine(FinishPainting());}
+        Apply();
+        if(!_finishing&&Coverage>=CompletionCoverage){_finishing=true;_message.text=Settings.ColoringMessage;if(_paletteButtons!=null)foreach(var button in _paletteButtons)button.interactable=false;if(Application.isPlaying)StartCoroutine(FinishPainting());}
     }
     private void Apply(){_texture.SetPixels(_pixels);_texture.Apply();}
-    private IEnumerator FinishPainting(){float elapsed=0;while(elapsed<1.6f){if(CanOperate)elapsed+=Time.unscaledDeltaTime;yield return null;}Complete();}
+    private IEnumerator FinishPainting(){float elapsed=0;while(elapsed<1.6f||_displayCoverage<1f){if(CanOperate)elapsed+=Time.unscaledDeltaTime;yield return null;}Complete();}
     private void OnDestroy(){if(_texture){if(Application.isPlaying)Destroy(_texture);else DestroyImmediate(_texture);}}
 }

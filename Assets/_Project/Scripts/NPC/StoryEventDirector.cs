@@ -160,9 +160,9 @@ public class StoryEventDirector : MonoBehaviour
 
     private static string GetNpcDisplayName(int oneBased)
     {
-        if (oneBased == 1) return "小男孩";
-        if (oneBased == 2) return "女孩";
-        return "老奶奶";
+        if (oneBased == 1) return "小明";
+        if (oneBased == 2) return "小梅";
+        return "胡奶奶";
     }
 
     private GameObject GetNpc(int index)
@@ -275,6 +275,7 @@ public class StoryEventDirector : MonoBehaviour
 
                 case StoryStepType.Teleport:
                     yield return RunTeleportStep(oneBased, step.TargetId);
+                    if(oneBased==3)StoryAudioPlayer.Instance?.StartAiDrama(1);
                     break;
 
                 case StoryStepType.MiniGame:
@@ -322,6 +323,7 @@ public class StoryEventDirector : MonoBehaviour
                     break;
 
                 case StoryStepType.ReturnToStreet:
+                    if(oneBased==3){StoryAudioPlayer.Instance?.StopAiDrama();StoryAudioPlayer.Instance?.StopGrandmaHum();}
                     yield return RunReturnToStreetStep(eventIndex, oneBased);
                     completedReported = true;
                     break;
@@ -640,7 +642,7 @@ public class StoryEventDirector : MonoBehaviour
                     }
                     else
                     {
-                        StoryAudioPlayer.Instance?.SetAiDramaVolume(0.4f);
+                        StoryAudioPlayer.Instance?.SetAiDramaVolume(0.5f);
                         _volumeFeedback = $"✔ 成功降低音量！（{_volumeHits} / {_volumeHitsRequired}）再按一次調到靜音！";
                     }
                     yield return new WaitForSeconds(0.55f);
@@ -1151,7 +1153,7 @@ public class StoryEventDirector : MonoBehaviour
             }
         }
 
-        foreach (Renderer r in npc.GetComponentsInChildren<Renderer>(true)) r.enabled = true;
+        UNpcVisualRestore.Restore(npc);
 
         SetArriveLock(true, lockInteract: true);
 
@@ -1417,113 +1419,12 @@ public class StoryEventDirector : MonoBehaviour
 
         if (_fallbackNoticeActive)
         {
-            float bw = Mathf.Min(680, Screen.width - 40);
-            float bh = 230;
-
-            // 【D12】有圖片時：視窗加高，圖片放在標題下方，照原比例縮放（最大約 540 × 360，也不超過畫面高度的一半）
-            float imgW = 0f, imgH = 0f;
-            if (_fallbackNoticeImage != null && _fallbackNoticeImage.width > 0 && _fallbackNoticeImage.height > 0)
-            {
-                float aspect = (float)_fallbackNoticeImage.width / _fallbackNoticeImage.height;
-                imgW = Mathf.Min(540f, bw - 60f);
-                imgH = imgW / aspect;
-                float maxH = Mathf.Min(360f, Screen.height * 0.5f);
-                if (imgH > maxH) { imgH = maxH; imgW = imgH * aspect; }
-                bh += imgH + 12f;
-            }
-
-            float bx = (Screen.width - bw) / 2f;
-            float by = (Screen.height - bh) / 2f;
-
-            GUI.Box(new Rect(bx, by, bw, bh), "");
-
-            if (imgH > 0f)
-            {
-                GUI.DrawTexture(new Rect(bx + (bw - imgW) / 2f, by + 64, imgW, imgH), _fallbackNoticeImage, ScaleMode.ScaleToFit);
-            }
-
-            GUIStyle titleStyle = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 22,
-                fontStyle = FontStyle.Bold,
-                alignment = TextAnchor.MiddleCenter,
-                wordWrap = true
-            };
-            titleStyle.normal.textColor = Color.yellow;
-            GUI.Label(new Rect(bx + 20, by + 18, bw - 40, 40), _fallbackNoticeTitle, titleStyle);
-
-            GUIStyle bodyStyle = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 17,
-                alignment = TextAnchor.MiddleCenter,
-                wordWrap = true
-            };
-            bodyStyle.normal.textColor = Color.white;
-            float bodyY = imgH > 0f ? by + 64 + imgH + 12f : by + 64;
-            GUI.Label(new Rect(bx + 30, bodyY, bw - 60, 86), _fallbackNoticeBody, bodyStyle);
-
-            if (GUI.Button(new Rect(bx + (bw - 260) / 2f, by + bh - 62, 260, 44), _fallbackNoticeButton))
-            {
-                Action cb = _fallbackNoticeCallback;
-                _fallbackNoticeCallback = null;
-                cb?.Invoke();
-            }
+            if(UStoryOverlayArt.Notice(_fallbackNoticeTitle,_fallbackNoticeBody,_fallbackNoticeButton,_fallbackNoticeImage)){Action cb=_fallbackNoticeCallback;_fallbackNoticeCallback=null;cb?.Invoke();}
         }
 
         if (_volumeGameActive)
         {
-            float bw = Mathf.Min(640, Screen.width - 40);
-            float bh = 230;
-            float bx = (Screen.width - bw) / 2f;
-            float by = (Screen.height - bh) / 2f;
-
-            GUI.Box(new Rect(bx, by, bw, bh), "");
-
-            int volPercent = _volumeHits == 0 ? 100 : (_volumeHits == 1 ? 50 : 0);
-            string volLabel = volPercent == 0 ? "🔇 靜音 (0%)" : $"🔊 AI 短劇音量：{volPercent}%";
-
-            GUIStyle headerStyle = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 22,
-                fontStyle = FontStyle.Bold,
-                alignment = TextAnchor.MiddleCenter
-            };
-            headerStyle.normal.textColor = Color.yellow;
-            GUI.Label(new Rect(bx + 20, by + 16, bw - 40, 36), $"調小阿公的手機音量（{_volumeHits} / {_volumeHitsRequired}）  {volLabel}", headerStyle);
-
-            // 進度條底槽
-            float barX = bx + 48;
-            float barY = by + 84;
-            float barW = bw - 96;
-            float barH = 38;
-            Color oldColor = GUI.color;
-
-            GUI.color = new Color(0.18f, 0.18f, 0.22f, 0.95f);
-            GUI.DrawTexture(new Rect(barX, barY, barW, barH), Texture2D.whiteTexture);
-
-            // 綠色安靜區
-            GUI.color = new Color(0.2f, 0.85f, 0.4f, 0.95f);
-            float zoneX = barX + barW * _volumeZoneMin;
-            float zoneW = barW * (_volumeZoneMax - _volumeZoneMin);
-            GUI.DrawTexture(new Rect(zoneX, barY, zoneW, barH), Texture2D.whiteTexture);
-
-            // 左右滑動的白色指標
-            GUI.color = Color.white;
-            float cursorW = 10f;
-            float cursorX = barX + barW * _volumeCursor - cursorW * 0.5f;
-            GUI.DrawTexture(new Rect(cursorX, barY - 6, cursorW, barH + 12), Texture2D.whiteTexture);
-
-            GUI.color = oldColor;
-
-            GUIStyle hintStyle = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 18,
-                fontStyle = FontStyle.Bold,
-                alignment = TextAnchor.MiddleCenter,
-                wordWrap = true
-            };
-            hintStyle.normal.textColor = Color.white;
-            GUI.Label(new Rect(bx + 24, by + 144, bw - 48, 64), _volumeFeedback, hintStyle);
+            UStoryOverlayArt.Quiet(_volumeCursor,_volumeZoneMin,_volumeZoneMax,_volumeHits,_volumeHitsRequired,_volumeFeedback);
         }
     }
 

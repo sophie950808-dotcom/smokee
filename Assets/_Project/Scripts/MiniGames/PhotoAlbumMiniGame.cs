@@ -42,19 +42,17 @@ public sealed class PhotoAlbumMiniGame : MiniGameView
     }
     private IEnumerator Remember(int photo)
     {
-        // 【A 修改 C 的檔案，2026-12-17】有對話框時下方不再重複顯示同一句，只留對話框
-        _talking=true;_memory.text=DialogueUI.Instance?string.Empty:Settings.Photos[photo].Memory;
+        _talking=true;_memory.text="";
         if(DialogueUI.Instance)
         {
             bool done=false;DialogueUI.Instance.Show(new[]{new DialogueLine{Speaker="老奶奶",Text=Settings.Photos[photo].Memory}},()=>done=true);while(!done)yield return null;
-            if(PlacedCount<_placed.Length)_memory.text="拖曳照片，放回相同年份的格子。";
         }
         else{float t=0;while(t<1.5f){if(CanOperate)t+=Time.unscaledDeltaTime;yield return null;}}
         if(PlacedCount==_placed.Length)
         {
-            _memory.text=Settings.AlbumMessage;float t=0;
+            _memory.text="";float t=0;
             while(t<1.7f){if(CanOperate)t+=Time.unscaledDeltaTime;yield return null;}Complete();
         }
-        else _talking=false;
+        else {_talking=false;_memory.text="拖曳照片，放回相同年份的格子。";}
     }
 }

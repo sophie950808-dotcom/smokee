@@ -113,6 +113,7 @@ public class EndingCutsceneDirector : MonoBehaviour
         _cameraRig.transform.rotation = Quaternion.LookRotation((bossPos + Vector3.up * 1.6f - bossCamPos).normalized);
         if (player != null) player.SetCameraOverride(_cameraRig.transform);
 
+        UStageAudio.Mood("Comfortable Mystery");UStageAudio.Cue("boss-recede",.65f);
         ShowSubtitle("大煙怪 BOSS", _bossLastWords);
 
         // BOSS 抖動並說完遺言
@@ -130,6 +131,7 @@ public class EndingCutsceneDirector : MonoBehaviour
         }
 
         // 2. BOSS 淨化光芒爆發消散
+        UStageAudio.Mood("Long Road Ahead");UStageAudio.Cue("boss-purify",.75f);
         HideSubtitle();
         SpawnPurificationBurst(bossPos + Vector3.up * 1.8f);
         CameraShake.EnsureOnMainCamera()?.Shake(0.45f, 0.16f);

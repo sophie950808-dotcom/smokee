@@ -45,7 +45,16 @@ public sealed class PauseMenuUI : MonoBehaviour
             _restart=Button(panel.transform,"Restart","重新開始",-160);
             _menu=Button(panel.transform,"Menu","返回主選單",-290);
         }
-        Wire(_resume,Resume);Wire(_settingsButton,Settings);Wire(_infoButton,Information);Wire(_restart,Restart);Wire(_menu,Menu);
+        ApplyCompactLayout();Wire(_resume,Resume);Wire(_settingsButton,Settings);Wire(_infoButton,Information);Wire(_restart,Restart);Wire(_menu,Menu);
+    }
+    /// <summary>縮小暫停選單並保留背後的實際遊戲畫面。</summary>
+    public void ApplyCompactLayout()
+    {
+        if(!_root)return;var panel=_root.transform.Find("PausePanel") as RectTransform;if(!panel)return;
+        panel.sizeDelta=new Vector2(720,760);panel.anchoredPosition=Vector2.zero;var image=panel.GetComponent<Image>();image.sprite=UArtTheme.Art("flat-panel");image.type=Image.Type.Sliced;image.color=new Color(1,1,1,.86f);
+        var old=panel.Find("UArtReadingSurface");if(old)old.gameObject.SetActive(false);
+        var title=panel.Find("Title").GetComponent<TMP_Text>();title.fontSize=44;title.rectTransform.sizeDelta=new Vector2(660,78);title.rectTransform.anchoredPosition=new Vector2(0,292);
+        Button[] buttons={_resume,_settingsButton,_infoButton,_restart,_menu};for(int i=0;i<buttons.Length;i++){var r=buttons[i].GetComponent<RectTransform>();r.sizeDelta=new Vector2(560,82);r.anchoredPosition=new Vector2(0,175-i*106);}
     }
     private void Wire(Button button,UnityEngine.Events.UnityAction action){button.onClick.RemoveListener(action);button.onClick.AddListener(action);}
     private Button Button(Transform parent,string name,string text,float y)

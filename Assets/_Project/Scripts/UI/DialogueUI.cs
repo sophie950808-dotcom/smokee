@@ -149,7 +149,8 @@ public sealed class DialogueUI : MonoBehaviour
     private void DisplayLine()
     {
         DialogueLine line = _lines[_index];
-        _speakerText.text = line.Speaker ?? string.Empty;
+        _speakerText.text = UStoryNames.Display(line.Speaker);
+        if((_speakerText.text=="胡奶奶"||line.Speaker=="老奶奶")&&!string.IsNullOrEmpty(line.Text)&&line.Text.Contains("咳"))StoryAudioPlayer.Instance?.PlayCough();
         _speakerText.gameObject.SetActive(!string.IsNullOrEmpty(line.Speaker));
         _dialogueText.text = line.Text ?? string.Empty;
 

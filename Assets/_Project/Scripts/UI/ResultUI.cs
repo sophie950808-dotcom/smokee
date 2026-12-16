@@ -32,6 +32,7 @@ public class ResultUI : MonoBehaviour
     [SerializeField] private GradeLook[] _gradeLooks = new GradeLook[0];
     private GameManager _gameManager;
     private bool _lastWasWin;
+    private GameObject _finale;
     /// <summary>目前是否顯示結算。</summary>
     public bool IsShowing => _panel && _panel.activeSelf;
 
@@ -77,6 +78,7 @@ public class ResultUI : MonoBehaviour
         }
         if (_retryButton) _retryButton.gameObject.SetActive(!result.IsWin && result.CanRetryFromPhase3);
         if (_creditsButton) _creditsButton.gameObject.SetActive(result.IsWin && _creditUI);
+        if(_creditsButton)_creditsButton.GetComponentInChildren<TMP_Text>().text="繼續";
         LayoutActions();
         if (_panel) _panel.SetActive(true);
         BindButtons();
@@ -112,7 +114,7 @@ public class ResultUI : MonoBehaviour
     public void Hide()
     {
         if (_creditUI && _creditUI.IsShowing) _creditUI.Close();
-        if (_panel) _panel.SetActive(false);
+        if (_panel) _panel.SetActive(false);if(_finale)_finale.SetActive(false);
     }
     /// <summary>呼叫 A 的重新開始流程。</summary>
     public void Restart() { if (_gameManager) _gameManager.RestartToOpening(); }
@@ -126,19 +128,32 @@ public class ResultUI : MonoBehaviour
     /// <summary>勝利後開啟 Credit；關閉後仍停留在結算。</summary>
     public void OpenCredits() { if (_lastWasWin && _creditUI) _creditUI.Show(); }
 
+    /// <summary>勝利結算後前往結束頁，可查看團隊或返回主選單。</summary>
+    public void ShowFinale()
+    {
+        if(!_lastWasWin)return;
+        if(!_finale){var canvas=CUIBuilder.Canvas(transform,"UArtFinaleCanvas",650);_finale=canvas.gameObject;var background=UArtTheme.Background(canvas,"menu-world");background.color=new Color(.5f,.55f,.5f,1);var shade=CUIBuilder.Image(canvas,"UArtFinaleWash",new Vector2(1920,1080),Vector2.zero,new Color(.03f,.08f,.05f,.48f));shade.raycastTarget=false;
+            var logo=CUIBuilder.Image(canvas,"UArtFinaleLogo",new Vector2(660,330),new Vector2(0,285),Color.white);logo.sprite=UArtTheme.Art("logo");logo.preserveAspect=true;logo.gameObject.AddComponent<UArtLogoBreath>();
+            var title=CUIBuilder.Text(canvas,"UArtFinaleTitle",new Vector2(1600,100),new Vector2(0,20),"謝謝你，讓城市重新呼吸。",52,CubicFontThemeRuntime.Resolve(null));title.color=Color.white;
+            var body=CUIBuilder.Text(canvas,"UArtFinaleMessage",new Vector2(1500,150),new Vector2(0,-110),"每一次選擇，都能為身邊的人留下一口清新的空氣。\n故事結束了，守護彼此的行動還在繼續。",30,CubicFontThemeRuntime.Resolve(null));body.color=Color.white;
+            CUIBuilder.Button(canvas,"Credits",new Vector2(520,100),new Vector2(-290,-330),"製作團隊",CubicFontThemeRuntime.Resolve(null)).onClick.AddListener(OpenCredits);
+            CUIBuilder.Button(canvas,"Return",new Vector2(520,100),new Vector2(290,-330),"返回主選單",CubicFontThemeRuntime.Resolve(null)).onClick.AddListener(ReturnToMenu);
+        }_finale.SetActive(true);
+    }
+
     private void BindButtons()
     {
         UnbindButtons();
         if (_retryButton) _retryButton.onClick.AddListener(RetryPhase3);
         if (_restartButton) _restartButton.onClick.AddListener(Restart);
         if (_menuButton) _menuButton.onClick.AddListener(ReturnToMenu);
-        if (_creditsButton) _creditsButton.onClick.AddListener(OpenCredits);
+        if (_creditsButton) _creditsButton.onClick.AddListener(ShowFinale);
     }
     private void UnbindButtons()
     {
         if (_retryButton) _retryButton.onClick.RemoveListener(RetryPhase3);
         if (_restartButton) _restartButton.onClick.RemoveListener(Restart);
         if (_menuButton) _menuButton.onClick.RemoveListener(ReturnToMenu);
-        if (_creditsButton) _creditsButton.onClick.RemoveListener(OpenCredits);
+        if (_creditsButton) _creditsButton.onClick.RemoveListener(ShowFinale);
     }
 }
