@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Hint_SmokeZonesDense
   m_EditorClassIdentifier: 
   Id: 4
-  Text: "\u7159\u9727\u592A\u6FC3\u4E86\uFF01\u6309 [2] \u56BC\u53E3\u56BC\u9320\u6E05\u9664\uFF01"
+  Text: "\u7159\u9727\u5340\u592A\u591A\uFF01\u6309 [2] \u4F7F\u7528\u53E3\u56BC\u9320\uFF0C\u6E05\u9664\u9644\u8FD1\u7159\u9727\u5340\uFF01"
   Style: 1
   Seconds: 3
   FlashSlot: 2

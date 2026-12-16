@@ -166,15 +166,15 @@ public static class C1826Setup
     {
         string[] names={"NicotinePatch","NicotineGum","NicotineSpray"};
         string[] titles={"尼古丁貼片","尼古丁口嚼錠","尼古丁戒菸噴霧"};
-        string[] education={"尼古丁替代療法的一種，透過皮膚穩定釋放微量尼古丁，可協助有戒菸意願的人減輕戒斷症狀與吸菸慾望。","一種戒菸輔助藥物（尼古丁替代療法），透過口腔黏膜緩慢釋放低劑量尼古丁，幫助減輕戒菸時的戒斷不適與菸癮。","一種尼古丁替代療法（NRT）輔助劑型，主要用來緩解戒菸或減菸時的菸癮與戒斷不適。"};
+        string[] education=CHealthCopy.ItemEducation;
         var result=new HealthItemData[3];for(int i=0;i<3;i++)
         {
-            int index=i;result[i]=Asset<HealthItemData>(names[i],x=>{var old=AssetDatabase.LoadAssetAtPath<HealthItemData>("Assets/_Project/ScriptableObjects/Items/"+names[index]+".asset");if(old)EditorUtility.CopySerialized(old,x);x.AcquiredTitle="獲得新道具！"+titles[index]+" × 1";x.EducationText=education[index]+"\n（遊戲效果不代表真實藥品能抵抗二手菸。）";x.ShowPhase3Note=index<2;});
+            int index=i;result[i]=Asset<HealthItemData>(names[i],x=>{var old=AssetDatabase.LoadAssetAtPath<HealthItemData>("Assets/_Project/ScriptableObjects/Items/"+names[index]+".asset");if(old)EditorUtility.CopySerialized(old,x);x.AcquiredTitle="獲得新道具！"+titles[index]+" × 1";x.EducationText=education[index];x.ShowPhase3Note=index<2;});
         }return result;
     }
     private static DynamicHintData[] BuildHints()
     {
-        string[] texts={"熄滅所有人的菸，阻止大煙怪回血！","煙霧還在供血，先去熄滅 NPC 手上的菸！","大煙怪落地了！快靠近按左鍵攻擊！","小心！閃避菸圈，被擊中會扣血！","煙霧太濃了！按 [2] 嚼口嚼錠清除！","生命值過低！按 [1] 使用尼古丁貼片回血！","煙霧來源已切斷！全力擊倒大煙怪！"};
+        string[] texts=CHealthCopy.Hints;
         var result=new DynamicHintData[7];for(int i=0;i<7;i++){int k=i;result[i]=Asset<DynamicHintData>("Hint_"+(BossHintId)i,x=>{x.Id=(BossHintId)k;x.Text=texts[k];x.Style=k==0?HintStyle.TopBanner:k==6?HintStyle.CenterAlert:k==1?HintStyle.CenterBubble:HintStyle.Short;x.Seconds=k==1||k==4?3:2;x.FlashSlot=k==4?2:k==5?1:0;});}return result;
     }
     private static void BuildCatalog(MedicalRecordData record)

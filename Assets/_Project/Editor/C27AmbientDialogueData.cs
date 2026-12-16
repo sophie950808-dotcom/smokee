@@ -136,7 +136,7 @@ public static class C27AmbientDialogueData
             Entry("D14", "那隻大菸怪好像不是普通攻擊就能解決的。", min: GamePhase.Phase3),
             Entry("D15", "都走到這裡了，再努力一下吧！", min: GamePhase.Phase3),
             Entry("E01", "原來聞不到菸味，也不代表沒有二手菸暴露啊。"),
-            Entry("E02", "開電風扇只是把菸吹到別人那邊吧……"),
+            Entry("E02", "開窗或吹電風扇，也不能消除二手菸的危害。"),
             Entry("E03", "電子菸吐出來的也不是單純的水蒸氣欸。"),
             Entry("E04", "原來菸霧消失後，有害物質還可能留在家具上。"),
             Entry("E05", "戒菸也可以找專業人員幫忙，不用自己硬撐。"),

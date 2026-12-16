@@ -172,7 +172,7 @@ public static class CubicTestTypography
         else if (p.Contains("/Choice/Prompt")) { size = 48; r.sizeDelta = new Vector2(1440, 200); r.anchoredPosition = new Vector2(0, 230); }
         else if (p.EndsWith("MedicalRecord/Title") || p.EndsWith("ItemAcquired/Title")) { size = 48; r.sizeDelta = new Vector2(1440, 110); r.anchoredPosition = new Vector2(0, 380); }
         else if (p.EndsWith("MedicalRecord/Records")) { size = 36; r.sizeDelta = new Vector2(1320, 560); r.anchoredPosition = new Vector2(0, 25); t.alignment = TextAlignmentOptions.TopLeft; }
-        else if (p.EndsWith("ItemAcquired/Education")) { size = 36; r.sizeDelta = new Vector2(1340, 360); r.anchoredPosition = new Vector2(0, -115); t.alignment = TextAlignmentOptions.TopLeft; }
+        else if (p.EndsWith("ItemAcquired/Education")) { size = 36; r.sizeDelta = new Vector2(1460, 400); r.anchoredPosition = new Vector2(0, -100); t.alignment = TextAlignmentOptions.TopLeft; }
         else if (p.EndsWith("Narration/Lines")) { size = 48; r.sizeDelta = new Vector2(1500, 240); }
         else if (p.EndsWith("BossGuideText")) { size = 34; r.sizeDelta = new Vector2(1420, 128); }
         else if (p.EndsWith("/ControlTip")) { size = 30; wrap = false; r.sizeDelta = new Vector2(900, 50); r.anchoredPosition = new Vector2(0, -84); }
@@ -220,7 +220,7 @@ public static class CubicTestTypography
         string path = PathOf(t.transform);
         if (path.Contains("DialoguePanel/Background/") && t.name == "Speaker") return TextAlignmentOptions.MidlineLeft;
         if (path.Contains("DialoguePanel/Background/") && t.name == "DialogueText") return TextAlignmentOptions.TopLeft;
-        if (path.Contains("/CreditCanvas/") && t.name == "Body") return TextAlignmentOptions.TopLeft;
+        if ((path.Contains("/CreditCanvas/") || path.Contains("/HealthInfoCanvas/")) && t.name == "Body") return TextAlignmentOptions.TopLeft;
         if (path.EndsWith("MedicalRecord/Records") || path.EndsWith("ItemAcquired/Education")) return TextAlignmentOptions.TopLeft;
         if (path.Contains("InventoryUI/Hotbar/") && t.name == "Count") return TextAlignmentOptions.BottomRight;
         return TextAlignmentOptions.Center;

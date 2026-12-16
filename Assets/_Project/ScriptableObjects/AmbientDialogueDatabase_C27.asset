@@ -869,7 +869,7 @@ MonoBehaviour:
     Weight: 1
     IsEnabled: 1
   - Id: E02
-    Text: "\u958B\u96FB\u98A8\u6247\u53EA\u662F\u628A\u83F8\u5439\u5230\u5225\u4EBA\u90A3\u908A\u5427\u2026\u2026"
+    Text: "\u958B\u7A97\u6216\u5439\u96FB\u98A8\u6247\uFF0C\u4E5F\u4E0D\u80FD\u6D88\u9664\u4E8C\u624B\u83F8\u7684\u5371\u5BB3\u3002"
     Category: 4
     AllowedNpcTypes: 00000000010000000200000003000000
     MinPhase: 2
