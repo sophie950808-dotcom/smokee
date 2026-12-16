@@ -24,13 +24,15 @@ public class TargetMarker : MonoBehaviour
 
     [Header("大小與位置")]
     [Tooltip("金字塔底面的寬度（公尺）")]
-    [SerializeField] private float _size = 0.35f;
+    // 2026-12-17：標記縮小一點（改欄位名，舊 Prefab 存的 0.35／0.4 不再生效）
+    [SerializeField] private float _markerWidth = 0.25f;
 
     [Tooltip("金字塔的高度（公尺）")]
-    [SerializeField] private float _height = 0.4f;
+    [SerializeField] private float _markerHeight = 0.28f;
 
-    [Tooltip("尖端離目標頭頂多高（公尺）")]
-    [SerializeField] private float _heightAboveTarget = 0.3f;
+    // 2026-12-17：改名讓場景舊數值失效。人物改用頭部骨頭算頭頂，所有角色高度一致
+    [Tooltip("尖端離目標頭頂多高（公尺）。人物用頭部骨頭算頭頂；菸怪等沒有骨架的用碰撞體頂部")]
+    [SerializeField] private float _heightAboveHead = 0.15f;
 
     [Tooltip("攻擊和互動目標是同一個物件時，互動標記再往上多疊多高（公尺）")]
     [SerializeField] private float _stackOffset = 0.6f;
@@ -51,6 +53,34 @@ public class TargetMarker : MonoBehaviour
     private Marker _interactMarker;
 
     private static Mesh _pyramidMesh;
+
+    /// <summary>（2026-12-17）找人物模型的頭部骨頭（Humanoid Animator）；沒有就回傳 null。故事綠箭頭也共用。</summary>
+    public static Transform FindHeadBone(Transform target)
+    {
+        if (target == null)
+        {
+            return null;
+        }
+        foreach (Animator animator in target.GetComponentsInChildren<Animator>(true))
+        {
+            if (animator != null && animator.isHuman && animator.avatar != null)
+            {
+                Transform head = animator.GetBoneTransform(HumanBodyBones.Head);
+                if (head != null)
+                {
+                    return head;
+                }
+            }
+        }
+        return null;
+    }
+
+    /// <summary>（2026-12-17）頭頂的位置（頭部骨頭往上約 0.22 公尺，依角色縮放調整）。</summary>
+    public static Vector3 HeadTop(Transform head)
+    {
+        float scale = Mathf.Clamp(head.root.lossyScale.y, 0.5f, 2f);
+        return head.position + Vector3.up * (0.22f * scale);
+    }
     private static Material _defaultMaterial;
 
     private void Awake()
@@ -115,10 +145,10 @@ public class TargetMarker : MonoBehaviour
         float bob = Mathf.Sin(Time.time * _bobFrequency * Mathf.PI * 2f) * _bobAmplitude;
         Quaternion spin = Quaternion.Euler(0f, Time.time * _rotateSpeed, 0f);
 
-        _attackMarker.UpdatePose(_heightAboveTarget + bob, spin);
+        _attackMarker.UpdatePose(_heightAboveHead + bob, spin);
 
         float interactExtra = _attackMarker.HasSameTarget(_interactMarker) ? _stackOffset : 0f;
-        _interactMarker.UpdatePose(_heightAboveTarget + interactExtra + bob, spin);
+        _interactMarker.UpdatePose(_heightAboveHead + interactExtra + bob, spin);
     }
 
     private GameObject CreateMarkerObject(string markerName, GameObject prefab, Color color)
@@ -132,7 +162,7 @@ public class TargetMarker : MonoBehaviour
         else
         {
             markerObject = new GameObject(markerName);
-            markerObject.AddComponent<MeshFilter>().sharedMesh = GetPyramidMesh(_size, _height);
+            markerObject.AddComponent<MeshFilter>().sharedMesh = GetPyramidMesh(_markerWidth, _markerHeight);
 
             MeshRenderer meshRenderer = markerObject.AddComponent<MeshRenderer>();
             meshRenderer.sharedMaterial = GetDefaultMaterial();
@@ -218,6 +248,7 @@ public class TargetMarker : MonoBehaviour
         private readonly GameObject _object;
         private Component _target;
         private Collider[] _targetColliders;
+        private Transform _head;
 
         public Marker(GameObject markerObject)
         {
@@ -228,10 +259,12 @@ public class TargetMarker : MonoBehaviour
         {
             _target = target;
             _targetColliders = null;
+            _head = null;
 
             if (target != null)
             {
                 _targetColliders = GetSolidColliders(target);
+                _head = FindHeadBone(target.transform);
             }
 
             if (_object != null)
@@ -278,6 +311,11 @@ public class TargetMarker : MonoBehaviour
         /// <summary>目標所有碰撞體合起來的頂部中心。沒有碰撞體就用物件位置。</summary>
         private Vector3 GetTopCenter()
         {
+            if (_head != null)
+            {
+                return HeadTop(_head);
+            }
+
             bool hasBounds = false;
             Bounds bounds = new Bounds();
             if (_targetColliders != null)

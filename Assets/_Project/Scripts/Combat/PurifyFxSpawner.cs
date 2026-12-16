@@ -57,10 +57,11 @@ public class PurifyFxSpawner : MonoBehaviour
     [SerializeField] private float _firstPersonForward = 0.8f;
 
     [Tooltip("第一人稱時的噴霧大小倍率（縮小才不會擋住畫面）")]
-    [SerializeField] private float _firstPersonSprayScale = 0.6f;
+    // 2026-12-17：噴霧加大（改欄位名，舊 Prefab 存的 0.6／1 不再生效）
+    [SerializeField] private float _firstPersonSprayScaleV2 = 1f;
 
     [Tooltip("第三人稱時的噴霧大小倍率")]
-    [SerializeField] private float _thirdPersonSprayScale = 1f;
+    [SerializeField] private float _thirdPersonSprayScaleV2 = 1.8f;
 
     [Header("V13 口嚼錠清除")]
     [Tooltip("V13 地面擴散光環 FX_GumClearRing")]
@@ -265,15 +266,17 @@ public class PurifyFxSpawner : MonoBehaviour
         }
 
         Vector3 origin = start;
-        float scale = _thirdPersonSprayScale;
+        float scale = _thirdPersonSprayScaleV2;
         bool firstPerson = _controller != null && _controller.IsFirstPerson;
         Camera cam = Camera.main;
 
         if (firstPerson && cam != null)
         {
             Transform c = cam.transform;
-            origin = c.position + c.right * _firstPersonRight - c.up * _firstPersonDown + c.forward * _firstPersonForward;
-            scale = _firstPersonSprayScale;
+            // 2026-12-17：噴霧拿在左手時，第一人稱的噴霧從左邊出來
+            float side = _handProps != null && _handProps.ItemsInLeftHand ? -1f : 1f;
+            origin = c.position + c.right * (_firstPersonRight * side) - c.up * _firstPersonDown + c.forward * _firstPersonForward;
+            scale = _firstPersonSprayScaleV2;
         }
         else
         {

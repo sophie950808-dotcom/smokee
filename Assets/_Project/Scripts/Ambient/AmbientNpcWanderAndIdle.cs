@@ -49,6 +49,8 @@ public class AmbientNpcWanderAndIdle : MonoBehaviour
     {
         EnsureSolidPhysics();
 
+        // 【A 修改 B 的檔案，2026-12-17】出生點如果放在籬笆、樹叢、長椅上，先貼回下方真正的地面
+        SnapToLowestGround();
         _homePos = transform.position;
         _homeRot = transform.rotation;
         _baseScale = transform.localScale;
@@ -57,6 +59,42 @@ public class AmbientNpcWanderAndIdle : MonoBehaviour
         walkSpeed = Random.Range(0.95f, 1.3f);
 
         CacheAnimator();
+    }
+
+    /// <summary>【A 新增，2026-12-17】從腳底往下找最低的平面（2.5 公尺內），把 NPC 放到上面。</summary>
+    private void SnapToLowestGround()
+    {
+        Vector3 from = transform.position + Vector3.up * 0.5f;
+        float lowest = float.MaxValue;
+        foreach (RaycastHit hit in Physics.RaycastAll(from, Vector3.down, 3f, ~0, QueryTriggerInteraction.Ignore))
+        {
+            if (hit.transform.IsChildOf(transform) || hit.normal.y < 0.7f) continue;
+            if (hit.point.y < lowest) lowest = hit.point.y;
+        }
+        if (lowest < float.MaxValue)
+        {
+            Vector3 p = transform.position;
+            p.y = lowest;
+            transform.position = p;
+        }
+    }
+
+    /// <summary>【A 新增，2026-12-17】往下找和 referenceY 最接近、而且差距在 tolerance 內的平面。</summary>
+    private bool TryFindGroundNear(Vector3 at, float referenceY, float tolerance, out float groundY)
+    {
+        groundY = referenceY;
+        float best = float.MaxValue;
+        foreach (RaycastHit hit in Physics.RaycastAll(at + Vector3.up * 1.5f, Vector3.down, 4f, ~0, QueryTriggerInteraction.Ignore))
+        {
+            if (hit.transform.IsChildOf(transform) || hit.normal.y < 0.7f) continue;
+            float diff = Mathf.Abs(hit.point.y - referenceY);
+            if (diff < tolerance && diff < best)
+            {
+                best = diff;
+                groundY = hit.point.y;
+            }
+        }
+        return best < float.MaxValue;
     }
 
     /// <summary>確保 NPC 身上有實體膠囊碰撞體與防傾倒剛體，避免與玩家、物件或其他路人穿模。</summary>
@@ -320,11 +358,10 @@ public class AmbientNpcWanderAndIdle : MonoBehaviour
         }
 
         Vector3 nextPos = transform.position + dir * Mathf.Min(walkSpeed * dt, dist);
-        if (Physics.Raycast(nextPos + Vector3.up * 1.5f, Vector3.down, out RaycastHit ground, 4f, ~0, QueryTriggerInteraction.Ignore)
-            && !ground.transform.IsChildOf(transform)
-            && Mathf.Abs(ground.point.y - transform.position.y) < 0.5f) // A 代改：打到菸怪、長椅等高處時不要跳上去
+        // 【A 修改，2026-12-17】只找和「站點地面高度」差不到 0.35 公尺的地面，不會一步步爬上籬笆、樹叢
+        if (TryFindGroundNear(nextPos, _homePos.y, 0.35f, out float groundY))
         {
-            nextPos.y = ground.point.y;
+            nextPos.y = groundY;
         }
 
         // A 代改（12/16）：Kinematic，直接設定位置（原本在 Update 呼叫 MovePosition，和物理更新頻率不同步）

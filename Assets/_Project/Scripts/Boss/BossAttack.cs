@@ -60,7 +60,8 @@ public class BossAttack : MonoBehaviour
 
     [Header("簡易揮拳動畫（暫時外觀，B 做好正式動畫後可取消勾選）")]
     [Tooltip("勾選 = 最終局面時在 BOSS 身前顯示一顆球當拳頭：預備時往後拉、揮下時往前打")]
-    [SerializeField] private bool _showSimpleFist = true;
+    // 2026-12-17：BOSS 正式外觀已有手臂揮拳動畫（B 的 BossVisualAnimator），暫時的球拿掉（改名讓場景舊的勾選失效）
+    [SerializeField] private bool _showSimpleFistV2 = false;
     [Tooltip("拳頭球的直徑（公尺）")]
     [SerializeField] private float _fistSize = 0.8f;
     [Tooltip("拳頭離地高度（公尺）")]
@@ -184,7 +185,7 @@ public class BossAttack : MonoBehaviour
     /// <summary>簡易揮拳動畫：只在最終局面顯示。預備時拳頭慢慢往後拉（變橘色），揮下時快速打出去（打中變紅色）。</summary>
     private void UpdateSimpleFist()
     {
-        bool show = _showSimpleFist && _controller != null && _controller.State == BossState.Final;
+        bool show = _showSimpleFistV2 && _controller != null && _controller.State == BossState.Final;
         if (!show)
         {
             if (_fist != null && _fist.gameObject.activeSelf)

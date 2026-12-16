@@ -280,7 +280,9 @@ public class AmbientPedestrians : MonoBehaviour
         }
 
         Vector3 nextFeet = feet + dir * Mathf.Min(w.Speed * dt, to.magnitude);
-        if (TryGround(nextFeet + Vector3.up * 1.2f, w.Body, feet.y, out Vector3 ground) && Mathf.Abs(ground.y - feet.y) < 0.6f)
+        // 2026-12-17：參考高度改用範圍物件（街道）的高度，不用自己腳底，避免一旦踩上籬笆、樹叢就一直浮在上面
+        float streetY = _area != null ? _area.position.y : feet.y;
+        if (TryGround(nextFeet + Vector3.up * 1.2f, w.Body, streetY, out Vector3 ground) && Mathf.Abs(ground.y - streetY) < 0.35f)
         {
             nextFeet.y = ground.y;
         }

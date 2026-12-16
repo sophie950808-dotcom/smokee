@@ -241,7 +241,10 @@ public class OpeningSequence : MonoBehaviour
                 if(CubicFontThemeRuntime.Theme)subStyle.font=CubicFontThemeRuntime.Theme.LegacyFont;
                 subStyle.alignment = TextAnchor.MiddleCenter;
                 subStyle.fontStyle = FontStyle.Bold;
-                subStyle.normal.textColor = new Color(1f, 0.4f, 0.4f);
+                // 【A 修改 B 的檔案，2026-12-17】黑幕文字改用共用 Cubic 字型、維持白色不變色
+                CubicFontTheme fontTheme = CubicFontThemeRuntime.Theme;
+                if (fontTheme != null && fontTheme.LegacyFont != null) subStyle.font = fontTheme.LegacyFont;
+                subStyle.normal.textColor = Color.white;
 
                 GUI.Label(new Rect(Screen.width*.08f, Screen.height / 2f - 100, Screen.width*.84f, 170), narrativeSubtitle, subStyle);
                 if(narrativeSubtitle.Contains("重新選擇"))UOpeningWarningArt.Draw();
@@ -667,7 +670,8 @@ public class OpeningSequence : MonoBehaviour
             ? "【二手菸會危害周遭的人！請重新選擇】"
             : $"{profile.roleName}咳了幾聲大罵：\n{profile.line}\n然後{profile.attackMethod}將你擊倒！\n\n【二手菸會危害周遭的人！請重新選擇】";
         showSubtitle = true;
-        yield return new WaitForSeconds(3.5f);
+        // 【A 修改 B 的檔案，2026-12-17】黑幕縮短：漸黑 0.5 秒＋字幕 1.2 秒＋重新載入前 0.3 秒，約 2 秒
+        yield return new WaitForSeconds(1.2f);
 
         // 通知 RouteManager 重置回開場選擇（HasSeenPrologue 已為 true，不會重播序章）
         if (RouteManager.Instance != null)
@@ -744,7 +748,8 @@ public class OpeningSequence : MonoBehaviour
             yield return null;
         }
 
-        yield return new WaitForSeconds(3.5f);
+        // 【A 修改 B 的檔案，2026-12-17】黑幕縮短（同上）
+        yield return new WaitForSeconds(1.2f);
 
         if (RouteManager.Instance != null)
         {

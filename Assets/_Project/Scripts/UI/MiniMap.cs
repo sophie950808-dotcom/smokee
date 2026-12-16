@@ -34,6 +34,15 @@ public class MiniMap : MonoBehaviour
     [SerializeField] private Vector2 _compactSize = new Vector2(340, 390);
     [Tooltip("放大時的最大尺寸，仍會限制在畫面內。")]
     [SerializeField] private Vector2 _expandedSize = new Vector2(700, 760);
+    [Header("自動縮放（2026-12-17 A 修改）")]
+    [Tooltip("自動縮放時，地圖半徑最小幾公尺（標記很近時不會放太大）。")]
+    [SerializeField] private float _minRangeMeters = 20f;
+    [Tooltip("自動縮放時，地圖半徑最大幾公尺；更遠的標記貼在地圖邊緣當方向指示。")]
+    [SerializeField] private float _maxRangeMeters = 100f;
+    [Tooltip("最遠的標記離地圖邊緣保留多少比例的空間。")]
+    [SerializeField] private float _rangePadding = 1.15f;
+    [Tooltip("縮放變化的速度，越大越快。")]
+    [SerializeField] private float _zoomLerpSpeed = 3f;
     private sealed class Marker
     {
         public RectTransform Rect;
@@ -47,6 +56,10 @@ public class MiniMap : MonoBehaviour
     private RectTransform _streetRect;
     private UWorldMapData _streetData;
     private int _baseSortOrder;
+    private float _currentRange = -1f;
+    private readonly Dictionary<int, Vector3> _roomCenters = new Dictionary<int, Vector3>();
+    private struct Entry { public Object Source; public Vector3 Position; public string Kind; public string Label; public Color Color; public bool CountsForZoom; }
+    private readonly List<Entry> _entries = new List<Entry>();
     private Camera EventCamera => _canvas && _canvas.renderMode != RenderMode.ScreenSpaceOverlay ? _canvas.worldCamera : null;
 
     /// <summary>目前是否放大；僅供介面及驗證讀取。</summary>
@@ -83,14 +96,16 @@ public class MiniMap : MonoBehaviour
             if (player) _player = player.transform;
         }
         if (!_panel || !_compactHitArea || !_plot || !_markerTemplate || !_canvas) return;
+        // 2026-12-17（A 修改）：對話、小遊戲、道具取得畫面、過場、暫停選單等視窗開著時不放大，避免誤觸
+        bool blocked = IsWindowOpen();
         bool hover = false;
-        if (Mouse.current != null && Cursor.lockState != CursorLockMode.Locked)
+        if (!blocked && Mouse.current != null && Cursor.lockState != CursorLockMode.Locked)
         {
             Vector2 pointer = Mouse.current.position.ReadValue();
             hover = CircleContains(_compactHitArea,pointer)
                 || (_expanded && CircleContains(_panel,pointer));
         }
-        bool tab = Keyboard.current != null && Keyboard.current.tabKey.isPressed;
+        bool tab = !blocked && Keyboard.current != null && Keyboard.current.tabKey.isPressed;
         SetExpanded(tab || hover);
         RefreshMarkers();
     }
@@ -119,10 +134,51 @@ public class MiniMap : MonoBehaviour
             _compactHitArea.sizeDelta = _compactSize;
         }
     }
+    private static bool IsWindowOpen()
+    {
+        GameManager manager = GameManager.Instance;
+        return manager != null && (manager.IsInterrupted || manager.State == GameState.Paused || manager.State == GameState.Ended);
+    }
     private Vector2 Project(Vector3 position)
     {
         Vector3 local = Quaternion.Euler(0, -_player.eulerAngles.y, 0) * (position - _player.position);
-        return new Vector2(local.x, local.z) / Mathf.Max(1, _rangeMeters);
+        float range = _currentRange > 0f ? _currentRange : _rangeMeters;
+        return new Vector2(local.x, local.z) / Mathf.Max(1, range);
+    }
+    /// <summary>吸菸室標記放在「看得到的模型」中心（舊的定位物件和新吸菸室模型有偏移）。</summary>
+    private Vector3 RoomCenter(Transform room)
+    {
+        int id = room.GetInstanceID();
+        if (_roomCenters.TryGetValue(id, out Vector3 cached)) return cached;
+        bool found = false;
+        Bounds bounds = new Bounds(room.position, Vector3.zero);
+        foreach (Renderer r in room.GetComponentsInChildren<Renderer>())
+        {
+            if (!r.enabled || r is ParticleSystemRenderer) continue;
+            if (!found) { bounds = r.bounds; found = true; }
+            else bounds.Encapsulate(r.bounds);
+        }
+        Vector3 center = found ? bounds.center : room.position;
+        _roomCenters[id] = center;
+        return center;
+    }
+    private void Add(Object source, Vector3 position, string kind, string label, Color color, bool countsForZoom)
+        => _entries.Add(new Entry { Source = source, Position = position, Kind = kind, Label = label, Color = color, CountsForZoom = countsForZoom });
+    private void UpdateRange()
+    {
+        float farthest = 0f;
+        bool any = false;
+        foreach (Entry e in _entries)
+        {
+            if (!e.CountsForZoom) continue;
+            Vector3 d = e.Position - _player.position; d.y = 0f;
+            farthest = Mathf.Max(farthest, d.magnitude);
+            any = true;
+        }
+        float target = any ? Mathf.Clamp(farthest * _rangePadding, _minRangeMeters, _maxRangeMeters)
+                           : Mathf.Clamp(_rangeMeters, _minRangeMeters, _maxRangeMeters);
+        if (_currentRange <= 0f) _currentRange = target;
+        else _currentRange = Mathf.Lerp(_currentRange, target, 1f - Mathf.Exp(-_zoomLerpSpeed * Time.unscaledDeltaTime));
     }
     private Vector2 HalfPlot => _plot.rect.size * 0.5f - new Vector2(14, 14);
     private void RefreshMarkers()
@@ -137,18 +193,23 @@ public class MiniMap : MonoBehaviour
                 Vector3 north = Quaternion.Euler(0, -_player.eulerAngles.y, 0) * Vector3.forward;
                 _northMarker.anchoredPosition = Vector2.Scale(new Vector2(north.x, north.z), HalfPlot * 0.90f);
             }
+            // 2026-12-17（A 修改）：先收集標記 → 依要顯示的標記自動縮放 → 再畫（太遠的貼在邊緣）
+            _entries.Clear();
+            bool phase3 = PhaseManager.Instance != null && PhaseManager.Instance.CurrentPhase == GamePhase.Phase3;
             foreach (SmokeMonster monster in SmokeMonster.All)
                 if (monster && monster.isActiveAndEnabled && !monster.IsDefeated)
-                    Show(monster, monster.transform.position, "Monster", "M", new Color(0.8f, 0.2f, 0.25f));
+                    Add(monster, monster.transform.position, "Monster", "M", new Color(0.8f, 0.2f, 0.25f), true);
             foreach (Transform room in _smokingRooms)
-                if (room && room.gameObject.activeInHierarchy) Show(room, room.position, "Room", "S", new Color(0.1f, 0.45f, 0.85f));
+                if (room && room.gameObject.activeInHierarchy) Add(room, RoomCenter(room), "Room", "S", new Color(0.1f, 0.45f, 0.85f), phase3);
             TreasureChest chest = TreasureChest.Instance;
             if (chest && chest.isActiveAndEnabled && chest.IsRevealed)
-                Show(chest, chest.transform.position, "Chest", chest.IsOpened ? "t" : "T", chest.IsOpened ? Color.gray : new Color(0.85f, 0.65f, 0.1f));
+                Add(chest, chest.transform.position, "Chest", chest.IsOpened ? "t" : "T", chest.IsOpened ? Color.gray : new Color(0.85f, 0.65f, 0.1f), !chest.IsOpened);
             foreach (SmokerNPC npc in SmokerNPC.All)
                 if (npc && npc.isActiveAndEnabled && npc.IsVisible)
-                    Show(npc, npc.transform.position, "Smoker", npc.IsSnuffed ? "n" : "N",
-                        npc.IsSmoking ? new Color(1, 0.4f, 0.05f) : npc.IsSnuffed ? new Color(0.15f, 0.55f, 0.3f) : Color.gray);
+                    Add(npc, npc.transform.position, "Smoker", npc.IsSnuffed ? "n" : "N",
+                        npc.IsSmoking ? new Color(1, 0.4f, 0.05f) : npc.IsSnuffed ? new Color(0.15f, 0.55f, 0.3f) : Color.gray, !npc.IsSnuffed);
+            UpdateRange();
+            foreach (Entry e in _entries) Show(e.Source, e.Position, e.Kind, e.Label, e.Color);
         }
         if (_playerMarker) _playerMarker.gameObject.SetActive(_player);
         if (_northMarker) _northMarker.gameObject.SetActive(_player);
@@ -173,8 +234,9 @@ public class MiniMap : MonoBehaviour
             _markers.Add(id, marker);
         }
         Vector2 point = Project(position);
-        bool inRange = point.sqrMagnitude <= 1;
-        marker.Rect.gameObject.SetActive(inRange);
+        // 2026-12-17（A 修改）：超出範圍的標記不隱藏，貼在地圖邊緣當方向指示
+        if (point.sqrMagnitude > 0.85f * 0.85f) point = point.normalized * 0.85f;
+        marker.Rect.gameObject.SetActive(true);
         marker.Rect.anchoredPosition = Vector2.Scale(point, HalfPlot);
         marker.Rect.localRotation = Quaternion.identity;marker.Rect.sizeDelta=new Vector2(_expanded?54:42,_expanded?54:42);
         if (marker.Image) { marker.Image.sprite=UArtTheme.Art(kind=="Monster"?"monster":kind=="Room"?"room":kind=="Chest"?"chest":label=="n"?"snuffed":"smoker"); marker.Image.color=Color.white; marker.Image.preserveAspect=true; }
@@ -189,5 +251,10 @@ public class MiniMap : MonoBehaviour
             if (marker.Rect) Destroy(marker.Rect.gameObject);
         _markers.Clear();
     }
-    private void OnValidate() => _rangeMeters = Mathf.Max(1, _rangeMeters);
+    private void OnValidate()
+    {
+        _rangeMeters = Mathf.Max(1, _rangeMeters);
+        _minRangeMeters = Mathf.Max(1, _minRangeMeters);
+        _maxRangeMeters = Mathf.Max(_minRangeMeters, _maxRangeMeters);
+    }
 }

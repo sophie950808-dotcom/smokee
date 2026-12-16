@@ -85,6 +85,19 @@ public class PlayerHandProps : MonoBehaviour
     /// <summary>香菸現在是否顯示在手上。</summary>
     public bool IsCigaretteVisible => _cigaretteVisible;
 
+    /// <summary>（2026-12-17，第一人稱手臂用）道具拿在左手。</summary>
+    public bool ItemsInLeftHand => _itemsInLeftHand;
+    /// <summary>（2026-12-17，第一人稱手臂用）香菸拿在右手。</summary>
+    public bool CigaretteInRightHand => _cigaretteInRightHand;
+    /// <summary>（2026-12-17，第一人稱手臂用）手上道具物件（可能是 null）。</summary>
+    public GameObject CigaretteObject => _cigarette;
+    /// <summary>（2026-12-17）尼古丁貼片物件。</summary>
+    public GameObject PatchObject => _patch;
+    /// <summary>（2026-12-17）尼古丁口香糖物件。</summary>
+    public GameObject GumObject => _gum;
+    /// <summary>（2026-12-17）尼古丁噴霧物件。</summary>
+    public GameObject SprayObject => _spray;
+
     /// <summary>噴霧瓶口（Item_NicotineSpray 的 SprayMuzzle）；沒有噴霧瓶時是 null。可給 PlayerEffects 當噴霧特效起點。</summary>
     public Transform SprayMuzzle { get; private set; }
 

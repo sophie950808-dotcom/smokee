@@ -155,6 +155,46 @@ public class NpcAnimationDriver : MonoBehaviour
     [Tooltip("（12/16）上半身沒有動作時，上半身層權重降到 0（手臂交給待機／走路動畫）；有動作時升回 1。這是淡入淡出的秒數")]
     [SerializeField] private float _upperWeightFadeSeconds = 0.2f;
 
+    [Header("講話（2026-12-17）")]
+    [Tooltip("這位 NPC 在對話裡的說話者名稱（例：女孩、朋友 A、老奶奶）。對話框目前的說話者是他時播講話動畫。留空 = 不播。空白不影響比對；多個名稱用、分隔")]
+    [SerializeField] private string _speakerName = "";
+    [Tooltip("講話動畫（隨機選一個循環播放）。由選單「A - 12/17 一鍵設定」填入 Talking1、Talking2")]
+    [SerializeField] private AnimationClip[] _talkClips = new AnimationClip[0];
+
+    [Header("走路動畫替換（2026-12-17）")]
+    [Tooltip("用這個動畫取代走路與跑步（例：老奶奶用 OldManWalk）。留空 = 用一般的走路、跑步")]
+    [SerializeField] private AnimationClip _walkClipOverride;
+
+    [Header("跟隨玩家的速度（2026-12-17，給故事 NPC 跟隨用）")]
+    [Tooltip("離玩家近時的走路速度（公尺／秒）。0 = 不使用，照故事程式原本的速度（例：老奶奶 1.2）")]
+    [SerializeField] private float _nearFollowSpeed = 0f;
+    [Tooltip("離玩家多遠（公尺）以內開始變慢；再遠 3 公尺以上就用原本的快速度")]
+    [SerializeField] private float _nearFollowDistance = 6f;
+
+    /// <summary>（2026-12-17）有設定「靠近玩家時走慢」。</summary>
+    public bool UsesNearFollowSpeed => _nearFollowSpeed > 0f;
+
+    /// <summary>（2026-12-17）走慢時大約要多花的秒數（故事程式加長等待時間用）。</summary>
+    public float NearFollowExtraSeconds => _nearFollowSpeed > 0f ? (_nearFollowDistance + 3f) / _nearFollowSpeed : 0f;
+
+    /// <summary>（2026-12-17）依離玩家的距離調整跟隨速度：遠的時候用 normalSpeed，靠近時慢慢降到 _nearFollowSpeed。</summary>
+    public float AdjustFollowSpeed(float distanceToPlayer, float normalSpeed)
+    {
+        if (_nearFollowSpeed <= 0f)
+        {
+            return normalSpeed;
+        }
+        float t = Mathf.InverseLerp(_nearFollowDistance, _nearFollowDistance + 3f, distanceToPlayer);
+        return Mathf.Lerp(Mathf.Min(_nearFollowSpeed, normalSpeed), normalSpeed, t);
+    }
+
+    /// <summary>（2026-12-17）npc 身上有 NpcAnimationDriver 時依距離調整速度，沒有時回傳 normalSpeed。</summary>
+    public static float AdjustFollowSpeed(Transform npc, float distanceToPlayer, float normalSpeed)
+    {
+        NpcAnimationDriver driver = npc != null ? npc.GetComponent<NpcAnimationDriver>() : null;
+        return driver != null ? driver.AdjustFollowSpeed(distanceToPlayer, normalSpeed) : normalSpeed;
+    }
+
     [Header("遞菸")]
     [Tooltip("遞菸時轉向對象的秒數（0 = 不轉）")]
     [SerializeField] private float _offerTurnSeconds = 0.35f;
@@ -166,6 +206,8 @@ public class NpcAnimationDriver : MonoBehaviour
     [SerializeField] private NpcAttackKind _attackKind = NpcAttackKind.None;
     [Tooltip("一開始就把道具拿在手上（顯示）")]
     [SerializeField] private bool _attackPropVisibleOnStart = true;
+    [Tooltip("（2026-12-17）道具拿在左手（例：老奶奶右手拿藏寶圖、左手拿拐杖）。不勾 = 右手")]
+    [SerializeField] private bool _attackPropLeftHand = false;
     [Tooltip("動手前轉向對象的秒數（0 = 不轉）")]
     [SerializeField] private float _attackTurnSeconds = 0.25f;
     [SerializeField] private AttackSettings _cane = new AttackSettings(0.8f, 0.43f, 1.1f, new Vector3(0f, 0f, 180f));
@@ -254,6 +296,7 @@ public class NpcAnimationDriver : MonoBehaviour
     private bool _actionEntered;
     private float _actionTimeout;
     private SmokerNPC _smokerNpc;
+    private bool _talking;
     private bool _setupPending;
     private bool _animatorWasActive;
 
@@ -369,6 +412,7 @@ public class NpcAnimationDriver : MonoBehaviour
         if (_controller != null)
         {
             _override = new AnimatorOverrideController(_controller) { name = _controller.name + "（" + name + "）" };
+            ApplyWalkClipOverride();
             _animator.runtimeAnimatorController = _override;
         }
         if (_animator.runtimeAnimatorController == null || !HasParameter(ParamSmoking))
@@ -411,7 +455,7 @@ public class NpcAnimationDriver : MonoBehaviour
         FindAttackPropOnly();
         if (_attackProp != null)
         {
-            _attackSocket = CreateChild(_rightHand, "AttackSocket_R");
+            _attackSocket = CreateChild(AttackHand, AttackSocketName);
             ApplyGripSocket();
             BindAttackProp();
         }
@@ -488,7 +532,139 @@ public class NpcAnimationDriver : MonoBehaviour
         UpdateOfferTurn();
         UpdateActionOnce();
         UpdateAttack();
+        UpdateTalking();
         UpdateUpperLayerWeight();
+    }
+
+    /// <summary>
+    /// （2026-12-17）在 target 上加一個 NpcAnimationDriver，Controller 沿用 source（可為 null = 沿用模型原本的 Controller）。
+    /// 給 B 的 SmokingRoomOccupants 複製出來的「走去吸菸室替身」用，讓替身走路有動畫。target 底下要已經放好角色模型。
+    /// </summary>
+    public static NpcAnimationDriver AddCopyOf(NpcAnimationDriver source, GameObject target, bool smokeOnStart)
+    {
+        if (target == null)
+        {
+            return null;
+        }
+        bool wasActive = target.activeSelf;
+        target.SetActive(false); // 先關掉，設定完欄位再打開，Awake 才會用到正確的 Controller
+        NpcAnimationDriver driver = target.AddComponent<NpcAnimationDriver>();
+        driver._controller = source != null ? source._controller : null;
+        driver._smokeOnStart = smokeOnStart;
+        driver._cigaretteVisibleOnStart = true;
+        target.SetActive(wasActive);
+        return driver;
+    }
+
+    /// <summary>（2026-12-17）是不是正在講話（對話框目前的說話者是這位 NPC）。</summary>
+    public bool IsTalking => _talking;
+
+    /// <summary>（2026-12-17）對話框目前的說話者是這位 NPC → 循環播講話動畫（上半身）；不是 → 回到原本的待機或拿菸姿勢。</summary>
+    private void UpdateTalking()
+    {
+        bool want = !IsOffering && !IsAttacking && !_actionOncePlaying && IsCurrentSpeaker();
+        if (want == _talking)
+        {
+            return;
+        }
+        _talking = want;
+        if (want)
+        {
+            AnimationClip clip = PickTalkClip();
+            if (clip == null)
+            {
+                _talking = false;
+                return;
+            }
+            _animator.ResetTrigger(ParamPuff);
+            PlayAction(clip, true);
+        }
+        else
+        {
+            StopAction();
+        }
+    }
+
+    private bool IsCurrentSpeaker()
+    {
+        if (string.IsNullOrWhiteSpace(_speakerName) || _talkClips == null || _talkClips.Length == 0)
+        {
+            return false;
+        }
+        DialogueUI ui = DialogueUI.Instance;
+        if (ui == null || !ui.IsShowing)
+        {
+            return false;
+        }
+        string speaker = NormalizeName(ui.CurrentSpeaker);
+        if (speaker.Length == 0)
+        {
+            return false;
+        }
+        foreach (string candidate in _speakerName.Split('、', ',', '，'))
+        {
+            string name = NormalizeName(candidate);
+            if (name == speaker || (SpeakerAliases.TryGetValue(name, out string alias) && alias == speaker))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>（2026-12-17）C 把故事角色改了名字（對話裡的說話者），舊的說話者名稱也要認得。</summary>
+    private static readonly System.Collections.Generic.Dictionary<string, string> SpeakerAliases =
+        new System.Collections.Generic.Dictionary<string, string>
+        {
+            { "小男孩", "小明" },
+            { "女孩", "小梅" },
+            { "老奶奶", "胡奶奶" },
+            { "阿公", "堂爺爺" },
+        };
+
+    private static string NormalizeName(string value)
+    {
+        return string.IsNullOrEmpty(value) ? string.Empty : value.Replace(" ", "").Replace("　", "").Trim();
+    }
+
+    private AnimationClip PickTalkClip()
+    {
+        int count = 0;
+        foreach (AnimationClip c in _talkClips)
+        {
+            if (c != null) count++;
+        }
+        if (count == 0)
+        {
+            return null;
+        }
+        int pick = UnityEngine.Random.Range(0, count);
+        foreach (AnimationClip c in _talkClips)
+        {
+            if (c == null) continue;
+            if (pick-- == 0) return c;
+        }
+        return null;
+    }
+
+    /// <summary>（2026-12-17）_walkClipOverride 有設定時，把 Controller 裡的走路、跑步動畫換成它（例：老奶奶 OldManWalk）。</summary>
+    private void ApplyWalkClipOverride()
+    {
+        if (_override == null || _walkClipOverride == null)
+        {
+            return;
+        }
+        var overrides = new List<KeyValuePair<AnimationClip, AnimationClip>>(_override.overridesCount);
+        _override.GetOverrides(overrides);
+        for (int i = 0; i < overrides.Count; i++)
+        {
+            AnimationClip original = overrides[i].Key;
+            if (original != null && (original.name == "Walking" || original.name == "Running"))
+            {
+                overrides[i] = new KeyValuePair<AnimationClip, AnimationClip>(original, _walkClipOverride);
+            }
+        }
+        _override.ApplyOverrides(overrides);
     }
 
     /// <summary>
@@ -800,13 +976,13 @@ public class NpcAnimationDriver : MonoBehaviour
         _attackProp = prop;
         _attackKind = kind;
         AttackKind = ResolveAttackKind();
-        if (_attackProp == null || _rightHand == null)
+        if (_attackProp == null || AttackHand == null)
         {
             return;
         }
         if (_attackSocket == null)
         {
-            _attackSocket = CreateChild(_rightHand, "AttackSocket_R");
+            _attackSocket = CreateChild(AttackHand, AttackSocketName);
             ApplyGripSocket();
         }
         BindAttackProp();
@@ -835,17 +1011,23 @@ public class NpcAnimationDriver : MonoBehaviour
     /// </summary>
     public static bool ComputeRightGrip(Animator animator, out Vector3 localPosition, out Quaternion localRotation)
     {
+        return ComputeGrip(animator, false, out localPosition, out localRotation);
+    }
+
+    /// <summary>（2026-12-17）右手或左手的握把位置（左手 = 右手的鏡像算法）。</summary>
+    public static bool ComputeGrip(Animator animator, bool left, out Vector3 localPosition, out Quaternion localRotation)
+    {
         localPosition = Vector3.zero;
         localRotation = Quaternion.identity;
-        Transform hand = animator != null ? animator.GetBoneTransform(HumanBodyBones.RightHand) : null;
+        Transform hand = animator != null ? animator.GetBoneTransform(left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand) : null;
         if (hand == null)
         {
             return false;
         }
-        Transform middle = animator.GetBoneTransform(HumanBodyBones.RightMiddleProximal);
-        Transform index = animator.GetBoneTransform(HumanBodyBones.RightIndexProximal);
-        Transform little = animator.GetBoneTransform(HumanBodyBones.RightLittleProximal);
-        Transform lowerArm = animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
+        Transform middle = animator.GetBoneTransform(left ? HumanBodyBones.LeftMiddleProximal : HumanBodyBones.RightMiddleProximal);
+        Transform index = animator.GetBoneTransform(left ? HumanBodyBones.LeftIndexProximal : HumanBodyBones.RightIndexProximal);
+        Transform little = animator.GetBoneTransform(left ? HumanBodyBones.LeftLittleProximal : HumanBodyBones.RightLittleProximal);
+        Transform lowerArm = animator.GetBoneTransform(left ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
 
         Vector3 finger = middle != null ? middle.position - hand.position
             : lowerArm != null ? (hand.position - lowerArm.position) * 0.35f : hand.up * 0.09f;
@@ -863,7 +1045,7 @@ public class NpcAnimationDriver : MonoBehaviour
             side = Vector3.ProjectOnPlane(Vector3.up, finger);
         }
         side.Normalize();
-        Vector3 palm = Vector3.Cross(finger, side); // 右手掌心朝的方向
+        Vector3 palm = left ? Vector3.Cross(side, finger) : Vector3.Cross(finger, side); // 掌心朝的方向（左手鏡像）
 
         Vector3 gripWorld = hand.position + finger * (handLength * 0.95f) + palm * (handLength * 0.35f);
         localPosition = hand.InverseTransformPoint(gripWorld);
@@ -1088,18 +1270,25 @@ public class NpcAnimationDriver : MonoBehaviour
     }
 
     /// <summary>握把插座放到右手掌心，並抵銷手骨的縮放（插座底下 1 單位 = 1 公尺）。</summary>
+    private Transform AttackHand => _attackPropLeftHand && _animator != null
+        ? _animator.GetBoneTransform(HumanBodyBones.LeftHand)
+        : _rightHand;
+
+    private string AttackSocketName => _attackPropLeftHand ? "AttackSocket_L" : "AttackSocket_R";
+
     private void ApplyGripSocket()
     {
-        if (_attackSocket == null || _rightHand == null)
+        Transform hand = AttackHand;
+        if (_attackSocket == null || hand == null)
         {
             return;
         }
-        if (ComputeRightGrip(_animator, out Vector3 localPosition, out Quaternion localRotation))
+        if (ComputeGrip(_animator, _attackPropLeftHand, out Vector3 localPosition, out Quaternion localRotation))
         {
             _attackSocket.localPosition = localPosition;
             _attackSocket.localRotation = localRotation;
         }
-        float scale = Mathf.Max(0.0001f, _rightHand.lossyScale.x);
+        float scale = Mathf.Max(0.0001f, hand.lossyScale.x);
         _attackSocket.localScale = Vector3.one / scale;
     }
 
@@ -1164,7 +1353,7 @@ public class NpcAnimationDriver : MonoBehaviour
         }
         _exhaleSent = false;
 
-        if (!IsSmoking || IsOffering || state.shortNameHash != _smokeHoldHash || _animator.IsInTransition(_upperLayer))
+        if (!IsSmoking || IsOffering || _talking || state.shortNameHash != _smokeHoldHash || _animator.IsInTransition(_upperLayer))
         {
             return;
         }

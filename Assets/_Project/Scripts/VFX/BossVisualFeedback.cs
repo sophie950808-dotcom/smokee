@@ -15,6 +15,8 @@ public class BossVisualFeedback : MonoBehaviour
     [SerializeField] private float _hitFlashDuration = 0.18f;
 
     [Header("地面投影光圈")]
+    [Tooltip("勾選 = 在 BOSS 正下方顯示投影光圈。2026-12-17 起預設不顯示")]
+    [SerializeField] private bool _showGroundRing = false;
     [SerializeField] private Color _groundRingColor = new Color(1f, 0.35f, 0.15f, 0.85f);
     [SerializeField] private Color _skyRingColor = new Color(0.35f, 0.65f, 1f, 0.55f);
     [SerializeField] private float _groundRingScale = 3.2f;
@@ -217,7 +219,8 @@ public class BossVisualFeedback : MonoBehaviour
         if (_groundRing == null || _controller == null) return;
 
         BossState state = _controller.State;
-        bool visible = state == BossState.Ground || state == BossState.Sky || state == BossState.Final;
+        // 【A 修改 B 的檔案，2026-12-17】依組長決定不顯示 BOSS 腳下的投影光圈（藍色、橘色都不顯示）
+        bool visible = _showGroundRing && (state == BossState.Ground || state == BossState.Sky || state == BossState.Final);
         if (_groundRing.activeSelf != visible)
         {
             _groundRing.SetActive(visible);

@@ -258,7 +258,7 @@ public class PlayerAnimationDriver : MonoBehaviour
         if (_handProps != null)
         {
             _handProps.SetHeldItem(held);
-            _handProps.SetHiddenByView(_playerController != null && _playerController.IsFirstPerson);
+            _handProps.SetHiddenByView(_playerController != null && _playerController.IsModelHidden);
         }
         // #4 玩家走路維持自然擺手，不啟用 LeftHandHold 舉手層
         SetLayerWeight(LeftHandLayer, 0f);
