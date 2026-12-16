@@ -29,8 +29,9 @@ public sealed class NarrationUI : CModalUI
         if(lines==null || lines.Count==0){callback?.Invoke();return;}
         _lines=new string[lines.Count];for(int i=0;i<lines.Count;i++)_lines[i]=lines[i];
         _index=0;_seconds=Mathf.Max(0,seconds);_elapsed=0;_finished=callback;
-        Open("Narration"); _text.rectTransform.anchoredPosition=style==NarrationStyle.FullScreen?Vector2.zero:new Vector2(0,-360);
-        _panel.GetComponent<Image>().color=style==NarrationStyle.FullScreen?new Color(.03f,.04f,.05f,.96f):new Color(0,0,0,.20f);
+        Open("Narration"); _text.rectTransform.sizeDelta=style==NarrationStyle.FullScreen?new Vector2(1420,260):new Vector2(1420,120); _text.rectTransform.anchoredPosition=style==NarrationStyle.FullScreen?Vector2.zero:new Vector2(0,-360);
+        _panel.GetComponent<Image>().color=style==NarrationStyle.FullScreen?UArtTheme.Paper:Color.clear;
+        var plate=_text.GetComponent<UArtTextPlate>();if(!plate)plate=_text.gameObject.AddComponent<UArtTextPlate>();plate.SetVisible(style!=NarrationStyle.FullScreen);if(style!=NarrationStyle.FullScreen)plate.Refresh();
         Display();
     }
     private void Display(){_text.text=_lines[_index];_elapsed=0;ShownFrame=Time.frameCount;}

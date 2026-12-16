@@ -44,7 +44,7 @@ public sealed class HotbarUI : MonoBehaviour
             var border = CUIBuilder.Image(_bar, "SelectBorder" + (i + 1), new Vector2(204, 154), new Vector2(x, 12), new Color(1f, 0.85f, 0.25f, 0f));
             _selectBorders[i] = border;
 
-            var frame = CUIBuilder.Image(border.transform, "Slot" + (i + 1), new Vector2(190, 140), Vector2.zero, new Color(.1f, .17f, .18f, .95f));
+            var frame = CUIBuilder.Image(border.transform, "Slot" + (i + 1), new Vector2(190, 140), Vector2.zero, UArtTheme.Paper);
             _frames[i] = frame;
             _icons[i] = CUIBuilder.Image(frame.transform, "Icon", new Vector2(66, 66), new Vector2(0, 14), Color.white);
             _badges[i] = CUIBuilder.Text(frame.transform, "SelectedBadge", new Vector2(120, 32), new Vector2(-34, 48), "", 20, Font);
@@ -57,7 +57,8 @@ public sealed class HotbarUI : MonoBehaviour
 
         _cooldown = CUIBuilder.Image(_frames[2].transform, "Cooldown", new Vector2(190, 140), Vector2.zero, new Color(0, 0, 0, .58f));
         _cooldown.type = Image.Type.Filled;
-        _cooldown.fillMethod = Image.FillMethod.Vertical;
+        _cooldown.fillMethod = Image.FillMethod.Radial360;
+        _cooldown.sprite=UArtTheme.Art("ring");
         _cooldown.fillOrigin = 0;
         _cooldown.fillAmount = 0;
 
@@ -183,13 +184,13 @@ public sealed class HotbarUI : MonoBehaviour
             bool glow = count > 0 && ((i == 0 && hp && hp.MaxHp > 0 && hp.CurrentHp / hp.MaxHp < LowHpRatio)
                 || (i == 1 && effects && effects.NearbySmokeZoneCount > 0) || _flash[i] > 0);
             _frames[i].color = glow
-                ? Color.Lerp(new Color(.1f, .27f, .19f), new Color(.25f, .8f, .45f), .5f + .5f * Mathf.Sin(Time.unscaledTime * 6))
+                ? Color.Lerp(UArtTheme.Paper, UArtTheme.Olive, .5f + .5f * Mathf.Sin(Time.unscaledTime * 6))
                 : isSelected
-                    ? new Color(.16f, .26f, .30f, .98f)
-                    : new Color(.1f, .17f, .18f, .95f);
+                    ? UArtTheme.Orange
+                    : UArtTheme.Paper;
 
             // 明顯選中亮框與微微放大
-            _selectBorders[i].color = isSelected ? new Color(1f, 0.85f, 0.25f, 1f) : new Color(1f, 0.85f, 0.25f, 0f);
+            _selectBorders[i].color = isSelected ? UArtTheme.Orange : Color.clear;
             _selectBorders[i].rectTransform.localScale = isSelected ? Vector3.one * 1.08f : Vector3.one;
             _badges[i].text = isSelected ? "▶ 選中" : "";
         }

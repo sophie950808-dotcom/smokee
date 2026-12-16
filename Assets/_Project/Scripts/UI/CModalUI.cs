@@ -26,6 +26,8 @@ public abstract class CModalUI : MonoBehaviour
             RectTransform canvas = CUIBuilder.Canvas(transform, title + "Canvas", order);
             _panel = CUIBuilder.Image(canvas, title, new Vector2(1920,1080), Vector2.zero, new Color(.035f,.06f,.065f,.96f)).rectTransform;
         }
+        if(title=="Choice")
+        { _panel.sizeDelta=new Vector2(1320,720);var image=_panel.GetComponent<Image>();if(image){image.sprite=UArtTheme.Art("panel");image.type=Image.Type.Sliced;image.color=Color.white;} }
         Group = _panel.GetComponent<CanvasGroup>(); if (!Group) Group = _panel.gameObject.AddComponent<CanvasGroup>();
         _panel.gameObject.SetActive(false);
     }

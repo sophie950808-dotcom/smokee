@@ -52,8 +52,22 @@ public class MiniMap : MonoBehaviour
 
     private void Awake()
     {
+        ApplyRoundStyle();
         if (_canvas) _baseSortOrder = _canvas.sortingOrder;
         if (_markerTemplate) _markerTemplate.gameObject.SetActive(false);
+    }
+    private bool CircleContains(RectTransform rect,Vector2 screen){if(!RectTransformUtility.ScreenPointToLocalPointInRectangle(rect,screen,EventCamera,out Vector2 local))return false;Vector2 center=rect.rect.center;return new Vector2((local.x-center.x)/(rect.rect.width*.5f),(local.y-center.y)/(rect.rect.height*.5f)).sqrMagnitude<=1;}
+    /// <summary>圓形平面地圖；保留原本標記、Tab 放大及滑鼠移入操作。</summary>
+    public void ApplyRoundStyle()
+    {
+        _compactSize=new Vector2(300,300);_expandedSize=new Vector2(680,680);if(!_panel||!_plot)return;
+        var image=_panel.GetComponent<Image>();if(image){image.sprite=UArtTheme.Art("map-circle");image.type=Image.Type.Simple;image.color=Color.white;}
+        _plot.anchorMin=Vector2.zero;_plot.anchorMax=Vector2.one;_plot.offsetMin=new Vector2(14,14);_plot.offsetMax=new Vector2(-14,-14);var area=_plot.GetComponent<Image>();if(!area)area=_plot.gameObject.AddComponent<Image>();area.sprite=UArtTheme.Art("circle-mask");area.color=Color.white;area.raycastTarget=false;var mask=_plot.GetComponent<Mask>();if(!mask)mask=_plot.gameObject.AddComponent<Mask>();mask.showMaskGraphic=false;
+        foreach(Image child in _panel.GetComponentsInChildren<Image>(true))if(child!=image&&child!=area&&child.transform!=_playerMarker&&!child.transform.IsChildOf(_plot))child.enabled=false;
+        foreach(TMP_Text label in _panel.GetComponentsInChildren<TMP_Text>(true))if(label.name=="Title")label.gameObject.SetActive(false);
+        foreach(Transform child in _plot)if(child.name.StartsWith("Grid"))child.gameObject.SetActive(false);
+        if(_playerMarker){var arrow=_playerMarker.GetComponent<Image>();if(!arrow)arrow=_playerMarker.gameObject.AddComponent<Image>();arrow.sprite=UArtTheme.Art("player");arrow.color=Color.white;foreach(var label in _playerMarker.GetComponentsInChildren<TMP_Text>(true))label.enabled=false;}
+        SetExpanded(_expanded);
     }
     private void Update()
     {
@@ -67,8 +81,8 @@ public class MiniMap : MonoBehaviour
         if (Mouse.current != null && Cursor.lockState != CursorLockMode.Locked)
         {
             Vector2 pointer = Mouse.current.position.ReadValue();
-            hover = RectTransformUtility.RectangleContainsScreenPoint(_compactHitArea, pointer, EventCamera)
-                || (_expanded && RectTransformUtility.RectangleContainsScreenPoint(_panel, pointer, EventCamera));
+            hover = CircleContains(_compactHitArea,pointer)
+                || (_expanded && CircleContains(_panel,pointer));
         }
         bool tab = Keyboard.current != null && Keyboard.current.tabKey.isPressed;
         SetExpanded(tab || hover);
@@ -110,7 +124,7 @@ public class MiniMap : MonoBehaviour
         _seen.Clear();
         if (_player)
         {
-            if (_playerMarker) _playerMarker.anchoredPosition = Vector2.zero;
+            if (_playerMarker) { _playerMarker.anchoredPosition=Vector2.zero; var art=_playerMarker.GetComponent<Image>(); if(art){art.sprite=UArtTheme.Art("player");art.color=Color.white;} }
             if (_northMarker)
             {
                 Vector3 north = Quaternion.Euler(0, -_player.eulerAngles.y, 0) * Vector3.forward;
@@ -152,12 +166,12 @@ public class MiniMap : MonoBehaviour
             _markers.Add(id, marker);
         }
         Vector2 point = Project(position);
-        bool inRange = Mathf.Abs(point.x) <= 1 && Mathf.Abs(point.y) <= 1;
+        bool inRange = point.sqrMagnitude <= 1;
         marker.Rect.gameObject.SetActive(inRange);
         marker.Rect.anchoredPosition = Vector2.Scale(point, HalfPlot);
         marker.Rect.localRotation = Quaternion.identity;
-        if (marker.Image) marker.Image.color = color;
-        if (marker.Label) marker.Label.text = label;
+        if (marker.Image) { marker.Image.sprite=UArtTheme.Art(kind=="Monster"?"monster":kind=="Room"?"room":kind=="Chest"?"chest":label=="n"?"snuffed":"smoker"); marker.Image.color=Color.white; marker.Image.preserveAspect=true; }
+        if (marker.Label) { marker.Label.text=label; marker.Label.enabled=!marker.Image||!marker.Image.sprite; }
         if (_playerMarker) _playerMarker.SetAsLastSibling();
     }
     private void OnDisable()

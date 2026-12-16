@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   Type: 1
   DisplayName: "\u5C3C\u53E4\u4E01\u8CBC\u7247"
-  Icon: {fileID: 0}
+  Icon: {fileID: 21300000, guid: 0f473c1a89c2d4983b25489c598afc3d, type: 3}
   InfoText: "\u7B2C\u4E09\u968E\u6BB5\u4F7F\u7528\uFF1A\u56DE\u5FA9 30 HP\uFF1B\u6EFF\u8840\u6642\u4E0D\u6D88\u8017\u3002"
   AcquiredTitle: "\u7372\u5F97\u65B0\u9053\u5177\uFF01\u5C3C\u53E4\u4E01\u8CBC\u7247
     \xD7 1"
