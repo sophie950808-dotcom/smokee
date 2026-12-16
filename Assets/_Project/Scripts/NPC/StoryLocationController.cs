@@ -103,6 +103,26 @@ public class StoryLocationController : MonoBehaviour, IInteractable
                 markerB.Id = "Story2_Friends";
             }
         }
+
+        // 【A 經使用者授權修改 B 的檔案，2026-12-15】故事二：兩位朋友一開始轉向玩家（換成角色模型後，場景預設的朝北看起來很怪）
+        if (oneBasedStoryIndex == 2)
+        {
+            PlayerController pc = FindFirstObjectByType<PlayerController>();
+            if (pc != null)
+            {
+                FaceTowards(smokerNPC, pc.transform.position);
+                FaceTowards(secondaryNPC, pc.transform.position);
+            }
+        }
+    }
+
+    /// <summary>讓 NPC 只在水平方向轉向 target（不會前傾後仰）。</summary>
+    private static void FaceTowards(Transform npc, Vector3 target)
+    {
+        if (npc == null) return;
+        Vector3 face = target - npc.position;
+        face.y = 0f;
+        if (face.sqrMagnitude > 0.001f) npc.rotation = Quaternion.LookRotation(face);
     }
 
     /// <summary>B20／B21 步驟序列用：返回街道時關閉範圍限制並隱藏吸菸者。</summary>

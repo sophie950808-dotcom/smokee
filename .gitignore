@@ -112,3 +112,6 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# A：V 淨化特效截圖工具的輸出（不提交）
+/VfxCaptures/

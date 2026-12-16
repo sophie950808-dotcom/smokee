@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7612781b09a21648a6a43cfb505ea83, type: 3}
+  m_Name: PurifyFxPalette
+  m_EditorClassIdentifier: 
+  _core: {r: 1, g: 1, b: 1, a: 1}
+  _mint: {r: 0.78, g: 1, b: 0.9, a: 1}
+  _cyan: {r: 0.75, g: 0.96, b: 1, a: 1}
+  _mist: {r: 0.93, g: 0.99, b: 1, a: 1}
+  _edgeGlow: {r: 0.55, g: 1, b: 0.72, a: 1}

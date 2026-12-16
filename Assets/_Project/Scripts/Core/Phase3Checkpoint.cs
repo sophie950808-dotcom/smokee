@@ -85,6 +85,25 @@ public class Phase3Snapshot
 }
 
 /// <summary>
+/// （A30）開發者跳關的目的地。重新載入場景後由 PhaseManager 依這個值套用狀態。
+/// </summary>
+public enum DevJumpTarget
+{
+    /// <summary>沒有開發者跳關（一般重新挑戰或正常開始）。</summary>
+    None,
+    /// <summary>故事一開始前（第二階段，淨化 200）。</summary>
+    Story1,
+    /// <summary>故事二開始前（淨化 350、貼片 1）。</summary>
+    Story2,
+    /// <summary>故事三開始前（淨化 500、貼片 1、口嚼錠 1）。</summary>
+    Story3,
+    /// <summary>寶箱前（淨化 600、三段故事完成、有藏寶圖、貼片 1、口嚼錠 1）。</summary>
+    TreasureChest,
+    /// <summary>第三階段（A19 的起點流程與快照）。</summary>
+    Phase3
+}
+
+/// <summary>
 /// 第三階段起點：保存快照，讓「從第三階段重新挑戰」（A19）和「開發者跳到第三階段」（F4）共用同一個起點流程。
 /// 這是 static 類別，重新載入場景後資料還在；回到主選單、重新開始一整局、每次按 Play 時清除。
 /// 規則（GDD 10.3、DECISIONS）：
@@ -95,6 +114,8 @@ public class Phase3Snapshot
 /// 規格見 docs/INTERFACES.md「第三階段起點」。
 /// 【A11】快照的存取已完成。【A19 完成】重新挑戰：RequestRetry → 重新載入 → PhaseManager 套用起點 → ConsumePendingRetry；
 /// 開發者一開場就跳（RequestDevStart）走同一條路。
+/// 【A30 完成】開發者跳關（故事一／二／三前、寶箱前、第三階段）都改成重新載入場景：RequestDevJump／RequestDevStart → 重新載入
+/// → PhaseManager 依 PendingDevJump 套用狀態。IsRetryPending 的意思放寬為「下一次載入要跳過序章與開場」。
 /// </summary>
 public static class Phase3Checkpoint
 {
@@ -110,7 +131,8 @@ public static class Phase3Checkpoint
     public static Phase3Snapshot Snapshot => _snapshot != null ? _snapshot.Clone() : null;
 
     /// <summary>
-    /// 下一次載入 GameScene 時，是否要直接從第三階段起點開始（跳過開場、教學、第一、二階段）。
+    /// 下一次載入 GameScene 時，是否要**跳過序章與開場**、由 A 直接套用起點：
+    /// 從第三階段重新挑戰（A19），或開發者跳關（A30：故事一／二／三前、寶箱前、第三階段，見 PendingDevJump）。
     /// 【A19】B 的開場演出、C 的開場對話框看到 true 就不要播放／顯示。
     /// </summary>
     public static bool IsRetryPending => _isRetryPending;
@@ -166,6 +188,12 @@ public static class Phase3Checkpoint
     public static bool IsPendingDevStart => _isRetryPending && _isPendingDevStart;
 
     private static bool _isPendingDevStart;
+    private static DevJumpTarget _pendingDevJump = DevJumpTarget.None;
+
+    /// <summary>
+    /// （A30）這次待處理的開發者跳關要跳到哪裡。沒有待處理、或待處理的是真正的重新挑戰時 None。
+    /// </summary>
+    public static DevJumpTarget PendingDevJump => _isRetryPending && _isPendingDevStart ? _pendingDevJump : DevJumpTarget.None;
 
     /// <summary>
     /// 【只給 GameManager（A19）】要求下次載入場景時從第三階段起點開始，並記下要接續的用時、重新挑戰次數 +1。
@@ -181,6 +209,7 @@ public static class Phase3Checkpoint
 
         _isRetryPending = true;
         _isPendingDevStart = false;
+        _pendingDevJump = DevJumpTarget.None;
         _carriedElapsedTime = Mathf.Max(0f, elapsedAtFailure);
         _retryCount++;
         Debug.Log("[Phase3Checkpoint] 要求從第三階段重新挑戰（第 " + _retryCount + " 次），接續用時 "
@@ -194,15 +223,50 @@ public static class Phase3Checkpoint
     /// </summary>
     public static void RequestDevStart()
     {
+        RequestDevStart(0f, null);
+    }
+
+    /// <summary>
+    /// 【只給 GameManager 的開發者跳關（A30）】跳到第三階段（重新載入）。
+    /// 已經有第一次進入的快照就用它；沒有時用 fallbackSnapshot（第一、二階段中跳：當下的 HP 與道具），
+    /// fallbackSnapshot 也是 null 時用預設快照。carriedElapsedTime = 重新載入後接續的用時（開場中跳傳 0）。不算重新挑戰次數。
+    /// </summary>
+    public static void RequestDevStart(float carriedElapsedTime, Phase3Snapshot fallbackSnapshot)
+    {
         if (_snapshot == null)
         {
-            _snapshot = CreateDefault();
-            Debug.Log("[Phase3Checkpoint] 開發者跳到第三階段：使用預設快照：" + _snapshot);
+            _snapshot = fallbackSnapshot != null ? fallbackSnapshot.Clone() : CreateDefault();
+            Debug.Log("[Phase3Checkpoint] 開發者跳到第三階段：存下快照：" + _snapshot);
         }
 
         _isRetryPending = true;
         _isPendingDevStart = true;
-        _carriedElapsedTime = 0f;
+        _pendingDevJump = DevJumpTarget.Phase3;
+        _carriedElapsedTime = Mathf.Max(0f, carriedElapsedTime);
+    }
+
+    /// <summary>
+    /// 【只給 GameManager 的開發者跳關（A30）】跳到故事一／二／三開始前、或寶箱前（重新載入）。
+    /// 等於開始新的一局：清掉舊的第三階段快照與重新挑戰次數。carriedElapsedTime = 重新載入後接續的用時。
+    /// target 不是 Story1～3、TreasureChest 時不設定，回傳 false。
+    /// </summary>
+    public static bool RequestDevJump(DevJumpTarget target, float carriedElapsedTime)
+    {
+        if (target != DevJumpTarget.Story1 && target != DevJumpTarget.Story2
+            && target != DevJumpTarget.Story3 && target != DevJumpTarget.TreasureChest)
+        {
+            Debug.LogWarning("[Phase3Checkpoint] RequestDevJump 只接受故事一～三、寶箱（收到 " + target + "）。第三階段請用 RequestDevStart。");
+            return false;
+        }
+
+        _snapshot = null;
+        _retryCount = 0;
+        _isRetryPending = true;
+        _isPendingDevStart = true;
+        _pendingDevJump = target;
+        _carriedElapsedTime = Mathf.Max(0f, carriedElapsedTime);
+        Debug.Log("[Phase3Checkpoint] 開發者跳關：" + target + "，接續用時 " + _carriedElapsedTime.ToString("F1") + " 秒（已清掉舊的第三階段快照）。");
+        return true;
     }
 
     /// <summary>
@@ -213,6 +277,7 @@ public static class Phase3Checkpoint
     {
         _isRetryPending = false;
         _isPendingDevStart = false;
+        _pendingDevJump = DevJumpTarget.None;
     }
 
     /// <summary>清除快照與重新挑戰的資料（回到主選單、重新開始一整局時由 GameManager 呼叫）。</summary>
@@ -221,6 +286,7 @@ public static class Phase3Checkpoint
         _snapshot = null;
         _isRetryPending = false;
         _isPendingDevStart = false;
+        _pendingDevJump = DevJumpTarget.None;
         _carriedElapsedTime = 0f;
         _retryCount = 0;
     }

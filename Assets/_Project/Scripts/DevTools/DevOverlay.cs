@@ -17,6 +17,7 @@ using UnityEngine.InputSystem;
 /// （I4）`_showCollapsedHint` 取消勾選時，隱藏狀態連小框都不顯示。
 /// （A26）道具區：三種道具數量、能不能用、噴霧冷卻、口嚼錠範圍內煙霧區數量、HP 比例、數字鍵是否接上背包。
 /// 找不到 PlayerHealth／ExposureSystem／PhaseManager／PlayerInteractor／PlayerEffects 時該欄顯示 N/A。
+/// （A30）按鍵說明拆到左下角獨立的框，按 F12 顯示／隱藏（不受 ` 影響）。正式版要先 Ctrl+Shift+F12 解鎖才會顯示。
 /// </summary>
 public class DevOverlay : MonoBehaviour
 {
@@ -29,7 +30,15 @@ public class DevOverlay : MonoBehaviour
     [Tooltip("（I4）面板隱藏時，是否在右上角留一個小框（提示按 ` 打開，並顯示任務與提示）。展示用的 GameScene 取消勾選，畫面就完全乾淨")]
     [SerializeField] private bool _showCollapsedHint = true;
 
+    [Tooltip("（A30）按 Play 時按鍵說明是否直接顯示（遊戲中按 F12 切換）")]
+    [SerializeField] private bool _startHelpVisible = false;
+
+    [Tooltip("（A30）按鍵說明的文字大小")]
+    [SerializeField] private int _helpFontSize = 14;
+
     private bool _isVisible;
+    private bool _isHelpVisible;
+    private GUIStyle _helpStyle;
 
     private PlayerHealth _playerHealth;
     private ExposureSystem _exposureSystem;
@@ -64,15 +73,52 @@ public class DevOverlay : MonoBehaviour
     private void Awake()
     {
         _isVisible = _startVisible;
+        _isHelpVisible = _startHelpVisible;
     }
 
     private void Update()
     {
         Keyboard keyboard = Keyboard.current;
-        if (keyboard != null && keyboard.backquoteKey.wasPressedThisFrame)
+        if (keyboard == null)
+        {
+            return;
+        }
+        if (keyboard.backquoteKey.wasPressedThisFrame)
         {
             _isVisible = !_isVisible;
         }
+
+        // A30：F12 開關按鍵說明（Ctrl+Shift+F12 是正式版解鎖，不切換）
+        bool ctrlHeld = keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed;
+        if (keyboard.f12Key.wasPressedThisFrame && !ctrlHeld
+            && GameManager.Instance != null && GameManager.Instance.DevMode)
+        {
+            _isHelpVisible = !_isHelpVisible;
+        }
+    }
+
+    /// <summary>A30：左下角的按鍵說明框（F12 開關，和狀態面板分開，避免太長超出畫面）。</summary>
+    private void DrawHelp()
+    {
+        if (!_isHelpVisible)
+        {
+            return;
+        }
+        if (_helpStyle == null)
+        {
+            _helpStyle = new GUIStyle(GUI.skin.box)
+            {
+                fontSize = _helpFontSize,
+                alignment = TextAnchor.UpperLeft,
+                padding = new RectOffset(10, 10, 8, 8),
+            };
+            _helpStyle.normal.textColor = Color.white;
+        }
+
+        GUIContent content = new GUIContent("[DEV 按鍵說明]（F12 隱藏）\n" + DevHotkeys.HelpText);
+        Vector2 size = _helpStyle.CalcSize(content);
+        float y = Mathf.Max(10f, Screen.height - size.y - 10f);
+        GUI.Box(new Rect(10f, y, size.x, size.y), content, _helpStyle);
     }
 
     private void Start()
@@ -103,13 +149,15 @@ public class DevOverlay : MonoBehaviour
             _style.normal.textColor = Color.white;
         }
 
+        DrawHelp();
+
         if (!_isVisible)
         {
             if (!_showCollapsedHint)
             {
                 return; // I4：完全隱藏，按 ` 才出現
             }
-            string collapsed = "[DEV] 按 ` 顯示面板";
+            string collapsed = "[DEV] 按 ` 顯示面板　F12 按鍵說明";
             if (!string.IsNullOrEmpty(TaskHint.CurrentTask))
             {
                 collapsed += "\n任務：" + TaskHint.CurrentTask;
@@ -172,7 +220,7 @@ public class DevOverlay : MonoBehaviour
             GetHintText() +
             GetResultText(gameManager) +
             "──────────\n" +
-            DevHotkeys.HelpText;
+            "按鍵說明：F12（左下角）" + (GameManager.IsDevUnlocked ? "　正式版已解鎖" : "");
 
         GUIContent content = new GUIContent(text);
         Vector2 size = _style.CalcSize(content);

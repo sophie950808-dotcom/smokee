@@ -457,6 +457,7 @@ public class OpeningSequence : MonoBehaviour
         Debug.Log("[開場演出] 車庫門正在升起...");
         if (garageDoor != null)
         {
+            StoryAudioPlayer.Instance?.PlayGarageDoor();
             Vector3 startPos = garageDoor.position;
             Vector3 targetPos = startPos + Vector3.up * doorOpenHeight;
             float elapsed = 0f;
@@ -528,7 +529,11 @@ public class OpeningSequence : MonoBehaviour
         }
         yield return new WaitForSeconds(0.35f);
 
+        StoryAudioPlayer.Instance?.PlayCough();
         Debug.Log($"[接受路線] 路人【{profile.roleName}】聞到二手菸狂咳，衝過來！", this);
+
+        // ANI07–09（A 代改）：路人有模型與動手動畫時，依動作決定停在多遠（小朋友丟棒棒糖會停在比較遠的地方）
+        float attackDistance = NpcAnimationDriver.GetAttackDistance(activePasserby, _attackDistance);
 
         // 路人跑向玩家
         Vector3 npcStart = activePasserby.position;
@@ -537,7 +542,7 @@ public class OpeningSequence : MonoBehaviour
         {
             Vector3 direction = player.position - activePasserby.position;
             direction.y = 0f;
-            if (direction.magnitude <= _attackDistance) break;
+            if (direction.magnitude <= attackDistance) break;
             activePasserby.rotation = Quaternion.LookRotation(direction);
             Vector3 target = new Vector3(player.position.x, npcStart.y, player.position.z);
             Vector3 next = Vector3.MoveTowards(activePasserby.position, target,
@@ -553,9 +558,22 @@ public class OpeningSequence : MonoBehaviour
         if (toPlayer.sqrMagnitude > 0.001f) activePasserby.rotation = Quaternion.LookRotation(toPlayer);
 
         // 動手教訓玩家（拐杖／棒棒糖／衣架／揮拳）
+        // ANI07–09（A 代改）：路人有模型與動手動畫時，播揮拐杖／丟棒棒糖／揮衣架，等到命中（棒棒糖打到玩家）再往下；
+        // 沒有時照原本的做法，把道具往前推過去。
         Vector3 handRest = Vector3.zero;
         Vector3 handHit = Vector3.zero;
-        if (activeHand != null)
+        bool hitByAnimation = false;
+        bool usedAttackAnimation = NpcAnimationDriver.TryPlayAttack(activePasserby, player, () => hitByAnimation = true);
+        if (usedAttackAnimation)
+        {
+            float waited = 0f;
+            while (!hitByAnimation && waited < 5f)
+            {
+                waited += Time.deltaTime;
+                yield return null;
+            }
+        }
+        else if (activeHand != null)
         {
             activeHand.gameObject.SetActive(true);
             handRest = activeHand.localPosition;
@@ -582,7 +600,7 @@ public class OpeningSequence : MonoBehaviour
                 player.rotation = Quaternion.Slerp(startRotation, startRotation * Quaternion.Euler(-85f, 0f, 0f), fraction);
                 player.position = startPosition + Vector3.up * (0.4f * fraction);
             }
-            if (activeHand != null) activeHand.localPosition = Vector3.Lerp(handHit, handRest, fraction);
+            if (activeHand != null && !usedAttackAnimation) activeHand.localPosition = Vector3.Lerp(handHit, handRest, fraction);
             yield return null;
         }
         if (!playedFaintAnimation)

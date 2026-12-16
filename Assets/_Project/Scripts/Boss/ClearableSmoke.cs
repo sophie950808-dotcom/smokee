@@ -19,6 +19,12 @@ public static class ClearableSmoke
     /// <summary>口嚼錠清除時觸發（就算範圍內一個都沒有也會觸發）。參數：中心、半徑。B 播清除特效。</summary>
     public static event Action<Vector3, float> OnCleared;
 
+    /// <summary>
+    /// （V13）ClearInRadius 每清掉一個煙霧區就觸發一次（在 OnCleared 之前）。參數：被清掉的煙霧區位置（SmokePosition）。
+    /// A 的 PurifyFxSpawner 用來在每個被清掉的位置冒出白色光點。
+    /// </summary>
+    public static event Action<Vector3> OnSmokeCleared;
+
     /// <summary>登記一個可清除的煙霧（重複登記會被忽略）。</summary>
     public static void Register(IClearableSmoke smoke)
     {
@@ -61,8 +67,10 @@ public static class ClearableSmoke
         // 先收集再清除：ClearSmoke 裡會 Unregister，不能邊走訪邊改清單
         foreach (IClearableSmoke smoke in _toClear)
         {
+            Vector3 position = smoke.SmokePosition; // 清除前先記下位置（ClearSmoke 後物件可能已被刪除）
             _all.Remove(smoke);
             smoke.ClearSmoke();
+            OnSmokeCleared?.Invoke(position);
         }
 
         int count = _toClear.Count;
@@ -105,5 +113,6 @@ public static class ClearableSmoke
         _all.Clear();
         _toClear.Clear();
         OnCleared = null;
+        OnSmokeCleared = null;
     }
 }

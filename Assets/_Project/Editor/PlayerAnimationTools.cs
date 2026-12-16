@@ -957,4 +957,121 @@ public static class PlayerAnimationTools
         }
         return prefab;
     }
+
+    // ───────────────────────────── 選單 6：Player.prefab 換上 P01（正式） ─────────────────────────────
+
+    private const string GameScenePath = "Assets/_Project/Scenes/GameScene.unity";
+
+    /// <summary>
+    /// 1. Player.prefab：放入 P01（腳底在原點、面向前方）、關掉膠囊外觀 Body 與 Nose（不刪除）、
+    ///    PlayerController 的身體 Renderer 換成模型的（第一人稱時藏起來）。Prefab 直接存檔。
+    /// 2. GameScene：Player 根物件被壓扁（Y 縮放不是 1）時，把模型反向縮放，讓模型維持原本比例。GameScene 不自動存檔。
+    /// 碰撞體（CharacterController）、攝影機高度都不動。
+    /// </summary>
+    [MenuItem("Tools/Smokee/A - ANI 6. 玩家 Prefab 換成 P01 模型（正式）")]
+    public static void PutP01IntoPlayerPrefab()
+    {
+        GameObject p01Prefab = AssetDatabase.LoadAssetAtPath<GameObject>(P01PrefabPath);
+        if (p01Prefab == null)
+        {
+            EditorUtility.DisplayDialog("ANI 6", "找不到 P01 外觀 Prefab：" + P01PrefabPath, "好");
+            return;
+        }
+        if (!EditorUtility.DisplayDialog("ANI 6",
+                "會做這些事：\n" +
+                "1. Player.prefab 放入 P01 模型、關掉膠囊外觀（Body、Nose），Prefab 直接存檔\n" +
+                "2. 打開 GameScene，玩家被壓扁的話把模型補回原本比例（不自動存檔，請按 Ctrl + S）\n\n" +
+                "⚠ 之前用選單 ANI 5 在測試場景放過 P01 的，那個場景會有兩個模型，請刪掉場景裡多的那個。",
+                "開始", "取消"))
+        {
+            return;
+        }
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+        {
+            return;
+        }
+
+        StringBuilder report = new StringBuilder("【ANI 6. 玩家 Prefab 換成 P01】\n");
+
+        // 1. Player.prefab
+        GameObject root = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
+        try
+        {
+            if (root.GetComponent<PlayerAnimationDriver>() == null || root.GetComponent<PlayerHandProps>() == null)
+            {
+                report.AppendLine("⚠ Player.prefab 還沒有動畫元件，請先執行 ANI 4。");
+                EditorUtility.DisplayDialog("ANI 6", report.ToString(), "好");
+                return;
+            }
+            Transform existing = root.transform.Find(p01Prefab.name);
+            if (existing != null)
+            {
+                report.AppendLine("略過：Player.prefab 已經有 " + p01Prefab.name);
+            }
+            else
+            {
+                GameObject visual = (GameObject)PrefabUtility.InstantiatePrefab(p01Prefab, root.transform);
+                visual.transform.localPosition = Vector3.zero; // Player 的原點就是腳底（CharacterController 中心 y = 1、高 2）
+                visual.transform.localRotation = Quaternion.identity;
+                visual.transform.localScale = Vector3.one;
+
+                foreach (string oldName in new[] { "Body", "Nose" })
+                {
+                    Transform old = root.transform.Find(oldName);
+                    if (old != null) old.gameObject.SetActive(false);
+                }
+
+                PlayerController controller = root.GetComponent<PlayerController>();
+                if (controller != null)
+                {
+                    Renderer[] renderers = visual.GetComponentsInChildren<Renderer>(true);
+                    SerializedObject so = new SerializedObject(controller);
+                    SerializedProperty bodyRenderers = so.FindProperty("_bodyRenderers");
+                    bodyRenderers.arraySize = renderers.Length;
+                    for (int i = 0; i < renderers.Length; i++)
+                    {
+                        bodyRenderers.GetArrayElementAtIndex(i).objectReferenceValue = renderers[i];
+                    }
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                }
+                PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
+                report.AppendLine("完成：Player.prefab 放入 " + p01Prefab.name + "，膠囊外觀已關掉");
+            }
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(root);
+        }
+
+        // 2. GameScene：補回被壓扁的比例
+        if (EditorSceneManager.GetActiveScene().path != GameScenePath)
+        {
+            EditorSceneManager.OpenScene(GameScenePath, OpenSceneMode.Single);
+        }
+        PlayerController scenePlayer = Object.FindFirstObjectByType<PlayerController>(FindObjectsInactive.Include);
+        Transform sceneVisual = scenePlayer != null ? scenePlayer.transform.Find(p01Prefab.name) : null;
+        if (sceneVisual == null)
+        {
+            report.AppendLine("⚠ GameScene 找不到 Player 或 Player 底下的 " + p01Prefab.name);
+        }
+        else
+        {
+            Vector3 s = scenePlayer.transform.lossyScale;
+            if (Mathf.Abs(s.x - 1f) < 0.001f && Mathf.Abs(s.y - 1f) < 0.001f && Mathf.Abs(s.z - 1f) < 0.001f)
+            {
+                report.AppendLine("GameScene 的 Player 沒有縮放，模型不用調整");
+            }
+            else
+            {
+                Undo.RecordObject(sceneVisual, "補回玩家模型比例");
+                sceneVisual.localScale = new Vector3(1f / s.x, 1f / s.y, 1f / s.z);
+                EditorSceneManager.MarkSceneDirty(sceneVisual.gameObject.scene);
+                report.AppendLine($"GameScene 的 Player 縮放是 ({s.x:0.##}, {s.y:0.##}, {s.z:0.##})，模型已反向縮放回原本比例（還沒存檔，請按 Ctrl + S）");
+            }
+            Selection.activeGameObject = sceneVisual.gameObject;
+        }
+
+        Debug.Log(report.ToString());
+        EditorUtility.DisplayDialog("ANI 6 完成", report.ToString(), "好");
+    }
 }

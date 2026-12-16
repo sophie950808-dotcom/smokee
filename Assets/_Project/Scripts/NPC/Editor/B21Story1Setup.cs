@@ -13,7 +13,7 @@ public static class B21Story1Setup
     private const string FolderPath = "Assets/_Project/ScriptableObjects";
     private const string AssetPath = FolderPath + "/Story1_BoyAndDad.asset";
 
-    [MenuItem("Smokee/B21：建立故事一資料並接上 Director")]
+    [MenuItem("Smokee/B - 故事與整合/B21：建立故事一資料並接上 Director")]
     public static void CreateAndBindStory1()
     {
         if (!AssetDatabase.IsValidFolder(FolderPath))

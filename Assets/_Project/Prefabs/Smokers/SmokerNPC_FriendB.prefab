@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 4918662810258063326}
   - component: {fileID: 565319598782695825}
   - component: {fileID: 6836038914485329126}
+  - component: {fileID: 3732955020609660568}
   m_Layer: 0
   m_Name: SmokerNPC_FriendB
   m_TagString: Untagged
@@ -95,6 +96,71 @@ MonoBehaviour:
   _snuffAngle: 90
   _qteRequiredPresses: 8
   _qteDuration: 3.5
+  _wanderInBossFight: 1
+  _wanderRadius: 4
+  _wanderSpeed: 1.1
+  _wanderPauseRange: {x: 1, y: 3}
+  _wanderStopNearPlayer: 3
+--- !u!114 &3732955020609660568
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2605169787935507558}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6e643871cc6113846b822f7cba33ed74, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _animator: {fileID: 0}
+  _controller: {fileID: 9100000, guid: 1b20efe8dc6efdb4cb6eddb97f64b5a7, type: 2}
+  _cigarettePrefab: {fileID: 0}
+  _smokeOnStart: 0
+  _cigaretteVisibleOnStart: 1
+  _socketPosition: {x: 0, y: 0.07, z: 0.02}
+  _socketEuler: {x: 0, y: 0, z: 0}
+  _cigarettePosition: {x: 0, y: 0, z: 0}
+  _cigaretteEuler: {x: 0, y: 0, z: 0}
+  _offerCigaretteEuler: {x: 0, y: 0, z: 0}
+  _mouthOffset: {x: 0, y: 0.06, z: 0.11}
+  _puffIntervalRange: {x: 4, y: 8}
+  _smokeSpeedRange: {x: 0.9, y: 1.1}
+  _exhaleAtNormalizedTime: 0.95
+  _speedDampTime: 0.15
+  _teleportDistance: 2
+  _offerTurnSeconds: 0.35
+  _attackProp: {fileID: 0}
+  _attackKind: 0
+  _attackPropVisibleOnStart: 1
+  _attackTurnSeconds: 0.25
+  _cane:
+    Speed: 0.8
+    KeyTime: 0.43
+    AttackDistance: 1.1
+    PropPosition: {x: 0, y: 0, z: 0}
+    PropEuler: {x: 0, y: 0, z: 180}
+  _lollipop:
+    Speed: 1.1
+    KeyTime: 0.4
+    AttackDistance: 3
+    PropPosition: {x: 0, y: 0, z: 0}
+    PropEuler: {x: 0, y: 0, z: 0}
+  _hanger:
+    Speed: 1
+    KeyTime: 0.43
+    AttackDistance: 1
+    PropPosition: {x: 0, y: 0, z: 0}
+    PropEuler: {x: 0, y: 0, z: 0}
+  _impactShakeSeconds: 0.15
+  _impactShakeAmplitude: 0.05
+  _throwSpeed: 6
+  _throwArcHeight: 0.6
+  _throwAimHeight: 1.1
+  _throwSpinDegrees: 720
+  _bounceBackSpeed: 1.2
+  _bounceUpSpeed: 1.5
+  _groundLingerSeconds: 5
 --- !u!1001 &1218703913036289561
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -8,13 +8,20 @@ public sealed class ItemAcquiredUI : CModalUI
 {
     [Tooltip("三種道具的既有顯示資料。")]
     [SerializeField] private HealthItemData[] _items;
+    public static ItemAcquiredUI Instance { get; private set; }
     private TMP_Text _title,_body,_placeholder;
     private Image _icon;
     private readonly Queue<(ItemType,Action)> _queue=new Queue<(ItemType,Action)>();
     private Action _closed;
     private bool _stopping;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics() => Instance = null;
+
     private void Awake()
     {
+        if (Instance && Instance != this) { enabled = false; return; }
+        Instance = this;
         BuildPanel("ItemAcquired");_title=CUIBuilder.Text(_panel,"Title",new Vector2(1300,120),new Vector2(0,330),"",38,_font);
         _icon=CUIBuilder.Image(_panel,"ItemArt",new Vector2(170,170),new Vector2(0,155),Color.white);
         _placeholder=CUIBuilder.Text(_icon.transform,"Placeholder",new Vector2(165,165),Vector2.zero,"",28,_font);
@@ -22,7 +29,8 @@ public sealed class ItemAcquiredUI : CModalUI
         _body.alignment=TextAlignmentOptions.TopLeft;
         CUIBuilder.Button(_panel,"Close",new Vector2(320,80),new Vector2(0,-360),"收下道具",_font).onClick.AddListener(Close);
     }
-    private void OnEnable(){_stopping=false;ItemRewards.OnItemPresentRequested+=Present;}
+    private void OnDestroy() { if (Instance == this) Instance = null; }
+    private void OnEnable(){if(Instance&&Instance!=this)return;_stopping=false;ItemRewards.OnItemPresentRequested+=Present;}
     private void Present(ItemType type,Action callback)
     {
         if(IsShowing){_queue.Enqueue((type,callback));return;}
