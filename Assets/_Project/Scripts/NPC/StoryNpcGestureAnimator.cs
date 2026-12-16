@@ -13,6 +13,7 @@ public class StoryNpcGestureAnimator : MonoBehaviour
     private Vector3 _lastPos;
     private float _celebrateTimer;
     private float _seed;
+    private NpcAnimationDriver _driver;
 
     private void Awake()
     {
@@ -56,6 +57,14 @@ public class StoryNpcGestureAnimator : MonoBehaviour
             _celebrateTimer = Mathf.Max(0f, _celebrateTimer - dt);
             float bounce = Mathf.Abs(Mathf.Sin(_celebrateTimer * 14f)) * 0.14f;
             transform.localScale = new Vector3(_baseScale.x * (1f - bounce * 0.35f), _baseScale.y * (1f + bounce), _baseScale.z * (1f - bounce * 0.35f));
+            return;
+        }
+
+        // 【A 修改 B 的檔案，2026-12-17】換成角色模型、有 NpcAnimationDriver（待機／走路／講話動畫）時，不再用縮放假裝動作
+        if (_driver == null) _driver = GetComponent<NpcAnimationDriver>();
+        if (_driver != null && _driver.IsReady)
+        {
+            transform.localScale = _baseScale;
             return;
         }
 

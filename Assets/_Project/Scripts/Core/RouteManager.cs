@@ -18,8 +18,8 @@ public class RouteManager : MonoBehaviour
     public static RouteManager Instance { get; private set; }
 
     [Header("路線 A")]
-    [Tooltip("路線 A 開場演出結束後，等幾秒再重新載入場景（暫停中不會計時）")]
-    [SerializeField] private float _routeAReloadDelay = 1f;
+    [Tooltip("路線 A 開場演出結束後，等幾秒再重新載入場景（暫停中不會計時）。2026-12-17 縮短黑幕：改新欄位名，舊場景存的 1 秒不再生效")]
+    [SerializeField] private float _routeAReloadDelaySeconds = 0.3f;
 
     [Header("玩家引用（留空會自動在場景裡找）")]
     [Tooltip("玩家控制。場景開始時停用（讓玩家點開場對話框），路線 B 開場結束後恢復")]
@@ -197,9 +197,9 @@ public class RouteManager : MonoBehaviour
         _isReloading = true;
 
         // 用一般的 WaitForSeconds：暫停（timeScale = 0）時會停下來等
-        if (_routeAReloadDelay > 0f)
+        if (_routeAReloadDelaySeconds > 0f)
         {
-            yield return new WaitForSeconds(_routeAReloadDelay);
+            yield return new WaitForSeconds(_routeAReloadDelaySeconds);
         }
 
         Scene scene = SceneManager.GetActiveScene();

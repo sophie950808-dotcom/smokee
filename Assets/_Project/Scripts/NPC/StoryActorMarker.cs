@@ -73,13 +73,28 @@ public class StoryActorMarker : MonoBehaviour, IInteractable
         {
             float topY = GetTopHeight();
             float bob = Mathf.Sin(Time.time * Mathf.PI * 3f) * 0.08f;
-            _extraArrow.transform.position = new Vector3(transform.position.x, topY + 0.35f + bob, transform.position.z);
+            // 【A 修改 B 的檔案，2026-12-17】和 TargetMarker 一樣用頭部骨頭算頭頂、一樣的高度（0.15），所有人物的箭頭一樣高
+            _extraArrow.transform.position = new Vector3(transform.position.x, topY + 0.15f + bob, transform.position.z);
             _extraArrow.transform.Rotate(Vector3.up, 90f * Time.deltaTime, Space.World);
         }
     }
 
+    private Transform _headBone;
+    private bool _headSearched;
+
     private float GetTopHeight()
     {
+        // 【A 修改 B 的檔案，2026-12-17】人物優先用頭部骨頭（模型的包圍盒會因動畫、手上道具忽高忽低）
+        if (!_headSearched || (_headBone == null && Time.frameCount % 30 == 0))
+        {
+            _headSearched = true;
+            _headBone = TargetMarker.FindHeadBone(transform);
+        }
+        if (_headBone != null)
+        {
+            return TargetMarker.HeadTop(_headBone).y;
+        }
+
         float top = transform.position.y + 1.8f;
         Renderer[] renderers = GetComponentsInChildren<Renderer>();
         bool found = false;
@@ -98,8 +113,9 @@ public class StoryActorMarker : MonoBehaviour, IInteractable
         if (_arrowMesh == null)
         {
             _arrowMesh = new Mesh { name = "StoryInteractArrow" };
-            float r = 0.18f;
-            float h = 0.4f;
+            // 【A 修改 B 的檔案，2026-12-17】和 TargetMarker 一起縮小
+            float r = 0.125f;
+            float h = 0.28f;
             _arrowMesh.vertices = new[]
             {
                 new Vector3(0, 0, 0),

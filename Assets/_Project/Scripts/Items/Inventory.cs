@@ -57,7 +57,9 @@ public sealed class Inventory : MonoBehaviour
         BindHotkeys();
         if (!CanReadInput() || Mouse.current == null) return;
         float scroll = Mouse.current.scroll.ReadValue().y;
-        if (scroll != 0) SelectNext(scroll > 0 ? 1 : -1);
+        // 2026-12-17（A 修改）：第一、二階段滾輪改成縮放鏡頭，只有第三階段滾輪切換道具
+        bool phase3 = PhaseManager.Instance == null || PhaseManager.Instance.CurrentPhase == GamePhase.Phase3;
+        if (scroll != 0 && phase3) SelectNext(scroll > 0 ? 1 : -1);
         if (Mouse.current.rightButton.wasPressedThisFrame) TryUseSelected();
     }
 

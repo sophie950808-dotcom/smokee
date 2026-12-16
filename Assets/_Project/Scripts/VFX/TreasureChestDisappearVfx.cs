@@ -135,6 +135,7 @@ public class TreasureChestDisappearVfx : MonoBehaviour
         GameObject go = new GameObject("ChestOpenSparkles");
         go.transform.position = pos;
         ParticleSystem ps = go.AddComponent<ParticleSystem>();
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear); // 【A 修改，2026-12-17】新加的粒子會自動開始播放，先停下才能設定 duration（否則 Console 報錯）
         var main = ps.main;
         main.loop = false;
         main.duration = 1.2f;

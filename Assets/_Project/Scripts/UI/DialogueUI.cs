@@ -113,7 +113,18 @@ public sealed class DialogueUI : MonoBehaviour
             || Time.frameCount == _advancedFrame) return;
         // 唯一的輸入入口：不再同時訂閱 Button.onClick。（I3：只用滑鼠左鍵，空白鍵不翻頁）
         bool click = Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
-        if (click) Advance();
+        if (click) { Advance(); return; }
+        // 2026-12-17（A 修改）：滑鼠右鍵回到上一句（只在同一段對話內；對話中道具操作已鎖住，不會衝突）
+        bool back = Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame;
+        if (back) GoBack();
+    }
+
+    private void GoBack()
+    {
+        if (_lines == null || _index <= 0) return;
+        _advancedFrame = Time.frameCount;
+        _index--;
+        DisplayLine();
     }
 
     private void Advance()
@@ -171,7 +182,7 @@ public sealed class DialogueUI : MonoBehaviour
         if(_speakerText){Place(_speakerText.rectTransform,new Vector2(bodyWidth,38),new Vector2(center,height/2-28));_speakerText.alignment=TextAlignmentOptions.Left;_speakerText.color=UArtTheme.Ink;_speakerText.fontSize=26;_speakerText.enableAutoSizing=false;}
         if(_dialogueText){Place(_dialogueText.rectTransform,new Vector2(bodyWidth,bodyHeight),new Vector2(center,top-bodyHeight/2));_dialogueText.alignment=TextAlignmentOptions.TopLeft;_dialogueText.color=UArtTheme.Ink;_dialogueText.fontSize=30;_dialogueText.lineSpacing=3;_dialogueText.enableAutoSizing=true;_dialogueText.fontSizeMax=30;_dialogueText.fontSizeMin=26;_dialogueText.margin=Vector4.zero;}
         foreach(TMP_Text text in panel.GetComponentsInChildren<TMP_Text>(true))if(text!=_speakerText&&text!=_dialogueText&&!text.GetComponentInParent<Button>())
-        {Place(text.rectTransform,new Vector2(bodyWidth,40),new Vector2(center,-height/2+25));text.text="左鍵：下一句";text.alignment=TextAlignmentOptions.Right;text.fontSize=22;text.enableAutoSizing=false;text.overflowMode=TextOverflowModes.Overflow;text.color=UArtTheme.Ink;text.margin=new Vector4(0,2,8,2);text.gameObject.SetActive(true);}
+        {Place(text.rectTransform,new Vector2(bodyWidth,40),new Vector2(center,-height/2+25));text.text="左鍵：下一句　右鍵：上一句";text.alignment=TextAlignmentOptions.Right;text.fontSize=22;text.enableAutoSizing=false;text.overflowMode=TextOverflowModes.Overflow;text.color=UArtTheme.Ink;text.margin=new Vector4(0,2,8,2);text.gameObject.SetActive(true);}
 
     }
 

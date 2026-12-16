@@ -82,6 +82,8 @@ public sealed class QteBarUI : MonoBehaviour
         }
 
         RefreshComboTiles(npc);
+        // 【A 修改 C 的檔案，2026-12-17】按鍵組合模式只留上方 W/E/D 按鍵格，圓圈（進度與倒數圓環）隱藏；剩餘秒數文字保留
+        SetRingsVisible(!hasCombo);
         if (_timeText) _timeText.text = "剩餘 " + Mathf.Max(0f, npc.QteTimeRemaining).ToString("F1") + " 秒";
 
         if (_pressFill)
@@ -96,6 +98,21 @@ public sealed class QteBarUI : MonoBehaviour
                 ? UArtTheme.Orange
                 : UArtTheme.Olive;
         }
+    }
+
+    /// <summary>【A 新增，2026-12-17】顯示或隱藏兩個圓環（含底下的灰色軌道）。</summary>
+    private void SetRingsVisible(bool visible)
+    {
+        SetRingVisible(_pressFill, visible);
+        SetRingVisible(_timeFill, visible);
+    }
+
+    private void SetRingVisible(Image fill, bool visible)
+    {
+        if (fill == null) return;
+        Transform track = fill.transform.parent;
+        GameObject go = track != null && _panel != null && track != _panel.transform ? track.gameObject : fill.gameObject;
+        if (go.activeSelf != visible) go.SetActive(visible);
     }
 
     private void Clear()

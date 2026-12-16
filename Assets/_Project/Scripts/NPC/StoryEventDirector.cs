@@ -819,7 +819,9 @@ public class StoryEventDirector : MonoBehaviour
             to.y = 0f;
             if (to.magnitude > 1.8f)
             {
-                Vector3 step = to.normalized * (4.2f * Time.deltaTime);
+                // 【A 修改 B 的檔案，2026-12-17】老奶奶等設定了「靠近玩家走慢」的 NPC：遠的時候快、靠近時慢
+                float followSpeed = NpcAnimationDriver.AdjustFollowSpeed(helperNpc.transform, to.magnitude, 4.2f);
+                Vector3 step = to.normalized * (followSpeed * Time.deltaTime);
                 if (cc != null && cc.enabled)
                 {
                     cc.Move(step);
@@ -1116,6 +1118,13 @@ public class StoryEventDirector : MonoBehaviour
 
     private void MoveNpc(CharacterController cc, Transform npc, Vector3 toTarget, float speed)
     {
+        // 【A 修改 B 的檔案，2026-12-17】老奶奶等設定了「靠近玩家走慢」的 NPC：遠的時候快、靠近時慢
+        if (player != null)
+        {
+            Vector3 toPlayer = player.position - npc.position;
+            toPlayer.y = 0f;
+            speed = NpcAnimationDriver.AdjustFollowSpeed(npc, toPlayer.magnitude, speed);
+        }
         Vector3 move = toTarget.normalized * speed;
         move.y = -9.8f;
         cc.Move(move * Time.deltaTime);
@@ -1161,6 +1170,9 @@ public class StoryEventDirector : MonoBehaviour
         float baseSpeed = Mathf.Max(0.1f, first.magnitude) / Mathf.Max(0.5f, arriveSeconds * 0.85f);
 
         float timeout = arriveSeconds + 3f;
+        // 【A 修改 B 的檔案，2026-12-17】靠近玩家會走慢的 NPC（老奶奶）多給一點時間走到
+        NpcAnimationDriver slowDriver = npc.GetComponent<NpcAnimationDriver>();
+        if (slowDriver != null && slowDriver.UsesNearFollowSpeed) timeout += slowDriver.NearFollowExtraSeconds;
         float stuckTimer = 0f;
         Vector3 stuckCheckPos = npc.transform.position;
         while (timeout > 0f)

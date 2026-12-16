@@ -89,6 +89,7 @@ public class HitVfxSpawner : MonoBehaviour
 
         // 灰白煙霧噴散
         ParticleSystem smokePs = root.AddComponent<ParticleSystem>();
+        smokePs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear); // 【A 修改，2026-12-17】新加的粒子會自動開始播放，先停下才能設定 duration（否則 Console 報錯）
         var main = smokePs.main;
         main.loop = false;
         main.duration = 0.5f;
@@ -138,6 +139,7 @@ public class HitVfxSpawner : MonoBehaviour
 
         // 第一層：較大的灰白煙霧向四周散開
         ParticleSystem smokePs = root.AddComponent<ParticleSystem>();
+        smokePs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear); // 【A 修改，2026-12-17】新加的粒子會自動開始播放，先停下才能設定 duration（否則 Console 報錯）
         var main = smokePs.main;
         main.loop = false;
         main.duration = 0.8f;
@@ -177,6 +179,7 @@ public class HitVfxSpawner : MonoBehaviour
         child.transform.SetParent(parent, false);
 
         ParticleSystem ps = child.AddComponent<ParticleSystem>();
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear); // 【A 修改，2026-12-17】新加的粒子會自動開始播放，先停下才能設定 duration（否則 Console 報錯）
         var main = ps.main;
         main.loop = false;
         main.duration = lifetime;

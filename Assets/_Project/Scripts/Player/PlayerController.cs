@@ -22,6 +22,18 @@ public class PlayerController : MonoBehaviour
     [Tooltip("第一人稱時要隱藏的身體模型（Renderer）")]
     [SerializeField] private Renderer[] _bodyRenderers;
 
+    [Header("第一人稱手臂（2026-12-17）")]
+    [Tooltip("（2026-12-17）第一人稱只顯示一雙跟著鏡頭的手（揮拳、噴霧、捏熄看得到），身體隱藏但保留影子。不勾 = 舊做法，什麼都看不到")]
+    [SerializeField] private bool _showArmsInFirstPerson = true;
+    [Tooltip("第一人稱手臂相對鏡頭的位置（x 右、y 上、z 前，公尺）。手太低看不到就把 y 調大；看到肩膀就把 z 調小（更往後）")]
+    [SerializeField] private Vector3 _firstPersonArmsOffset = new Vector3(0f, 0.05f, -0.15f);
+    [Tooltip("待機、走路時右手拳頭相對鏡頭的位置（x 右、y 上、z 前，公尺）；左手自動左右對稱。拳頭看不到就把 y 調大或 z 調大")]
+    [SerializeField] private Vector3 _guardFistOffset = new Vector3(0.24f, -0.22f, 0.45f);
+    [Tooltip("待機時呼吸起伏的幅度（公尺）")]
+    [SerializeField] private float _guardBreathAmount = 0.012f;
+    [Tooltip("走路、跑步時拳頭上下晃動的幅度（公尺）")]
+    [SerializeField] private float _guardWalkBobAmount = 0.025f;
+
     [Header("移動")]
     [Tooltip("走路速度（公尺／秒）")]
     [SerializeField] private float _moveSpeed = 4f;
@@ -64,8 +76,27 @@ public class PlayerController : MonoBehaviour
     [Tooltip("哪些 Layer 會擋住鏡頭。預設全部（玩家自己的碰撞體會自動忽略）")]
     [SerializeField] private LayerMask _cameraCollisionMask = ~0;
 
+    [Tooltip("鏡頭被牆擠到離頭部這麼近（公尺）以內時，暫時隱藏自己的模型，避免鏡頭切進身體看到臉")]
+    [SerializeField] private float _hideBodyDistance = 0.9f;
+
+    [Header("滾輪縮放（第三人稱；第三階段滾輪用來切換道具，不縮放）")]
+    [Tooltip("滾輪拉近時，鏡頭最近離角色幾公尺")]
+    [SerializeField] private float _minZoomDistance = 1.5f;
+
+    [Tooltip("滾輪拉遠時，鏡頭最遠離角色幾公尺")]
+    [SerializeField] private float _maxZoomDistance = 7f;
+
+    [Tooltip("滾輪每滾一格改變幾公尺")]
+    [SerializeField] private float _zoomStep = 0.5f;
+
+    [Tooltip("縮放的平滑速度，越大越快")]
+    [SerializeField] private float _zoomSmoothSpeed = 10f;
+
     /// <summary>目前是否為第一人稱。</summary>
     public bool IsFirstPerson => _isFirstPerson;
+
+    /// <summary>自己的模型現在是否被隱藏（第一人稱，或第三人稱鏡頭被牆擠得太近）。手上道具跟著隱藏用。</summary>
+    public bool IsModelHidden => _isFirstPerson || _hiddenByCamera;
 
     /// <summary>
     /// 玩家現在能不能操作：沒有任何系統用 SetControlLock／SetControlEnabled(false) 鎖住，而且不在暫停中。
@@ -107,10 +138,15 @@ public class PlayerController : MonoBehaviour
     private Vector3 _horizontalVelocity; // ANI01：只記錄給動畫讀，不參與移動計算
     private readonly Dictionary<string, float> _speedModifiers = new Dictionary<string, float>();
     private readonly RaycastHit[] _cameraHits = new RaycastHit[16];
+    private float _targetZoomDistance = -1f;
+    private float _currentZoomDistance = -1f;
+    private bool _hiddenByCamera;
 
     private void Awake()
     {
         _controller = GetComponent<CharacterController>();
+        _targetZoomDistance = Mathf.Clamp(_thirdPersonDistance, _minZoomDistance, _maxZoomDistance);
+        _currentZoomDistance = _targetZoomDistance;
 
         if (_camera == null)
         {
@@ -147,6 +183,12 @@ public class PlayerController : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (_armsRoot != null)
+        {
+            Destroy(_armsRoot);
+        }
+        _srcPose?.Dispose();
+        _dstPose?.Dispose();
         if (_gameManager != null)
         {
             _gameManager.OnPauseChanged -= HandlePauseChanged;
@@ -165,6 +207,10 @@ public class PlayerController : MonoBehaviour
             {
                 HandleViewToggle();
             }
+            if (IsActionAllowed(PlayerAction.Look))
+            {
+                HandleZoom();
+            }
         }
 
         HandleMovement();
@@ -176,6 +222,388 @@ public class PlayerController : MonoBehaviour
     private void LateUpdate()
     {
         UpdateCameraPosition();
+        UpdateFirstPersonArms();
+    }
+
+    // ───── 2026-12-17：第一人稱只看得到手 ─────
+    // 做法：複製一份玩家模型當「手臂模型」，每一幀照抄原本模型的骨架動作，再整個貼到鏡頭前（跟著鏡頭轉，抬頭低頭都一樣），
+    // 頭縮到看不見；原本的身體改成「只有影子」。開場演出等把 PlayerController 關掉時，全部還原成完整身體。
+    private float _savedNearClip = -1f;
+    private Animator _modelAnimator;
+    private GameObject _armsRoot;
+    private Transform _armsModel;
+    private Transform _armsHead;
+    private Transform _modelHead;
+    private readonly List<Transform> _armsSourceBones = new List<Transform>();
+    private readonly List<Transform> _armsCloneBones = new List<Transform>();
+    private readonly Dictionary<Renderer, UnityEngine.Rendering.ShadowCastingMode> _savedShadowModes = new Dictionary<Renderer, UnityEngine.Rendering.ShadowCastingMode>();
+
+    private bool ArmsModeActive => _isFirstPerson && _showArmsInFirstPerson && isActiveAndEnabled && FindModelAnimator() != null;
+
+    private Animator FindModelAnimator()
+    {
+        if (_modelAnimator == null)
+        {
+            Animator animator = GetComponentInChildren<Animator>();
+            if (animator != null && animator.isHuman && animator.avatar != null)
+            {
+                _modelAnimator = animator;
+            }
+        }
+        return _modelAnimator;
+    }
+
+    private void UpdateFirstPersonArms()
+    {
+        if (!ArmsModeActive || _camera == null || !ArmsAllowedNow())
+        {
+            SetArmsVisible(false);
+            return;
+        }
+        if (_armsRoot == null && !BuildArms())
+        {
+            return;
+        }
+        SetArmsVisible(true);
+
+        // 1. 照抄原本模型的姿勢（用 Humanoid 肌肉）。待機是自然張開的手。
+        //    噴霧拿在左手時：第三人稱噴霧動畫是右手按壓，把右手的手指動作搬到左手，右手放鬆
+        if (_srcPose != null && _dstPose != null)
+        {
+            _srcPose.GetHumanPose(ref _humanPose);
+            bool itemLeft = _handPropsForArms == null || _handPropsForArms.ItemsInLeftHand;
+            if (itemLeft && Time.time - _sprayStart < SpraySeconds)
+            {
+                foreach (Vector2Int pair in _fingerMirror)
+                {
+                    _humanPose.muscles[pair.y] = _humanPose.muscles[pair.x];
+                    _humanPose.muscles[pair.x] = 0f;
+                }
+            }
+            _dstPose.SetHumanPose(ref _humanPose);
+        }
+        if (_srcHips != null && _dstHips != null)
+        {
+            _dstHips.localPosition = _srcHips.localPosition;
+            _dstHips.localRotation = _srcHips.localRotation;
+        }
+        if (_armsHead != null) _armsHead.localScale = Vector3.one * 0.001f;
+
+        // 2. 把「玩家身體（頭部位置、身體朝向）」整個搬到鏡頭上：鏡頭轉，手跟著轉
+        Transform model = _modelAnimator.transform;
+        Vector3 headPos = _modelHead != null ? _modelHead.position : model.position + Vector3.up * 1.6f;
+        Quaternion camRot = _camera.transform.rotation;
+        Quaternion delta = camRot * Quaternion.Inverse(transform.rotation);
+        Vector3 anchor = _camera.transform.position + camRot * _firstPersonArmsOffset;
+        _armsModel.SetPositionAndRotation(anchor + delta * (model.position - headPos), delta * model.rotation);
+        _armsModel.localScale = model.lossyScale;
+
+        // 3. 手上道具（選中的道具、香菸）
+        SyncArmsProps();
+
+        // 4. 手臂：待機握拳 + 程式做的出拳、噴霧、使用道具、捏菸動作
+        ApplyArmsPose(camRot);
+    }
+
+    /// <summary>演出、對話、暫停時不顯示手；捏菸（QTE、故事捏熄）時照常顯示。</summary>
+    private bool ArmsAllowedNow()
+    {
+        if (_qteSnuffing || Time.time < _storySnuffUntil) return true;
+        if (!CanControl) return false;
+        if (_cameraPivot != null && Vector3.Distance(_camera.transform.position, _cameraPivot.position) > 0.3f) return false;
+        return true;
+    }
+
+    // ───── 2026-12-17：第一人稱手臂動作（全部用程式做，不用第三人稱動畫） ─────
+    private readonly Dictionary<Transform, Transform> _armsBoneMap = new Dictionary<Transform, Transform>();
+    private HumanPoseHandler _srcPose;
+    private HumanPoseHandler _dstPose;
+    private HumanPose _humanPose;
+    private readonly List<Vector2Int> _fingerMirror = new List<Vector2Int>(); // x = 右手手指肌肉、y = 對應的左手
+    private Transform _srcHips;
+    private Transform _dstHips;
+    private PlayerHandProps _handPropsForArms;
+    private GameObject _armsCigarette, _armsPatch, _armsGum, _armsSpray;
+    private PlayerAttack _armsAttack;
+    private PlayerEffects _armsEffects;
+    private PlayerInteractor _armsInteractor;
+    private float _punchStart = -10f;
+    private bool _punchLeft;
+    private float _sprayStart = -10f;
+    private float _useStart = -10f;
+    private bool _qteSnuffing;
+    private float _storySnuffUntil = -10f;
+    private float _snuffBlend;
+
+    private const float PunchSeconds = 0.32f;
+    private const float SpraySeconds = 0.7f;
+    private const float UseSeconds = 0.9f;
+
+    private void SubscribeArmsEvents(bool subscribe)
+    {
+        if (_armsAttack == null) _armsAttack = GetComponent<PlayerAttack>();
+        if (_armsEffects == null) _armsEffects = GetComponent<PlayerEffects>();
+        if (_armsInteractor == null) _armsInteractor = GetComponent<PlayerInteractor>();
+        if (subscribe)
+        {
+            if (_armsAttack != null) _armsAttack.OnAttack += HandleArmsPunch;
+            if (_armsEffects != null) _armsEffects.OnSprayFired += HandleArmsSpray;
+            if (_armsEffects != null) _armsEffects.OnItemUsed += HandleArmsItemUsed;
+            if (_armsInteractor != null) _armsInteractor.OnQteModeChanged += HandleArmsQte;
+            StoryLocationController.OnPlayerSnuff += HandleArmsStorySnuff;
+        }
+        else
+        {
+            if (_armsAttack != null) _armsAttack.OnAttack -= HandleArmsPunch;
+            if (_armsEffects != null) _armsEffects.OnSprayFired -= HandleArmsSpray;
+            if (_armsEffects != null) _armsEffects.OnItemUsed -= HandleArmsItemUsed;
+            if (_armsInteractor != null) _armsInteractor.OnQteModeChanged -= HandleArmsQte;
+            StoryLocationController.OnPlayerSnuff -= HandleArmsStorySnuff;
+            _qteSnuffing = false;
+        }
+    }
+
+    private void HandleArmsPunch()
+    {
+        // 左右手輪流出拳；拿著道具的那隻手不出拳
+        bool itemHandBusy = _handPropsForArms != null && _handPropsForArms.HeldItem.HasValue;
+        bool itemLeft = _handPropsForArms == null || _handPropsForArms.ItemsInLeftHand;
+        _punchLeft = itemHandBusy ? !itemLeft : !_punchLeft;
+        _punchStart = Time.time;
+    }
+
+    private void HandleArmsSpray(Vector3 start, Vector3 end, bool hitBoss)
+    {
+        _sprayStart = Time.time;
+    }
+
+    private void HandleArmsItemUsed(ItemType item)
+    {
+        if (item != ItemType.NicotineSpray) _useStart = Time.time;
+    }
+
+    private void HandleArmsQte(bool active)
+    {
+        _qteSnuffing = active;
+    }
+
+    private void HandleArmsStorySnuff(Transform smoker)
+    {
+        _storySnuffUntil = Time.time + 1.4f;
+    }
+
+    private void SyncArmsProps()
+    {
+        if (_handPropsForArms == null) return;
+        ItemType? held = _handPropsForArms.HeldItem;
+        SetPropActive(_armsCigarette, _handPropsForArms.CigaretteObject != null && _handPropsForArms.IsCigaretteVisible);
+        SetPropActive(_armsPatch, held == ItemType.NicotinePatch);
+        SetPropActive(_armsGum, held == ItemType.NicotineGum);
+        SetPropActive(_armsSpray, held == ItemType.NicotineSpray);
+    }
+
+    private static void SetPropActive(GameObject go, bool active)
+    {
+        if (go != null && go.activeSelf != active) go.SetActive(active);
+    }
+
+    private static float Bell(float t01)
+    {
+        // 0 → 1 → 0：前 30% 快速出去，後面慢慢收回
+        if (t01 <= 0f || t01 >= 1f) return 0f;
+        if (t01 < 0.3f)
+        {
+            float a = t01 / 0.3f;
+            return 1f - (1f - a) * (1f - a);
+        }
+        float b = (t01 - 0.3f) / 0.7f;
+        return 1f - b * b * (3f - 2f * b);
+    }
+
+    private void ApplyArmsPose(Quaternion camRot)
+    {
+        float now = Time.time;
+        bool itemLeft = _handPropsForArms == null || _handPropsForArms.ItemsInLeftHand;
+
+        // 呼吸感：待機慢慢起伏；走路、跑步依速度上下晃
+        Vector3 flatVel = _horizontalVelocity;
+        flatVel.y = 0f;
+        float speed01 = Mathf.Clamp01(flatVel.magnitude / Mathf.Max(0.01f, _moveSpeed));
+        float breath = Mathf.Sin(now * 2.2f) * _guardBreathAmount * (1f - speed01);
+        float bobR = Mathf.Sin(now * 9f) * _guardWalkBobAmount * speed01;
+        float bobL = Mathf.Sin(now * 9f + Mathf.PI) * _guardWalkBobAmount * speed01;
+        float sway = Mathf.Cos(now * 4.5f) * _guardWalkBobAmount * 0.5f * speed01;
+
+        Vector3 right = new Vector3(_guardFistOffset.x + sway, _guardFistOffset.y + breath + bobR, _guardFistOffset.z);
+        Vector3 left = new Vector3(-_guardFistOffset.x + sway, _guardFistOffset.y + breath + bobL, _guardFistOffset.z);
+
+        // 出拳：往畫面中間前方打出去
+        float punch = Bell((now - _punchStart) / PunchSeconds);
+        if (punch > 0f)
+        {
+            if (_punchLeft) left = Vector3.Lerp(left, new Vector3(-0.06f, -0.08f, 0.8f), punch);
+            else right = Vector3.Lerp(right, new Vector3(0.06f, -0.08f, 0.8f), punch);
+        }
+
+        // 噴霧：拿道具的手舉到畫面中間前方
+        float spray = Bell((now - _sprayStart) / SpraySeconds);
+        if (spray > 0f)
+        {
+            Vector3 aim = new Vector3(itemLeft ? -0.1f : 0.1f, -0.1f, 0.6f);
+            if (itemLeft) left = Vector3.Lerp(left, aim, spray);
+            else right = Vector3.Lerp(right, aim, spray);
+        }
+
+        // 使用貼片、口香糖：拿道具的手往嘴巴（畫面下方中間）靠近
+        float use = Bell((now - _useStart) / UseSeconds);
+        if (use > 0f)
+        {
+            Vector3 mouth = new Vector3(itemLeft ? -0.04f : 0.04f, -0.16f, 0.24f);
+            if (itemLeft) left = Vector3.Lerp(left, mouth, use);
+            else right = Vector3.Lerp(right, mouth, use);
+        }
+
+        // 捏菸蒂：右手伸到前下方，一下一下捏
+        bool snuffing = _qteSnuffing || now < _storySnuffUntil;
+        _snuffBlend = Mathf.MoveTowards(_snuffBlend, snuffing ? 1f : 0f, Time.deltaTime * 6f);
+        if (_snuffBlend > 0f)
+        {
+            Vector3 pinch = new Vector3(0.06f, -0.3f + Mathf.Sin(now * 16f) * 0.03f, 0.55f);
+            right = Vector3.Lerp(right, pinch, _snuffBlend);
+        }
+
+        Vector3 camPos = _camera.transform.position;
+        PoseArm(false, camPos + camRot * right, camPos + camRot * new Vector3(0.5f, -0.6f, -0.1f));
+        PoseArm(true, camPos + camRot * left, camPos + camRot * new Vector3(-0.5f, -0.6f, -0.1f));
+    }
+
+    private Transform CloneBone(HumanBodyBones bone)
+    {
+        Transform src = _modelAnimator.GetBoneTransform(bone);
+        return src != null && _armsBoneMap.TryGetValue(src, out Transform dst) ? dst : null;
+    }
+
+    /// <summary>用「兩節骨頭 IK」把手臂擺到 target（拳頭位置），手腕打直、指節朝前。</summary>
+    private void PoseArm(bool left, Vector3 target, Vector3 elbowHint)
+    {
+        Transform upperArm = CloneBone(left ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
+        Transform lowerArm = CloneBone(left ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
+        Transform hand = CloneBone(left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
+        if (upperArm == null || lowerArm == null || hand == null) return;
+
+        Vector3 shoulder = upperArm.position;
+        float a = Vector3.Distance(shoulder, lowerArm.position);
+        float b = Vector3.Distance(lowerArm.position, hand.position);
+        Vector3 toTarget = target - shoulder;
+        float c = Mathf.Clamp(toTarget.magnitude, 0.01f, a + b - 0.001f);
+        Vector3 dir = toTarget.normalized;
+        float x = (a * a - b * b + c * c) / (2f * c);
+        float h = Mathf.Sqrt(Mathf.Max(0f, a * a - x * x));
+        Vector3 bend = Vector3.ProjectOnPlane(elbowHint - shoulder, dir);
+        bend = bend.sqrMagnitude > 0.0001f ? bend.normalized : Vector3.down;
+        Vector3 elbow = shoulder + dir * x + bend * h;
+        Vector3 reach = shoulder + dir * c;
+
+        upperArm.rotation = Quaternion.FromToRotation(lowerArm.position - shoulder, elbow - shoulder) * upperArm.rotation;
+        lowerArm.rotation = Quaternion.FromToRotation(hand.position - lowerArm.position, reach - lowerArm.position) * lowerArm.rotation;
+
+        // 手腕打直：手指方向和前臂同方向
+        Transform index = CloneBone(left ? HumanBodyBones.LeftIndexProximal : HumanBodyBones.RightIndexProximal);
+        if (index != null)
+        {
+            Vector3 fingerDir = index.position - hand.position;
+            Vector3 wantDir = (reach - lowerArm.position).normalized;
+            if (fingerDir.sqrMagnitude > 0.000001f)
+            {
+                hand.rotation = Quaternion.FromToRotation(fingerDir, wantDir) * hand.rotation;
+            }
+        }
+    }
+
+    private bool BuildArms()
+    {
+        Animator animator = FindModelAnimator();
+        if (animator == null) return false;
+        _modelHead = animator.GetBoneTransform(HumanBodyBones.Head);
+
+        _armsRoot = new GameObject("FirstPersonArms（執行時產生）");
+        _armsRoot.SetActive(false); // 先關著再複製，複製品身上的程式才不會先跑起來
+        GameObject clone = Instantiate(animator.gameObject, _armsRoot.transform);
+        clone.name = "ArmsModel";
+        _armsModel = clone.transform;
+
+        // 拿掉所有程式、動畫、碰撞、手上道具、特效，只留蒙皮網格
+        foreach (MonoBehaviour mb in clone.GetComponentsInChildren<MonoBehaviour>(true)) DestroyImmediate(mb);
+        foreach (Animator a in clone.GetComponentsInChildren<Animator>(true)) DestroyImmediate(a);
+        foreach (Collider c in clone.GetComponentsInChildren<Collider>(true)) DestroyImmediate(c);
+        foreach (Rigidbody rb in clone.GetComponentsInChildren<Rigidbody>(true)) DestroyImmediate(rb);
+        foreach (ParticleSystem ps in clone.GetComponentsInChildren<ParticleSystem>(true)) ps.gameObject.SetActive(false);
+        foreach (Renderer r in clone.GetComponentsInChildren<Renderer>(true))
+        {
+            if (r is SkinnedMeshRenderer skinned)
+            {
+                skinned.enabled = true;
+                skinned.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                skinned.updateWhenOffscreen = true;
+            }
+            else
+            {
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; // 手上道具：顯示與否由 SyncArmsProps 決定
+            }
+        }
+
+        // 原本模型和複製品的骨架一一對應（同樣的階層順序）
+        Transform[] src = animator.GetComponentsInChildren<Transform>(true);
+        Transform[] dst = clone.GetComponentsInChildren<Transform>(true);
+        _armsSourceBones.Clear();
+        _armsCloneBones.Clear();
+        _armsBoneMap.Clear();
+        int count = Mathf.Min(src.Length, dst.Length);
+        for (int i = 1; i < count; i++)
+        {
+            _armsSourceBones.Add(src[i]);
+            _armsBoneMap[src[i]] = dst[i];
+            _armsCloneBones.Add(dst[i]);
+            if (src[i] == _modelHead) _armsHead = dst[i];
+        }
+
+        // 姿勢複製器（Humanoid 肌肉）＋ 拳頭要彎的手指肌肉
+        _srcPose = new HumanPoseHandler(animator.avatar, animator.transform);
+        _dstPose = new HumanPoseHandler(animator.avatar, clone.transform);
+        _humanPose = new HumanPose();
+        _fingerMirror.Clear();
+        string[] muscleNames = HumanTrait.MuscleName;
+        for (int i = 0; i < muscleNames.Length; i++)
+        {
+            string m = muscleNames[i];
+            if (!m.StartsWith("Right ")) continue;
+            if (!(m.Contains("Thumb") || m.Contains("Index") || m.Contains("Middle") || m.Contains("Ring") || m.Contains("Little"))) continue;
+            int leftIndex = Array.IndexOf(muscleNames, "Left " + m.Substring(6));
+            if (leftIndex >= 0) _fingerMirror.Add(new Vector2Int(i, leftIndex));
+        }
+        _srcHips = animator.GetBoneTransform(HumanBodyBones.Hips);
+        _dstHips = _srcHips != null && _armsBoneMap.TryGetValue(_srcHips, out Transform hips) ? hips : null;
+
+        // 手上道具的複製品
+        _handPropsForArms = GetComponent<PlayerHandProps>();
+        if (_handPropsForArms != null)
+        {
+            _armsCigarette = ClonedObject(_handPropsForArms.CigaretteObject);
+            _armsPatch = ClonedObject(_handPropsForArms.PatchObject);
+            _armsGum = ClonedObject(_handPropsForArms.GumObject);
+            _armsSpray = ClonedObject(_handPropsForArms.SprayObject);
+        }
+        return true;
+    }
+
+    private GameObject ClonedObject(GameObject original)
+    {
+        return original != null && _armsBoneMap.TryGetValue(original.transform, out Transform t) ? t.gameObject : null;
+    }
+
+    private void SetArmsVisible(bool visible)
+    {
+        if (_armsRoot != null && _armsRoot.activeSelf != visible) _armsRoot.SetActive(visible);
     }
 
     /// <summary>
@@ -325,6 +753,32 @@ public class PlayerController : MonoBehaviour
         _cameraPivot.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
     }
 
+    /// <summary>（2026-12-17）滾輪縮放第三人稱鏡頭距離。第三階段滾輪留給道具切換，不縮放；視窗開著時也不縮放。</summary>
+    private void HandleZoom()
+    {
+        Mouse mouse = Mouse.current;
+        if (mouse == null || _isFirstPerson)
+        {
+            return;
+        }
+        if (PhaseManager.Instance != null && PhaseManager.Instance.CurrentPhase == GamePhase.Phase3)
+        {
+            return;
+        }
+        if (_gameManager != null && _gameManager.IsInterrupted)
+        {
+            return;
+        }
+
+        float scroll = mouse.scroll.ReadValue().y;
+        if (Mathf.Abs(scroll) < 0.01f)
+        {
+            return;
+        }
+        // 往前滾 = 拉近，往後滾 = 拉遠
+        _targetZoomDistance = Mathf.Clamp(_targetZoomDistance - Mathf.Sign(scroll) * _zoomStep, _minZoomDistance, _maxZoomDistance);
+    }
+
     private void HandleViewToggle()
     {
         Keyboard keyboard = Keyboard.current;
@@ -423,17 +877,35 @@ public class PlayerController : MonoBehaviour
         if (_isFirstPerson)
         {
             _camera.transform.SetPositionAndRotation(pivotPosition, lookRotation);
+            if (_showArmsInFirstPerson && _camera.nearClipPlane > 0.05f)
+            {
+                _savedNearClip = _camera.nearClipPlane;
+                _camera.nearClipPlane = 0.05f; // 手離鏡頭很近，近裁切面太遠會把手切掉
+            }
+            SetHiddenByCamera(false);
             return;
         }
 
+        if (_savedNearClip > 0f)
+        {
+            _camera.nearClipPlane = _savedNearClip;
+            _savedNearClip = -1f;
+        }
         Vector3 origin = pivotPosition + Vector3.up * _thirdPersonHeightOffset;
         Vector3 backward = lookRotation * Vector3.back;
-        float distance = _thirdPersonDistance;
+        if (_targetZoomDistance < 0f)
+        {
+            _targetZoomDistance = Mathf.Clamp(_thirdPersonDistance, _minZoomDistance, _maxZoomDistance);
+            _currentZoomDistance = _targetZoomDistance;
+        }
+        _currentZoomDistance = Mathf.Lerp(_currentZoomDistance, _targetZoomDistance, 1f - Mathf.Exp(-_zoomSmoothSpeed * Time.unscaledDeltaTime));
+        float maxDistance = _currentZoomDistance;
+        float distance = maxDistance;
 
         // 從頭部往鏡頭方向射一顆小球，碰到牆就把鏡頭拉到牆前面
         int hitCount = Physics.SphereCastNonAlloc(
             origin, _cameraCollisionRadius, backward, _cameraHits,
-            _thirdPersonDistance, _cameraCollisionMask, QueryTriggerInteraction.Ignore);
+            maxDistance, _cameraCollisionMask, QueryTriggerInteraction.Ignore);
 
         for (int i = 0; i < hitCount; i++)
         {
@@ -445,9 +917,18 @@ public class PlayerController : MonoBehaviour
                 continue;
             }
 
-            // 起點就已經重疊的碰撞體（distance 為 0）不算
+            // 起點就已經重疊的碰撞體（distance 為 0）：2026-12-17 改成用細射線再量一次，不再直接忽略（以前會讓鏡頭跑到牆後面）
             if (hit.distance <= 0f)
             {
+                if (hit.collider.Raycast(new Ray(origin, backward), out RaycastHit rayHit, maxDistance))
+                {
+                    distance = Mathf.Min(distance, Mathf.Max(0f, rayHit.distance - _cameraCollisionRadius));
+                }
+                else
+                {
+                    // 頭部就在碰撞體裡面：鏡頭貼近頭部
+                    distance = 0f;
+                }
                 continue;
             }
 
@@ -456,22 +937,72 @@ public class PlayerController : MonoBehaviour
 
         distance = Mathf.Max(distance, _minCameraDistance);
         _camera.transform.SetPositionAndRotation(origin + backward * distance, lookRotation);
+
+        // 鏡頭太靠近頭部時隱藏自己的模型，避免從身體裡面看到臉
+        SetHiddenByCamera(distance < _hideBodyDistance);
+    }
+
+    private void SetHiddenByCamera(bool hidden)
+    {
+        if (_hiddenByCamera == hidden)
+        {
+            return;
+        }
+        _hiddenByCamera = hidden;
+        ApplyBodyVisibility();
+    }
+
+    private void ApplyBodyVisibility()
+    {
+        // 2026-12-17：第一人稱（手臂模式）時身體「只有影子」：看不到身體，但地上的影子是完整的人（有頭）
+        bool shadowOnly = ArmsModeActive;
+        bool visible = shadowOnly || (!_isFirstPerson && !_hiddenByCamera);
+        foreach (Renderer bodyRenderer in BodyRenderersForView())
+        {
+            if (bodyRenderer == null) continue;
+            if (!_savedShadowModes.ContainsKey(bodyRenderer)) _savedShadowModes[bodyRenderer] = bodyRenderer.shadowCastingMode;
+            bodyRenderer.enabled = visible;
+            bodyRenderer.shadowCastingMode = shadowOnly
+                ? UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly
+                : _savedShadowModes[bodyRenderer];
+        }
+    }
+
+    private IEnumerable<Renderer> BodyRenderersForView()
+    {
+        if (_bodyRenderers != null)
+        {
+            foreach (Renderer r in _bodyRenderers) yield return r;
+        }
+        Animator animator = FindModelAnimator();
+        if (animator != null)
+        {
+            foreach (SkinnedMeshRenderer r in animator.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (_bodyRenderers == null || Array.IndexOf(_bodyRenderers, r) < 0) yield return r;
+            }
+        }
+    }
+
+    /// <summary>還原成完整身體（有影子、看得到），手臂模型藏起來。PlayerController 被關掉時（開場演出等）用。</summary>
+    private void RestoreFullBody()
+    {
+        SetArmsVisible(false);
+        foreach (KeyValuePair<Renderer, UnityEngine.Rendering.ShadowCastingMode> pair in _savedShadowModes)
+        {
+            if (pair.Key != null) pair.Key.shadowCastingMode = pair.Value;
+        }
+        if (_camera != null && _savedNearClip > 0f)
+        {
+            _camera.nearClipPlane = _savedNearClip;
+            _savedNearClip = -1f;
+        }
     }
 
     private void SetFirstPerson(bool firstPerson)
     {
         _isFirstPerson = firstPerson;
-
-        if (_bodyRenderers != null)
-        {
-            foreach (Renderer bodyRenderer in _bodyRenderers)
-            {
-                if (bodyRenderer != null)
-                {
-                    bodyRenderer.enabled = !firstPerson;
-                }
-            }
-        }
+        ApplyBodyVisibility();
 
         OnViewModeChanged?.Invoke(firstPerson);
     }
@@ -480,6 +1011,16 @@ public class PlayerController : MonoBehaviour
     {
         // ANI01：被其他系統關掉時（例如開場演出）不要留下舊的移動速度，動畫才會回到待機
         _horizontalVelocity = Vector3.zero;
+        // 2026-12-17：演出期間鏡頭不在玩家眼睛，身體要完整顯示（不能只剩影子、也不能出現手臂模型）
+        RestoreFullBody();
+        SubscribeArmsEvents(false);
+    }
+
+    private void OnEnable()
+    {
+        // 2026-12-17：演出結束、重新打開時，依目前視角重新套用（第一人稱 = 身體只剩影子 + 手臂模型）
+        ApplyBodyVisibility();
+        SubscribeArmsEvents(true);
     }
 
     private void HandlePauseChanged(bool paused)

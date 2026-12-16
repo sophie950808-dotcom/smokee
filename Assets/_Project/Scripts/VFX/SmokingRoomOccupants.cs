@@ -203,6 +203,18 @@ public class SmokingRoomOccupants : MonoBehaviour
         }
     }
 
+    /// <summary>【A 新增，2026-12-17】是不是換模型前的膠囊身體（名稱含 Placeholder，或網格是 Unity 內建的 Capsule）。</summary>
+    private static bool IsPlaceholderPart(Transform t)
+    {
+        if (t == null) return false;
+        for (Transform p = t; p != null; p = p.parent)
+        {
+            if (p.name.Contains("Placeholder")) return true;
+        }
+        MeshFilter mf = t.GetComponent<MeshFilter>();
+        return mf != null && mf.sharedMesh != null && mf.sharedMesh.name == "Capsule";
+    }
+
     private GameObject CreateStandInVisual(string sourceSmokerName, string objName, Vector3 worldPos, Quaternion worldRot, bool startSmokingImmediately)
     {
         GameObject holder = new GameObject(objName);
@@ -222,12 +234,17 @@ public class SmokingRoomOccupants : MonoBehaviour
                     clone.transform.localPosition = Vector3.zero;
                     clone.transform.localRotation = Quaternion.identity;
 
+                    // 【A 修改 B 的檔案，2026-12-17】換成角色模型後，原本的膠囊身體（Placeholder）是故意藏起來的：
+                    // 複製時不要把它打開，否則走去吸菸室的替身會變成膠囊
+                    bool hasModel = clone.GetComponentInChildren<SkinnedMeshRenderer>(true) != null;
                     foreach (Transform t in clone.GetComponentsInChildren<Transform>(true))
                     {
                         if (t.name.Contains("DevNose") || t.name.Contains("Marker")) continue;
+                        if (hasModel && IsPlaceholderPart(t)) { t.gameObject.SetActive(false); continue; }
                         t.gameObject.SetActive(true);
                     }
-                    foreach (Renderer r in clone.GetComponentsInChildren<Renderer>(true)) r.enabled = true;
+                    foreach (Renderer r in clone.GetComponentsInChildren<Renderer>(true))
+                        r.enabled = !(hasModel && IsPlaceholderPart(r.transform));
                     foreach (Collider c in clone.GetComponentsInChildren<Collider>(true)) Destroy(c);
                     foreach (SmokeSource s in clone.GetComponentsInChildren<SmokeSource>(true)) Destroy(s);
                     Animator anim = clone.GetComponentInChildren<Animator>(true);
@@ -249,6 +266,13 @@ public class SmokingRoomOccupants : MonoBehaviour
             fallback.transform.SetParent(holder.transform, false);
             fallback.transform.localPosition = new Vector3(0f, 0.85f, 0f);
             fallback.transform.localScale = new Vector3(0.45f, 0.85f, 0.45f);
+        }
+
+        // 【A 修改 B 的檔案，2026-12-17】替身加上 NPC 動畫（走路、待機），Controller 沿用原本吸菸者的
+        if (clonedVisual && holder.GetComponentInChildren<Animator>(true) != null)
+        {
+            NpcAnimationDriver sourceDriver = src != null ? src.GetComponentInChildren<NpcAnimationDriver>(true) : null;
+            NpcAnimationDriver.AddCopyOf(sourceDriver, holder, startSmokingImmediately);
         }
 
         if (startSmokingImmediately)
@@ -371,9 +395,19 @@ public class SmokerWalkToRoomAgent : MonoBehaviour
         Vector3 moveDir = isEnteringRoom ? desiredDir : PickSteeredDirection(desiredDir);
 
         Vector3 nextPos = transform.position + moveDir * Mathf.Min(_walkSpeed * dt, dist);
-        if (Physics.Raycast(nextPos + Vector3.up * 1.4f, Vector3.down, out RaycastHit ground, 4f, ~0, QueryTriggerInteraction.Ignore))
+        // 【A 修改 B 的檔案，2026-12-17】只接受比現在高不到 0.3 公尺的地面（可上人行道、不會踩上籬笆或樹叢），
+        // 而且挑最接近目前腳底的那一層
+        float bestDiff = float.MaxValue;
+        foreach (RaycastHit ground in Physics.RaycastAll(nextPos + Vector3.up * 1.4f, Vector3.down, 4f, ~0, QueryTriggerInteraction.Ignore))
         {
-            if (ground.normal.y > 0.7f) nextPos.y = ground.point.y;
+            if (ground.normal.y <= 0.7f || ground.transform.IsChildOf(transform)) continue;
+            if (ground.point.y > transform.position.y + 0.3f) continue;
+            float diff = Mathf.Abs(ground.point.y - transform.position.y);
+            if (diff < bestDiff)
+            {
+                bestDiff = diff;
+                nextPos.y = ground.point.y;
+            }
         }
         transform.position = nextPos;
 

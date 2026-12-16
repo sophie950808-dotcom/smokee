@@ -361,18 +361,25 @@ public class BossVisualAnimator : MonoBehaviour
 
         float targetPitch = 0f;
         float targetSpread = 0f;
+        // 【A 修改 B 的檔案，2026-12-17】近戰改成「右手揮拳」：右手蓄力、揮出，左手收在身前護著
+        bool punching = _meleeWindup || _meleeSwingTimer > 0f;
+        float leftPitch = 0f, leftSpread = 0f;
         if (_meleeWindup)
         {
-            // 近戰蓄力：雙臂高舉過頭
-            targetPitch = -55f;
-            targetSpread = 22f;
+            // 蓄力：右手往後上拉
+            targetPitch = -70f;
+            targetSpread = 30f;
+            leftPitch = 20f;
+            leftSpread = -12f;
         }
         else if (_meleeSwingTimer > 0f)
         {
-            // 近戰重砸：雙拳猛力往前下砸
+            // 揮拳：右手猛力往前打出
             float sw = Mathf.Sin((_meleeSwingTimer / 0.32f) * Mathf.PI);
-            targetPitch = sw * 65f;
-            targetSpread = -10f * sw;
+            targetPitch = sw * 80f;
+            targetSpread = -18f * sw;
+            leftPitch = 20f;
+            leftSpread = -12f;
         }
         else if (ascending)
         {
@@ -391,13 +398,17 @@ public class BossVisualAnimator : MonoBehaviour
 
         if (_armPivotL != null)
         {
-            Quaternion targetL = _armLBaseRot * Quaternion.Euler(targetPitch + wave * 0.5f, 0f, -targetSpread - wave);
+            Quaternion targetL = punching
+                ? _armLBaseRot * Quaternion.Euler(leftPitch, 0f, -leftSpread)
+                : _armLBaseRot * Quaternion.Euler(targetPitch + wave * 0.5f, 0f, -targetSpread - wave);
             _armPivotL.localRotation = Quaternion.Slerp(_armPivotL.localRotation, targetL, dt * 10f);
         }
         if (_armPivotR != null)
         {
-            Quaternion targetR = _armRBaseRot * Quaternion.Euler(targetPitch - wave * 0.5f, 0f, targetSpread + wave);
-            _armPivotR.localRotation = Quaternion.Slerp(_armPivotR.localRotation, targetR, dt * 10f);
+            Quaternion targetR = punching
+                ? _armRBaseRot * Quaternion.Euler(targetPitch, 0f, targetSpread)
+                : _armRBaseRot * Quaternion.Euler(targetPitch - wave * 0.5f, 0f, targetSpread + wave);
+            _armPivotR.localRotation = Quaternion.Slerp(_armPivotR.localRotation, targetR, dt * (punching ? 18f : 10f));
         }
 
         if (_capePivot != null)
@@ -502,6 +513,7 @@ public class BossVisualAnimator : MonoBehaviour
         go.transform.position = worldPos + Vector3.up * 0.2f;
 
         ParticleSystem ps = go.AddComponent<ParticleSystem>();
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear); // 【A 修改，2026-12-17】新加的粒子會自動開始播放，先停下才能設定 duration（否則 Console 報錯）
         var main = ps.main;
         main.loop = false;
         main.duration = 0.7f;

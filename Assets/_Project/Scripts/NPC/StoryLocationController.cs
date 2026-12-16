@@ -217,15 +217,28 @@ public class StoryLocationController : MonoBehaviour, IInteractable
 
             float doorElapsed = 0f;
             float speedDoor = Mathf.Max(1.45f, walkAwaySpeed);
-            while (doorElapsed < 5.0f && npc != null)
+            // 【A 修改 B 的檔案，2026-12-17】家具沒有碰撞體，原本會直線穿過桌子：先用家具模型範圍算出繞路點，繞過桌子、沙發再走向門
+            Vector3 doorApproach = doorCenter - outDir * 0.6f;
+            List<Vector3> detour = PlanFurnitureDetour(npc, frontDoor, npc.position, doorApproach, fixedY);
+            int detourIndex = 0;
+            float doorTimeout = 5.0f + PathLength(npc.position, detour, doorApproach) / speedDoor;
+            while (doorElapsed < doorTimeout && npc != null)
             {
-                Vector3 toTarget = outsideTarget - npc.position;
+                bool followingDetour = detourIndex < detour.Count;
+                Vector3 goal = followingDetour ? detour[detourIndex] : outsideTarget;
+                Vector3 toTarget = goal - npc.position;
                 toTarget.y = 0f;
-                if (toTarget.magnitude <= 0.35f) break;
+                if (followingDetour && toTarget.magnitude <= 0.25f)
+                {
+                    detourIndex++;
+                    yield return null;
+                    continue;
+                }
+                if (!followingDetour && toTarget.magnitude <= 0.35f) break;
 
                 float distToDoor = Vector3.Distance(new Vector3(npc.position.x, 0f, npc.position.z), new Vector3(doorCenter.x, 0f, doorCenter.z));
                 Vector3 stepDir = toTarget.normalized;
-                if (distToDoor > 2.0f && IsWallAhead(npc, stepDir, 0.7f))
+                if (!followingDetour && detour.Count == 0 && distToDoor > 2.0f && IsWallAhead(npc, stepDir, 0.7f))
                 {
                     Vector3 alt = FindUnblockedDirection(npc, stepDir);
                     if (alt != Vector3.zero) stepDir = alt;
@@ -384,6 +397,160 @@ public class StoryLocationController : MonoBehaviour, IInteractable
             }
         }
         return hingeGo.transform;
+    }
+
+    // ───── 【A 新增，2026-12-17】繞過家具的路線（家具沒有碰撞體，用模型範圍當障礙物） ─────
+
+    private const float DetourClearance = 0.45f;
+
+    /// <summary>從 start 走到 end，回傳中間要經過的繞路點（不含 start、end）；不用繞就回傳空清單。</summary>
+    private List<Vector3> PlanFurnitureDetour(Transform npc, Transform door, Vector3 start, Vector3 end, float floorY)
+    {
+        List<Vector3> result = new List<Vector3>();
+        List<Rect> boxes = CollectFurnitureBoxes(npc, door, floorY);
+        if (boxes.Count == 0) return result;
+
+        Vector2 s = new Vector2(start.x, start.z);
+        Vector2 e = new Vector2(end.x, end.z);
+        if (SegmentClear(s, e, boxes)) return result;
+
+        // 節點：起點、終點、每個家具外擴後的四個角（角不能在別的家具裡）
+        List<Vector2> nodes = new List<Vector2> { s, e };
+        foreach (Rect r in boxes)
+        {
+            Vector2[] corners = { new Vector2(r.xMin, r.yMin), new Vector2(r.xMax, r.yMin), new Vector2(r.xMax, r.yMax), new Vector2(r.xMin, r.yMax) };
+            foreach (Vector2 c in corners)
+            {
+                if (!PointInsideAny(c, boxes)) nodes.Add(c);
+            }
+        }
+
+        // 最短路徑（Dijkstra，節點很少）
+        int n = nodes.Count;
+        float[] dist = new float[n];
+        int[] prev = new int[n];
+        bool[] done = new bool[n];
+        for (int i = 0; i < n; i++) { dist[i] = float.MaxValue; prev[i] = -1; }
+        dist[0] = 0f;
+        for (int iter = 0; iter < n; iter++)
+        {
+            int u = -1;
+            for (int i = 0; i < n; i++) if (!done[i] && dist[i] < float.MaxValue && (u < 0 || dist[i] < dist[u])) u = i;
+            if (u < 0 || u == 1) break;
+            done[u] = true;
+            for (int v = 0; v < n; v++)
+            {
+                if (done[v] || v == u) continue;
+                float d = dist[u] + Vector2.Distance(nodes[u], nodes[v]);
+                if (d < dist[v] && SegmentClear(nodes[u], nodes[v], boxes))
+                {
+                    dist[v] = d;
+                    prev[v] = u;
+                }
+            }
+        }
+        if (prev[1] < 0) return result; // 找不到路就照原本直走
+
+        for (int v = prev[1]; v > 0; v = prev[v])
+        {
+            result.Insert(0, new Vector3(nodes[v].x, floorY, nodes[v].y));
+        }
+        return result;
+    }
+
+    /// <summary>本地點底下「像家具」的模型範圍（XZ 平面、外擴 DetourClearance，重疊的合併）。</summary>
+    private List<Rect> CollectFurnitureBoxes(Transform npc, Transform door, float floorY)
+    {
+        List<Rect> boxes = new List<Rect>();
+        foreach (Renderer r in GetComponentsInChildren<Renderer>())
+        {
+            if (r == null || !r.enabled || r is ParticleSystemRenderer) continue;
+            Transform t = r.transform;
+            if (npc != null && t.IsChildOf(npc)) continue;
+            if (door != null && t.IsChildOf(door)) continue;
+            if (player != null && t.IsChildOf(player)) continue;
+            if (helperNPC != null && t.IsChildOf(helperNPC)) continue;
+            if (secondaryNPC != null && t.IsChildOf(secondaryNPC)) continue;
+            if (smokerNPC != null && t.IsChildOf(smokerNPC)) continue;
+            Bounds b = r.bounds;
+            // 家具：從地板附近開始、高過腳踝、不是整面牆或天花板、也不是整片地板
+            if (b.min.y > floorY + 1.0f || b.max.y < floorY + 0.25f) continue;
+            if (b.size.y > 1.9f) continue;
+            if (b.size.x > 4f || b.size.z > 4f) continue;
+            Rect rect = Rect.MinMaxRect(b.min.x - DetourClearance, b.min.z - DetourClearance, b.max.x + DetourClearance, b.max.z + DetourClearance);
+            boxes.Add(rect);
+        }
+
+        // 重疊的合併成一塊（同一張桌子的桌面、桌腳、上面的小東西）
+        bool merged = true;
+        while (merged)
+        {
+            merged = false;
+            for (int i = 0; i < boxes.Count && !merged; i++)
+            {
+                for (int j = i + 1; j < boxes.Count; j++)
+                {
+                    if (!boxes[i].Overlaps(boxes[j])) continue;
+                    Rect a = boxes[i], c = boxes[j];
+                    boxes[i] = Rect.MinMaxRect(Mathf.Min(a.xMin, c.xMin), Mathf.Min(a.yMin, c.yMin), Mathf.Max(a.xMax, c.xMax), Mathf.Max(a.yMax, c.yMax));
+                    boxes.RemoveAt(j);
+                    merged = true;
+                    break;
+                }
+            }
+        }
+        return boxes;
+    }
+
+    private static bool PointInsideAny(Vector2 p, List<Rect> boxes)
+    {
+        foreach (Rect r in boxes)
+        {
+            if (p.x > r.xMin + 0.01f && p.x < r.xMax - 0.01f && p.y > r.yMin + 0.01f && p.y < r.yMax - 0.01f) return true;
+        }
+        return false;
+    }
+
+    /// <summary>線段有沒有穿過任何一塊家具的內部（貼著邊走不算）。</summary>
+    private static bool SegmentClear(Vector2 a, Vector2 b, List<Rect> boxes)
+    {
+        foreach (Rect r in boxes)
+        {
+            // 起點或終點在家具範圍內時（例如 NPC 本來就站在桌邊），不拿這塊家具擋
+            if (PointInsideAny(a, new List<Rect> { r }) || PointInsideAny(b, new List<Rect> { r })) continue;
+            Rect inner = Rect.MinMaxRect(r.xMin + 0.01f, r.yMin + 0.01f, r.xMax - 0.01f, r.yMax - 0.01f);
+            if (SegmentHitsRect(a, b, inner)) return false;
+        }
+        return true;
+    }
+
+    private static bool SegmentHitsRect(Vector2 a, Vector2 b, Rect r)
+    {
+        // Liang–Barsky 線段裁切
+        Vector2 d = b - a;
+        float t0 = 0f, t1 = 1f;
+        float[] p = { -d.x, d.x, -d.y, d.y };
+        float[] q = { a.x - r.xMin, r.xMax - a.x, a.y - r.yMin, r.yMax - a.y };
+        for (int i = 0; i < 4; i++)
+        {
+            if (Mathf.Abs(p[i]) < 1e-6f)
+            {
+                if (q[i] < 0f) return false;
+                continue;
+            }
+            float t = q[i] / p[i];
+            if (p[i] < 0f) { if (t > t1) return false; if (t > t0) t0 = t; }
+            else { if (t < t0) return false; if (t < t1) t1 = t; }
+        }
+        return t0 < t1;
+    }
+
+    private static float PathLength(Vector3 start, List<Vector3> points, Vector3 end)
+    {
+        float len = 0f;
+        Vector3 cur = start;
+        foreach (Vector3 pt in points) { len += Vector3.Distance(cur, pt); cur = pt; }
+        return len + Vector3.Distance(cur, end);
     }
 
     private static Transform FindChildByName(Transform root, string targetName)
