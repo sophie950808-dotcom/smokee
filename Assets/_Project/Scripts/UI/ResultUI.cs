@@ -1,108 +1,142 @@
+using System;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
-/// <summary>
-/// 結算畫面：遊戲結束（GameManager.OnGameEnded）時顯示 C5 的結算面板，填入勝敗、用時、血量、暴露時間、總分、評級。
-/// [I1 整合] 由 A 在整合時依 C5 版面補上邏輯；版面與文字樣式仍由 C 負責。
-/// </summary>
+/// <summary>C14 結算：讀取 A 提供的分數、等第、頭銜及重試資格，不重新計分。</summary>
 public class ResultUI : MonoBehaviour
 {
+    [Serializable] public sealed class GradeLook
+    {
+        [Tooltip("S／A／B／C／D。")] public string Grade;
+        [Tooltip("等第強調色。")] public Color Accent = Color.white;
+        [Tooltip("等第專屬圖，可稍後替換美術。")] public Sprite Art;
+    }
     [Header("版面")]
-    [Tooltip("結算面板（C5 的 ResultPanel）。遊戲進行中隱藏，結束時顯示。")]
-    [SerializeField] private GameObject _panel;
-    [Tooltip("顯示「淨化成功／淨化失敗」的標題文字。")]
-    [SerializeField] private TMP_Text _titleText;
-    [Tooltip("顯示用時、剩餘血量、二手菸暴露時間、總分、評級的文字。")]
-    [SerializeField] private TMP_Text _statsText;
-
-    [Header("標題文字")]
-    [Tooltip("勝利時的標題。")]
+    [SerializeField, Tooltip("結算面板。")] private GameObject _panel;
+    [SerializeField, Tooltip("勝敗標題。")] private TMP_Text _titleText;
+    [SerializeField, Tooltip("用時、剩餘血量、總分。")] private TMP_Text _statsText;
+    [SerializeField, Tooltip("等第文字。")] private TMP_Text _gradeText;
+    [SerializeField, Tooltip("A 提供的頭銜。")] private TMP_Text _rankTitleText;
+    [SerializeField, Tooltip("等第強調色塊。")] private Image _gradeAccent;
+    [SerializeField, Tooltip("等第美術（可選）。")] private Image _gradeArtwork;
+    [Header("操作")]
+    [SerializeField, Tooltip("第三階段失敗時顯示。")] private Button _retryButton;
+    [SerializeField, Tooltip("重新開始。")] private Button _restartButton;
+    [SerializeField, Tooltip("返回主選單。")] private Button _menuButton;
+    [SerializeField, Tooltip("勝利後前往 Credit。")] private Button _creditsButton;
+    [SerializeField, Tooltip("同場景的 Credit 視圖。")] private CreditUI _creditUI;
+    [Header("標題與等第外觀")]
     [SerializeField] private string _winTitle = "淨化完成";
-    [Tooltip("失敗時的標題。")]
     [SerializeField] private string _loseTitle = "任務結束";
-
+    [SerializeField] private GradeLook[] _gradeLooks = new GradeLook[0];
     private GameManager _gameManager;
+    private bool _lastWasWin;
+    /// <summary>目前是否顯示結算。</summary>
+    public bool IsShowing => _panel && _panel.activeSelf;
 
-    private void Awake()
-    {
-        SetPanelVisible(false);
-    }
-
-    private void OnEnable()
-    {
-        BindGameManager(GameManager.Instance);
-    }
-
+    private void Awake() { Hide(); }
+    private void OnEnable() { BindButtons(); BindGameManager(GameManager.Instance); }
     private void Update()
     {
-        // GameManager 可能比這個元件晚啟用，所以每幀確認一次
-        GameManager manager = GameManager.Instance;
-        if (manager != _gameManager)
-            BindGameManager(manager);
+        if (GameManager.Instance != _gameManager) BindGameManager(GameManager.Instance);
     }
-
-    private void OnDisable()
-    {
-        BindGameManager(null);
-    }
+    private void OnDisable() { BindGameManager(null); UnbindButtons(); }
 
     private void BindGameManager(GameManager manager)
     {
-        if (_gameManager != null)
-            _gameManager.OnGameEnded -= ShowResult;
-
-        _gameManager = manager;
-
-        if (manager != null)
+        if (_gameManager)
         {
-            manager.OnGameEnded += ShowResult;
-
-            // 如果綁定時遊戲已經結束（錯過事件），直接顯示最後結果
-            if (manager.State == GameState.Ended)
-                ShowResult(manager.LastResult);
+            _gameManager.OnGameEnded -= ShowResult;
+            _gameManager.OnPhase3Retry -= Hide;
         }
+        _gameManager = manager;
+        if (!manager) return;
+        manager.OnGameEnded += ShowResult;
+        manager.OnPhase3Retry += Hide;
+        if (manager.State == GameState.Ended) ShowResult(manager.LastResult);
     }
 
-    /// <summary>依結算結果填入文字並顯示結算面板。</summary>
+    /// <summary>填入核心已計算的結果；失敗總分顯示破折號，不顯示暴露時間或重試次數。</summary>
     public void ShowResult(ScoreResult result)
     {
-        if (_titleText != null)
-            _titleText.text = result.IsWin ? _winTitle : _loseTitle;
-
-        if (_statsText != null)
+        _lastWasWin = result.IsWin;
+        if (_titleText) _titleText.text = result.IsWin ? _winTitle : _loseTitle;
+        if (_statsText) _statsText.text = FormatStats(result);
+        if (_gradeText) _gradeText.text = string.IsNullOrEmpty(result.Grade) ? "—" : result.Grade;
+        if (_rankTitleText) _rankTitleText.text = string.IsNullOrWhiteSpace(result.Title) ? "頭銜資料未提供" : result.Title;
+        GradeLook look = Array.Find(_gradeLooks ?? Array.Empty<GradeLook>(), x => x != null && x.Grade == result.Grade);
+        if (_gradeAccent) _gradeAccent.color = look != null ? new Color(look.Accent.r * .18f, look.Accent.g * .18f, look.Accent.b * .18f, 1) : new Color(.05f, .1f, .09f);
+        if (_gradeText) _gradeText.color = look != null ? look.Accent : Color.white;
+        if (_gradeArtwork)
         {
-            int clearSeconds = Mathf.Max(0, Mathf.RoundToInt(result.ClearTimeSeconds));
-            int smokeSeconds = Mathf.Max(0, Mathf.RoundToInt(result.SmokeSeconds));
-            _statsText.text =
-                $"用時  {clearSeconds / 60:00}:{clearSeconds % 60:00}\n" +
-                $"剩餘血量  {Mathf.RoundToInt(result.RemainingHp)}\n" +
-                $"二手菸暴露時間 {smokeSeconds} 秒\n" +
-                $"總分  {Mathf.RoundToInt(result.TotalScore)}\n" +
-                $"等級  {result.Grade}";
+            _gradeArtwork.sprite = look != null ? look.Art : null;
+            _gradeArtwork.gameObject.SetActive(_gradeArtwork.sprite);
         }
-
-        SetPanelVisible(true);
+        if (_retryButton) _retryButton.gameObject.SetActive(!result.IsWin && result.CanRetryFromPhase3);
+        if (_creditsButton) _creditsButton.gameObject.SetActive(result.IsWin && _creditUI);
+        LayoutActions();
+        if (_panel) _panel.SetActive(true);
+        BindButtons();
     }
 
-    private void SetPanelVisible(bool isVisible)
+    private void LayoutActions()
     {
-        if (_panel != null)
-            _panel.SetActive(isVisible);
+        Button extra = _retryButton && _retryButton.gameObject.activeSelf ? _retryButton
+            : _creditsButton && _creditsButton.gameObject.activeSelf ? _creditsButton : null;
+        Button[] buttons = extra ? new[] { _restartButton, _menuButton, extra } : new[] { _restartButton, _menuButton };
+        float width = 0;
+        foreach (Button button in buttons) if (button) width += button.GetComponent<RectTransform>().sizeDelta.x;
+        width += 60 * (buttons.Length - 1);
+        float x = -width / 2;
+        foreach (Button button in buttons)
+        {
+            if (!button) continue;
+            RectTransform rect = button.GetComponent<RectTransform>();
+            rect.anchoredPosition = new Vector2(x + rect.sizeDelta.x / 2, -380);
+            x += rect.sizeDelta.x + 60;
+        }
     }
 
-#if UNITY_EDITOR
-    [ContextMenu("C5/模擬勝利結算")]
-    private void PreviewWin()
+    /// <summary>獨立格式化顯示資料，便於檢查用時與失敗分數規則。</summary>
+    public static string FormatStats(ScoreResult result)
     {
-        if (Application.isPlaying)
-            ShowResult(new ScoreResult { IsWin = true, RemainingHp = 80f, ClearTimeSeconds = 270f, SmokeSeconds = 35f, TotalScore = 81.3f, Grade = "A" });
+        int seconds = Mathf.Max(0, Mathf.RoundToInt(result.ClearTimeSeconds));
+        string score = result.IsWin ? Mathf.RoundToInt(result.TotalScore).ToString() : "—";
+        return $"用時　{seconds / 60:00}:{seconds % 60:00}\n剩餘血量　{Mathf.RoundToInt(result.RemainingHp)}\n總分　{score}";
     }
 
-    [ContextMenu("C5/模擬失敗結算")]
-    private void PreviewLose()
+    /// <summary>重新挑戰時隱藏結果，不保留舊的 Credit 畫面。</summary>
+    public void Hide()
     {
-        if (Application.isPlaying)
-            ShowResult(new ScoreResult { IsWin = false, RemainingHp = 0f, ClearTimeSeconds = 200f, SmokeSeconds = 120f, TotalScore = 20f, Grade = "D" });
+        if (_creditUI && _creditUI.IsShowing) _creditUI.Close();
+        if (_panel) _panel.SetActive(false);
     }
-#endif
+    /// <summary>呼叫 A 的重新開始流程。</summary>
+    public void Restart() { if (_gameManager) _gameManager.RestartToOpening(); }
+    /// <summary>呼叫 A 的主選單返回流程。</summary>
+    public void ReturnToMenu() { if (_gameManager) _gameManager.ReturnToMainMenu(); }
+    /// <summary>只在核心允許時呼叫第三階段重試。</summary>
+    public void RetryPhase3()
+    {
+        if (_gameManager && _gameManager.CanRetryFromPhase3) _gameManager.RetryFromPhase3();
+    }
+    /// <summary>勝利後開啟 Credit；關閉後仍停留在結算。</summary>
+    public void OpenCredits() { if (_lastWasWin && _creditUI) _creditUI.Show(); }
+
+    private void BindButtons()
+    {
+        UnbindButtons();
+        if (_retryButton) _retryButton.onClick.AddListener(RetryPhase3);
+        if (_restartButton) _restartButton.onClick.AddListener(Restart);
+        if (_menuButton) _menuButton.onClick.AddListener(ReturnToMenu);
+        if (_creditsButton) _creditsButton.onClick.AddListener(OpenCredits);
+    }
+    private void UnbindButtons()
+    {
+        if (_retryButton) _retryButton.onClick.RemoveListener(RetryPhase3);
+        if (_restartButton) _restartButton.onClick.RemoveListener(Restart);
+        if (_menuButton) _menuButton.onClick.RemoveListener(ReturnToMenu);
+        if (_creditsButton) _creditsButton.onClick.RemoveListener(OpenCredits);
+    }
 }

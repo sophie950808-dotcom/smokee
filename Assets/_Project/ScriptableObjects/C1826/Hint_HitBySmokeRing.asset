@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Hint_HitBySmokeRing
   m_EditorClassIdentifier: 
   Id: 3
-  Text: "\u5C0F\u5FC3\uFF01\u9583\u907F\u83F8\u5708\uFF0C\u88AB\u64CA\u4E2D\u6703\u6263\u8840\uFF01"
+  Text: "\u5C0F\u5FC3\u83F8\u5708\uFF01\u79FB\u52D5\u9583\u907F\uFF0C\u907F\u514D\u53D7\u5230\u50B7\u5BB3\uFF01"
   Style: 1
   Seconds: 2
   FlashSlot: 0
