@@ -42,7 +42,7 @@ public static class CUIBuilder
     public static TMP_Text Text(Transform parent, string name, Vector2 size, Vector2 position, string text, float fontSize, TMP_FontAsset font)
     {
         TMP_Text t = Rect(parent, name, size, position).gameObject.AddComponent<TextMeshProUGUI>();
-        t.font = font ? font : TMP_Settings.defaultFontAsset; t.text = text; t.fontSize = fontSize;
+        t.font = CubicFontThemeRuntime.Resolve(font ? font : TMP_Settings.defaultFontAsset); t.text = text; t.fontSize = fontSize;
         t.alignment = TextAlignmentOptions.Center; t.raycastTarget = false; t.textWrappingMode = TextWrappingModes.Normal; return t;
     }
     /// <summary>建立滑鼠按鈕。</summary>

@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d6ebce4ab529e4ed59c5dcbf66956264, type: 3}
+  m_Name: Credits_C28
+  m_EditorClassIdentifier: 
+  GameTitle: "\u83F8\u83F8\u4E00\u7184"
+  Members:
+  - Name: "\u80E1\u59A4\u5B89"
+    Role: "\u6838\u5FC3\u6D41\u7A0B\u3001\u73A9\u5BB6\u64CD\u4F5C\u3001\u6230\u9B25\u8207
+      BOSS \u908F\u8F2F\u3001\u5171\u7528\u4ECB\u9762\u6574\u5408"
+  - Name: "\u80E1\u96C5\u7426"
+    Role: "\u602A\u7269\u3001\u5E8F\u7AE0\u8207\u958B\u5834\u6F14\u51FA\u3001NPC
+      \u6545\u4E8B\u3001\u5834\u666F\u914D\u7F6E\u8207\u8996\u89BA\u7279\u6548"
+  - Name: "\u9023\u7964\u4E98"
+    Role: "\u4F7F\u7528\u8005\u4ECB\u9762\u3001\u80CC\u5305\u8207\u9053\u5177\u4ECB\u9762\u3001\u5C0F\u904A\u6232\u3001\u6587\u5B57\u8CC7\u6599\u8207\u88FD\u4F5C\u540D\u55AE"
+  Instructor: "\u5433\u5CB1\u82B8"
+  Assets: "\u4EBA\u7269\u6A21\u578B\nLow Poly Character Collection 3 \u2014 Hodaart\nUnity
+    Asset Store\uFF0FStandard Unity Asset Store EULA\n\n\u57CE\u5E02\u8207\u9053\u5177\u5834\u666F\u7D20\u6750\nLow
+    Poly City FREE\nAcoustic Guitar\n\n\u89D2\u8272\u52D5\u4F5C\nMixamo \u2014 Adobe\n\n\u50CF\u7D20\u5B57\u578B\n\u4FD0\u65B9\u9AD411\u865F\uFF0FCubic
+    11 \u2014 ACh-K\nSIL Open Font License 1.1\nhttps://github.com/ACh-K/Cubic-11\n\n\u7E41\u9AD4\u4E2D\u6587\u5B57\u578B\nNoto
+    Sans TC \u2014 Google\nSIL Open Font License 1.1"
+  Education: "\u885B\u6559\u8CC7\u6599\u4F86\u6E90\n\u885B\u751F\u798F\u5229\u90E8\u570B\u6C11\u5065\u5EB7\u7F72\nhttps://www.hpa.gov.tw/\n\n\u611F\u8B1D\u53C3\u8207\u8A66\u73A9\u3001\u63D0\u51FA\u5EFA\u8B70\u8207\u5354\u52A9\u88FD\u4F5C\u7684\u6BCF\u4E00\u4F4D\u5925\u4F34\u3002\n\n\u672C\u4F5C\u54C1\u4E2D\u7684\u904A\u6232\u9053\u5177\u6548\u679C\u5C6C\u65BC\u904A\u6232\u8A2D\u8A08\uFF0C\u4E0D\u80FD\u53D6\u4EE3\u771F\u5BE6\u85E5\u54C1\u4F7F\u7528\u8AAA\u660E\u6216\u5C08\u696D\u91AB\u7642\u5EFA\u8B70\u3002"
+  SurveyUrl: 

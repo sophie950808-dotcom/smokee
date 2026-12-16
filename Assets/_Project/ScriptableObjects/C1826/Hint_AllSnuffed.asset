@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Hint_AllSnuffed
   m_EditorClassIdentifier: 
   Id: 6
-  Text: "\u7159\u9727\u4F86\u6E90\u5DF2\u5207\u65B7\uFF01\u5168\u529B\u64CA\u5012\u5927\u7159\u602A\uFF01"
+  Text: "\u5438\u83F8\u8005\u7684\u83F8\u5DF2\u7184\u6EC5\uFF01\u96C6\u4E2D\u653B\u64CA\u5927\u7159\u602A\uFF01"
   Style: 3
   Seconds: 2
   FlashSlot: 0

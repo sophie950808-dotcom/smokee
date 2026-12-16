@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Hint_BossLanded
   m_EditorClassIdentifier: 
   Id: 2
-  Text: "\u5927\u7159\u602A\u843D\u5730\u4E86\uFF01\u5FEB\u9760\u8FD1\u6309\u5DE6\u9375\u653B\u64CA\uFF01"
+  Text: "\u5927\u7159\u602A\u843D\u5730\u4E86\uFF01\u9760\u8FD1\u5F8C\u6309\u6ED1\u9F20\u5DE6\u9375\u63EE\u62F3\uFF01"
   Style: 1
   Seconds: 2
   FlashSlot: 0

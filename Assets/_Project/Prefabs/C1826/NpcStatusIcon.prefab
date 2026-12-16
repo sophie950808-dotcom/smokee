@@ -44,7 +44,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fb7825a9f221e40da9ae6e980c421270, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  Font: {fileID: 11400000, guid: 6b486f3c9a8954ef1ae853b935363081, type: 2}
+  Font: {fileID: 11400000, guid: fe7e45e34f8aa4425bdf649af9788980, type: 2}
   Offset: {x: 0, y: 2.5, z: 0}
   HelpGlyph: '!'
   RewardGlyph: "\u79AE"

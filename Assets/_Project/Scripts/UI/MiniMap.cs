@@ -90,6 +90,14 @@ public class MiniMap : MonoBehaviour
                 Mathf.Max(1, Mathf.Min(_expandedSize.y, available.y)));
         }
         else _panel.sizeDelta = _compactSize;
+        // C16：感應區跟隨左上角普通版位置；放大時仍保留原位置作為移入入口。
+        if (_compactHitArea && _compactHitArea != _panel)
+        {
+            _compactHitArea.anchorMin = _compactHitArea.anchorMax = new Vector2(0, 1);
+            _compactHitArea.pivot = new Vector2(0, 1);
+            _compactHitArea.anchoredPosition = new Vector2(20, -20);
+            _compactHitArea.sizeDelta = _compactSize;
+        }
     }
     private Vector2 Project(Vector3 position)
     {

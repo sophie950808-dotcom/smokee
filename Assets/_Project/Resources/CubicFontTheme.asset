@@ -1,0 +1,16 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6455fcad40d9749ffacddd9d5003f519, type: 3}
+  m_Name: CubicFontTheme
+  m_EditorClassIdentifier: 
+  PrimaryFont: {fileID: 11400000, guid: fe7e45e34f8aa4425bdf649af9788980, type: 2}
+  LegacyFont: {fileID: 12800000, guid: 2a6cdd707db6448f08d2da0a2531a004, type: 3}
