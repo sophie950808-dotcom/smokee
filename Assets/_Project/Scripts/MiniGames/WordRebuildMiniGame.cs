@@ -9,11 +9,11 @@ using UnityEngine.UI;
 /// <summary>三回合文字重組：支援拖曳與點擊填入、答對格亮綠鎖定、答錯彈回與提示按鈕。</summary>
 public sealed class WordRebuildMiniGame : MiniGameView
 {
-    private static readonly Color SlotNormalColor = new Color(.18f, .22f, .25f, 1f);
-    private static readonly Color SlotLockedColor = new Color(.20f, .50f, .34f, 1f);
-    private static readonly Color SlotWrongColor = new Color(.55f, .22f, .24f, 1f);
-    private static readonly Color TokenNormalColor = new Color(.27f, .42f, .44f, 1f);
-    private static readonly Color TokenLockedColor = new Color(.24f, .58f, .38f, 1f);
+    private static readonly Color SlotNormalColor = UArtTheme.Paper;
+    private static readonly Color SlotLockedColor = UArtTheme.Olive;
+    private static readonly Color SlotWrongColor = UArtTheme.Orange;
+    private static readonly Color TokenNormalColor = UArtTheme.Paper;
+    private static readonly Color TokenLockedColor = UArtTheme.Olive;
 
     private RectTransform _layer;
     private TMP_Text _hint;
@@ -38,7 +38,7 @@ public sealed class WordRebuildMiniGame : MiniGameView
     {
         if (_layer) { _layer.gameObject.SetActive(false); Destroy(_layer.gameObject); }
         _layer = CUIBuilder.Rect(Panel, "Round" + RoundIndex, new Vector2(1920, 1080), Vector2.zero);
-        CUIBuilder.Image(_layer, "Backdrop", new Vector2(1920, 1080), Vector2.zero, new Color(.075f, .07f, .09f, 1));
+        CUIBuilder.Image(_layer, "UArtWordBackground", new Vector2(1920,1080),Vector2.zero,UArtTheme.Paper);
         var r = Settings.Rounds[RoundIndex];
         _broken = false;
         _checking = false;
@@ -48,10 +48,10 @@ public sealed class WordRebuildMiniGame : MiniGameView
         _slots.Clear();
         _slotImages.Clear();
 
-        CUIBuilder.Text(_layer, "Title", new Vector2(1500, 80), new Vector2(0, 460),
-            "打破話語的束縛　" + (RoundIndex + 1) + " / " + Settings.Rounds.Count, 34, Font);
-        Button block = CUIBuilder.Button(_layer, "BreakWords", new Vector2(1460, 170), new Vector2(0, 310),
-            r.Challenge + "\n（點擊敲碎這句話）", Font);
+        CUIBuilder.Text(_layer, "Title", new Vector2(1500,80),new Vector2(0,438),
+            "把想說的話拼回來　" + (RoundIndex + 1) + " / " + Settings.Rounds.Count, 34, Font);
+        Button block = CUIBuilder.Button(_layer, "BreakWords", new Vector2(1400,148),new Vector2(0,245),
+            r.Challenge + "\n點擊這句話，開始重組", Font);
         block.onClick.AddListener(() =>
         {
             if (CanOperate && !_broken)
@@ -60,7 +60,7 @@ public sealed class WordRebuildMiniGame : MiniGameView
                 BreakWords();
             }
         });
-        _hint = CUIBuilder.Text(_layer, "Hint", new Vector2(1240, 110), new Vector2(-120, -450), r.Hint, 28, Font);
+        _hint = CUIBuilder.Text(_layer, "Hint", new Vector2(1160,110),new Vector2(-150,-419),r.Hint,26, Font);
     }
 
     /// <summary>點擊話語後拆成可拖曳與可點擊的詞組。</summary>
@@ -72,17 +72,20 @@ public sealed class WordRebuildMiniGame : MiniGameView
         var block = _layer.Find("BreakWords");
         if (block) block.gameObject.SetActive(false);
 
+        CUIBuilder.Text(_layer,"Challenge",new Vector2(1420,100),new Vector2(0,295),"朋友原本說："+r.Challenge,30,Font);
+        CUIBuilder.Text(_layer,"AnswerInstruction",new Vector2(1400,60),new Vector2(0,177),"把真正想說的詞，依序放進空格",26,Font);
         _placed = new int[r.Answer.Length];
         _lockedSlots = new bool[r.Answer.Length];
         for (int i = 0; i < _placed.Length; i++)
         {
             _placed[i] = -1;
             _lockedSlots[i] = false;
-            var slotImg = CUIBuilder.Image(_layer, "Slot" + i, new Vector2(235, 85),
-                new Vector2((i - (_placed.Length - 1) / 2f) * 255, 110), SlotNormalColor);
+            var slotImg = CUIBuilder.Image(_layer, "Slot" + i, new Vector2(224,92),
+                new Vector2((i - (_placed.Length - 1) / 2f) * 250,72), SlotNormalColor);
+            slotImg.sprite=UArtTheme.Art("word-card");slotImg.type=Image.Type.Sliced;
             _slotImages.Add(slotImg);
             _slots.Add(slotImg.rectTransform);
-            CUIBuilder.Text(slotImg.rectTransform, "Index", new Vector2(220, 75), Vector2.zero, (i + 1).ToString(), 26, Font);
+            CUIBuilder.Text(slotImg.rectTransform, "Index", new Vector2(204,76), Vector2.zero, (i + 1).ToString(), 26, Font);
         }
 
         _homes = new Vector2[r.Tokens.Length];
@@ -90,10 +93,10 @@ public sealed class WordRebuildMiniGame : MiniGameView
         for (int i = 0; i < r.Tokens.Length; i++)
         {
             _from[i] = -1;
-            _homes[i] = new Vector2(-540 + i % 5 * 270, -80 - i / 5 * 110);
-            var img = CUIBuilder.Image(_layer, "Token" + i, new Vector2(235, 85), _homes[i], TokenNormalColor);
+            _homes[i] = new Vector2((i%5-(Mathf.Min(5,r.Tokens.Length-i/5*5)-1)*.5f)*250,-100-i/5*102);
+            var img = CUIBuilder.Image(_layer, "Token" + i, new Vector2(224,92), _homes[i], TokenNormalColor);
             _tokenImages.Add(img);
-            CUIBuilder.Text(img.transform, "Word", new Vector2(225, 75), Vector2.zero, r.Tokens[i], 27, Font);
+            CUIBuilder.Text(img.transform, "Word", new Vector2(204,76), Vector2.zero, r.Tokens[i],30,Font);
 
             int tokenIdx = i;
             var token = img.gameObject.AddComponent<CDragToken>();
@@ -110,10 +113,10 @@ public sealed class WordRebuildMiniGame : MiniGameView
         }
 
         // 右下角「提示一下」按鈕：自動幫填一個還沒對的格子並鎖成綠色
-        Button hintBtn = CUIBuilder.Button(_layer, "HintButton", new Vector2(260, 68), new Vector2(730, -450), "提示一下", Font);
+        Button hintBtn = CUIBuilder.Button(_layer, "HintButton", new Vector2(240,80),new Vector2(730,-420), "提示一下", Font);
         hintBtn.onClick.AddListener(ApplyOneHint);
 
-        _hint.text = r.Hint + "\n（點擊或拖曳詞卡填入空格，卡關可按右下角「提示一下」）";
+        _hint.text=r.Hint+"\n點擊或拖曳詞卡；需要幫忙時按「提示一下」。";
     }
 
     private bool IsTokenLocked(int tokenIndex)
@@ -349,7 +352,7 @@ public sealed class WordRebuildMiniGame : MiniGameView
             for (int k = 0; k < wrongSlots.Count; k++)
             {
                 int s = wrongSlots[k];
-                _slots[s].anchoredPosition = new Vector2((s - (_placed.Length - 1) / 2f) * 255, 110);
+                _slots[s].anchoredPosition = new Vector2((s - (_placed.Length - 1) / 2f) * 250,72);
                 if (s < _slotImages.Count) _slotImages[s].color = SlotNormalColor;
                 int wrongToken = _placed[s];
                 _placed[s] = -1;

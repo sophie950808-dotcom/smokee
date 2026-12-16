@@ -45,7 +45,7 @@ public sealed class DynamicHintUI : MonoBehaviour
         Bind();if(Time.timeScale<=0||(_manager&&(_manager.IsInterrupted||_manager.State==GameState.Paused)))return;
         if(_remaining<=0&&_queue.Count>0)
         {
-            var d=_queue.Dequeue();_text.text=d.Text;_text.color=d.Style==HintStyle.CenterAlert?new Color(1,.35f,.3f):Color.white;
+            var d=_queue.Dequeue();_text.text=d.Text;_text.color=UArtTheme.Ink;
             float y=d.Style==HintStyle.TopBanner?430:d.Style==HintStyle.Short?310:d.Style==HintStyle.CenterBubble?160:0;
             _text.rectTransform.anchoredPosition=new Vector2(0,y);_remaining=_duration=Mathf.Max(.1f,d.Seconds);
             if(HotbarUI.Instance){if(d.Id==BossHintId.BattleStart)for(int i=1;i<=3;i++)HotbarUI.Instance.FlashSlot(i);else HotbarUI.Instance.FlashSlot(d.FlashSlot);}

@@ -12,16 +12,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 35b6de14045934c7694f84ba59c64f15, type: 3}
   m_Name: MiniGames
   m_EditorClassIdentifier: 
-  LineArt: {fileID: 0}
-  ColorArt: {fileID: 0}
+  LineArt: {fileID: 2800000, guid: 8ae53b649b8694911879a1d2ac0d72d1, type: 3}
+  ColorArt: {fileID: 2800000, guid: 3f74f31fe7a654327b7ae43c4812a188, type: 3}
   PaintMask: {fileID: 2800000, guid: 625fa4c5bdd8c4f0bbe0cc8d973ec95c, type: 2}
-  FinishCoverage: 0.8
+  FinishCoverage: 1
   BrushRadius: 6
   Palette:
-  - {r: 0.94, g: 0.55, b: 0.35, a: 1}
-  - {r: 0.35, g: 0.68, b: 0.46, a: 1}
-  - {r: 0.35, g: 0.6, b: 0.83, a: 1}
-  - {r: 0.92, g: 0.75, b: 0.32, a: 1}
+  - {r: 0.8235294, g: 0.3254902, b: 0.29803923, a: 1}
+  - {r: 0.88235295, g: 0.5568628, b: 0.25490198, a: 1}
+  - {r: 0.92156863, g: 0.7647059, b: 0.2627451, a: 1}
+  - {r: 0.40784314, g: 0.61960787, b: 0.36862746, a: 1}
+  - {r: 0.3372549, g: 0.5921569, b: 0.7764706, a: 1}
+  - {r: 0.62352943, g: 0.45882353, b: 0.7176471, a: 1}
   ColoringMessage: "\u5E0C\u671B\u7238\u7238\u5065\u5EB7\u5FEB\u6A02"
   Rounds:
   - Challenge: "\u59B3\u4E0D\u60F3\u8DDF\u6211\u5011\u4E00\u8D77\u62BD\u83F8\u55CE\uFF1F"
@@ -78,15 +80,15 @@ MonoBehaviour:
   WrongAnswerHint: "\u518D\u60F3\u60F3\u770B\uFF0C\u54EA\u4E9B\u8A71\u624D\u662F\u5973\u5B69\u771F\u6B63\u60F3\u8AAA\u7684\uFF1F"
   Photos:
   - Year: 1975
-    Art: {fileID: 0}
+    Art: {fileID: 21300000, guid: 5b80f3ebe65c542859d0c11d2f95d887, type: 3}
     Caption: "\u5169\u4EBA\u9A0E\u8173\u8E0F\u8ECA\u7684\u5408\u7167"
     Memory: "\u4ED6\u90A3\u6642\u5019\u7626\u5DF4\u5DF4\u7684\uFF0C\u9A0E\u8173\u8E0F\u8ECA\u8F09\u6211\u53BB\u770B\u96FB\u5F71\uFF0C\u7DCA\u5F35\u5230\u9A0E\u9032\u6C34\u6E9D\u88E1\u3002"
   - Year: 1976
-    Art: {fileID: 0}
+    Art: {fileID: 21300000, guid: b49bbe5f4b7c84e73bc85d482eef100d, type: 3}
     Caption: "\u7D50\u5A5A\u7167"
     Memory: "\u7D50\u5A5A\u90A3\u5929\uFF0C\u4ED6\u628A\u6211\u7684\u540D\u5B57\u5FF5\u932F\uFF0C\u5168\u5834\u7684\u4EBA\u90FD\u5728\u7B11\u3002"
   - Year: 2005
-    Art: {fileID: 0}
+    Art: {fileID: 21300000, guid: 3995d94d12ecd4cc7b3f99cbbb7e078d, type: 3}
     Caption: "\u963F\u516C\u62B1\u8457\u525B\u51FA\u751F\u7684\u5B6B\u5B50"
     Memory: "\u62B1\u5B6B\u5B50\u90A3\u5929\u4ED6\u8AAA\uFF0C\u4ED6\u8981\u6D3B\u5230\u770B\u5B6B\u5B50\u7D50\u5A5A\u3002"
   EmptyYear: 2026

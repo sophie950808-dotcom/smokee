@@ -1,4 +1,5 @@
 using TMPro;
+using UnityEngine.UI;
 using UnityEngine;
 
 /// <summary>顯示玩家血量、第一階段起的用時與淨化進度。</summary>
@@ -25,6 +26,31 @@ public class HUD : MonoBehaviour
     [Tooltip("顯示短暫提示，包含 B12 拒絕警示；不覆蓋持續任務。")]
     [SerializeField] private TMP_Text _toastText;
 
+    [SerializeField] private Image _artHpFill,_artProgressFill;
+    private void Awake(){ApplyLightLayout();}
+    /// <summary>頂部血條、右上計時與右側城市乾淨度水瓶，保留原有核心資料接線。</summary>
+    public void ApplyLightLayout()
+    {
+        var canvas=GetComponentInChildren<Canvas>(true);if(!canvas)canvas=GetComponentInParent<Canvas>();if(!canvas)return;
+        var parent=canvas.transform;
+        foreach(Image image in GetComponentsInChildren<Image>(true))if(!image.name.StartsWith("UArtHUD"))image.enabled=false;
+        foreach(var text in GetComponentsInChildren<TMP_Text>(true))if(text!=_hpText&&text!=_timeText&&text!=_progressText&&text!=_taskText&&text!=_toastText&&text!=_interactPromptText&&!text.name.StartsWith("UArtTextShadow"))text.enabled=false;
+        void Label(TMP_Text text,Vector2 anchor,Vector2 pivot,Vector2 size,Vector2 pos,float font,TextAlignmentOptions align)
+        {if(!text)return;var r=text.rectTransform;r.SetParent(parent,false);r.anchorMin=r.anchorMax=anchor;r.pivot=pivot;r.sizeDelta=size;r.anchoredPosition=pos;text.fontSize=font;text.enableAutoSizing=false;text.alignment=align;text.color=new Color(1,1,1,.9f);text.margin=Vector4.zero;UArtTheme.Plain(text);}
+        Label(_hpText,new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(720,38),new Vector2(0,-45),26,TextAlignmentOptions.Center);
+        Label(_timeText,Vector2.one,Vector2.one,new Vector2(230,64),new Vector2(-34,-25),44,TextAlignmentOptions.Right);if(_timeText)_timeText.color=new Color(1,1,1,.65f);
+        Label(_progressText,new Vector2(1,.58f),new Vector2(1,.5f),new Vector2(230,86),new Vector2(-18,-126),26,TextAlignmentOptions.Center);
+        Label(_taskText,new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(1100,76),new Vector2(0,-104),34,TextAlignmentOptions.Center);
+        Label(_toastText,new Vector2(.5f,0),new Vector2(.5f,0),new Vector2(1420,80),new Vector2(0,214),32,TextAlignmentOptions.Center);
+        Label(_interactPromptText,new Vector2(.5f,0),new Vector2(.5f,0),new Vector2(1000,60),new Vector2(0,126),30,TextAlignmentOptions.Center);
+        Image Make(string name,Vector2 size,Vector2 pos,Color color,Vector2 anchor)
+        {var found=parent.Find(name);var image=found?found.GetComponent<Image>():CUIBuilder.Image(parent,name,size,pos,color);var r=image.rectTransform;r.anchorMin=r.anchorMax=anchor;r.pivot=new Vector2(.5f,.5f);r.sizeDelta=size;r.anchoredPosition=pos;image.color=color;image.raycastTarget=false;return image;}
+        var track=Make("UArtHUDHealthTrack",new Vector2(720,22),new Vector2(0,-30),new Color(.12f,.1f,.08f,.55f),new Vector2(.5f,1));track.sprite=UArtTheme.Art("flat-panel");track.type=Image.Type.Sliced;
+        _artHpFill=Make("UArtHUDHealthFill",new Vector2(712,14),new Vector2(0,-30),UArtTheme.Olive,new Vector2(.5f,1));_artHpFill.sprite=CUIBuilder.SolidSprite;_artHpFill.type=Image.Type.Filled;_artHpFill.fillMethod=Image.FillMethod.Horizontal;
+        var bottle=Make("UArtHUDBottleMask",new Vector2(88,178),new Vector2(-132,0),Color.white,new Vector2(1,.58f));bottle.sprite=UArtTheme.Art("bottle-mask");bottle.type=Image.Type.Simple;var mask=bottle.GetComponent<Mask>();if(!mask)mask=bottle.gameObject.AddComponent<Mask>();mask.showMaskGraphic=false;
+        var water=bottle.transform.Find("UArtHUDWater");_artProgressFill=water?water.GetComponent<Image>():CUIBuilder.Image(bottle.transform,"UArtHUDWater",new Vector2(88,178),Vector2.zero,new Color(.36f,.74f,.83f,.85f));_artProgressFill.sprite=CUIBuilder.SolidSprite;_artProgressFill.type=Image.Type.Filled;_artProgressFill.fillMethod=Image.FillMethod.Vertical;_artProgressFill.fillOrigin=0;_artProgressFill.raycastTarget=false;if(!water)_artProgressFill.fillAmount=0;
+        var outline=Make("UArtHUDBottleOutline",new Vector2(88,178),new Vector2(-132,0),Color.white,new Vector2(1,.58f));outline.sprite=UArtTheme.Art("bottle-outline");outline.type=Image.Type.Simple;
+    }
     private float _toastRemaining;
     private GameManager _gameManager;
     private int _displayedSeconds = -1;
@@ -73,6 +99,7 @@ public class HUD : MonoBehaviour
     private void Update()
     {
         GameManager manager = GameManager.Instance;
+        if(_artProgressFill&&manager)_artProgressFill.fillAmount=Mathf.MoveTowards(_artProgressFill.fillAmount,Mathf.Clamp01(manager.PurificationProgress/100f),Time.unscaledDeltaTime*.22f);
         if (manager != _gameManager)
             BindGameManager(manager);
 
@@ -149,6 +176,7 @@ public class HUD : MonoBehaviour
 
     private void ShowHealth(float current, float maximum)
     {
+        if(!_artHpFill)ApplyLightLayout();var fill=_artHpFill;if(fill)fill.fillAmount=maximum>0?Mathf.Clamp01(current/maximum):0;
         if (_hpText != null)
             _hpText.text = $"{Mathf.RoundToInt(current)} / {Mathf.RoundToInt(maximum)}";
     }
@@ -167,7 +195,8 @@ public class HUD : MonoBehaviour
 
     private void ShowProgress(float progress)
     {
+        if(!_artProgressFill)ApplyLightLayout();if(_artProgressFill&&!Application.isPlaying)_artProgressFill.fillAmount=Mathf.Clamp01(progress/100f);
         if (_progressText != null)
-            _progressText.text = $"{Mathf.RoundToInt(progress)}% / 100%";
+            _progressText.text = $"城市乾淨度\n{Mathf.RoundToInt(progress)}%";
     }
 }

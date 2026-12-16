@@ -71,15 +71,24 @@ public sealed class AmbientDialogueBubble : MonoBehaviour
         _onHidden = onHidden;
         _displaySeconds = SafeSeconds(displaySeconds, 4f);
         _text.text = text;
-        Vector2 natural = _text.GetPreferredValues(text, Mathf.Infinity, Mathf.Infinity);
-        float width = Mathf.Clamp(natural.x + 32f, 120f, 320f);
-        Vector2 wrapped = _text.GetPreferredValues(text, width - 32f, Mathf.Infinity);
-        _panel.sizeDelta = new Vector2(width, Mathf.Clamp(wrapped.y + 24f, 56f, 120f));
+        ApplyRoomyLayout(text);
         _group.gameObject.SetActive(true);
         _group.alpha = 0f;
         _group.transform.localScale = Vector3.one * .9f;
         _elapsed = 0f;
         _state = DisplayState.FadingIn;
+    }
+
+    /// <summary>依文字內容留下足夠內距，不用固定高度壓縮多行氣泡。</summary>
+    public void ApplyRoomyLayout(string value=null)
+    {
+        if(!_text||!_panel)return;_text.fontSize=24;_text.enableAutoSizing=false;_text.lineSpacing=4;_text.margin=Vector4.zero;_text.alignment=TextAlignmentOptions.Center;
+        string text=value??_text.text;float width=Mathf.Clamp(_text.GetPreferredValues(text,Mathf.Infinity,Mathf.Infinity).x+56,150,400);float height=_text.GetPreferredValues(text,width-56,Mathf.Infinity).y+40;
+        _panel.sizeDelta=new Vector2(width,Mathf.Max(80,height));var rect=_text.rectTransform;rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;rect.offsetMin=new Vector2(28,20);rect.offsetMax=new Vector2(-28,-20);
+        Transform tail=_panel.Find("Tail");
+        if(!tail&&_group)tail=_group.transform.Find("Tail");
+        if(tail is RectTransform tailRect){tailRect.SetParent(_panel,false);tailRect.anchorMin=tailRect.anchorMax=new Vector2(.5f,0);tailRect.pivot=new Vector2(.5f,1);tailRect.anchoredPosition=new Vector2(0,2);tailRect.sizeDelta=new Vector2(20,12);var tailImage=tail.GetComponent<UnityEngine.UI.Image>();if(tailImage)tailImage.color=new Color(1,1,1,.8f);}
+        var image=_panel.GetComponent<UnityEngine.UI.Image>();if(image){image.sprite=UArtTheme.Art("flat-panel");image.type=UnityEngine.UI.Image.Type.Sliced;image.color=new Color(1,1,1,.8f);}
     }
 
     /// <summary>提早淡出；重複呼叫不會重設淡出時間或重複通知。</summary>

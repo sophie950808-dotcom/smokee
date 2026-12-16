@@ -12,6 +12,8 @@ GameObject:
   - component: {fileID: 3815500980894583555}
   - component: {fileID: 2078076641981499273}
   - component: {fileID: 3606241761729416407}
+  - component: {fileID: 2271578849232121277}
+  - component: {fileID: 665266977118508911}
   m_Layer: 0
   m_Name: ExposureWarningText
   m_TagString: Untagged
@@ -36,7 +38,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.61}
   m_AnchorMax: {x: 0.5, y: 0.61}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 649.2, y: 77}
+  m_SizeDelta: {x: 1520, y: 108}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &3815500980894583555
 CanvasRenderer:
@@ -96,12 +98,12 @@ MonoBehaviour:
   m_fontSize: 36
   m_fontSizeBase: 36
   m_fontWeight: 400
-  m_enableAutoSizing: 0
-  m_fontSizeMin: 18
-  m_fontSizeMax: 72
+  m_enableAutoSizing: 1
+  m_fontSizeMin: 24
+  m_fontSizeMax: 36
   m_fontStyle: 0
-  m_HorizontalAlignment: 1
-  m_VerticalAlignment: 256
+  m_HorizontalAlignment: 2
+  m_VerticalAlignment: 512
   m_textAlignment: 65535
   m_characterSpacing: 0
   m_wordSpacing: 0
@@ -151,3 +153,30 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _exposureSystem: {fileID: 0}
   _warningText: {fileID: 2078076641981499273}
+--- !u!114 &2271578849232121277
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1327576992710106565}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a2383ed4f14514309995fa423bbc02b0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _plate: {fileID: 0}
+  _visible: 0
+--- !u!114 &665266977118508911
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1327576992710106565}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d98ee5aee51694777b80318213e52e96, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _shadow: {fileID: 0}

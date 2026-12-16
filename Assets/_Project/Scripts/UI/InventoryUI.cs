@@ -48,9 +48,9 @@ public sealed class InventoryUI : MonoBehaviour
 
     [Header("格子顏色")]
     [Tooltip("選取中的格子背景色。")]
-    [SerializeField] private Color _selectedColor = new Color(0.30f, 0.60f, 0.80f, 0.95f);
+    [SerializeField] private Color _selectedColor = new Color32(216,155,68,255);
     [Tooltip("一般格子背景色。")]
-    [SerializeField] private Color _normalColor = new Color(0.12f, 0.16f, 0.22f, 0.80f);
+    [SerializeField] private Color _normalColor = new Color32(242,229,200,255);
 
     private ItemType? _lastSelected;
     private float _nameTimer;

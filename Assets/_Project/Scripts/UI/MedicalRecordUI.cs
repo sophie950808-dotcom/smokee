@@ -12,9 +12,10 @@ public sealed class MedicalRecordUI : CModalUI
     private void Awake()
     {
         if(Instance&&Instance!=this){enabled=false;return;}Instance=this;BuildPanel("MedicalRecord");
+        var phone=CUIBuilder.Image(_panel,"UArtPhone",new Vector2(1180,970),Vector2.zero,Color.white);phone.sprite=UArtTheme.Art("phone");phone.type=UnityEngine.UI.Image.Type.Sliced;phone.raycastTarget=false;
         CUIBuilder.Text(_panel,"Title",new Vector2(950,100),new Vector2(0,350),"就診紀錄｜虛構劇情資料",38,_font);
-        _body=CUIBuilder.Text(_panel,"Records",new Vector2(1000,530),new Vector2(0,30),"",28,_font);
-        CUIBuilder.Button(_panel,"Close",new Vector2(380,75),new Vector2(0,-350),"關閉紀錄，繼續對話",_font).onClick.AddListener(Close);
+        _body=CUIBuilder.Text(_panel,"Records",new Vector2(1000,510),new Vector2(0,30),"",36,_font);
+        CUIBuilder.Button(_panel,"Close",new Vector2(620,96),new Vector2(0,-350),"關閉紀錄，繼續對話",_font).onClick.AddListener(Close);
     }
     /// <summary>顯示虛構紀錄；資料未指定時顯示待補資料，不捏造內容。</summary>
     public void Show(MedicalRecordData data,Action onClosed)
