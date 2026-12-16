@@ -61,16 +61,18 @@ public class ResultUI : MonoBehaviour
     public void ShowResult(ScoreResult result)
     {
         _lastWasWin = result.IsWin;
+        if (_panel) UArtTheme.Background(_panel.transform,result.IsWin?"win-bg":"lose-bg");
         if (_titleText) _titleText.text = result.IsWin ? _winTitle : _loseTitle;
         if (_statsText) _statsText.text = FormatStats(result);
         if (_gradeText) _gradeText.text = string.IsNullOrEmpty(result.Grade) ? "—" : result.Grade;
         if (_rankTitleText) _rankTitleText.text = string.IsNullOrWhiteSpace(result.Title) ? "頭銜資料未提供" : result.Title;
         GradeLook look = Array.Find(_gradeLooks ?? Array.Empty<GradeLook>(), x => x != null && x.Grade == result.Grade);
-        if (_gradeAccent) _gradeAccent.color = look != null ? new Color(look.Accent.r * .18f, look.Accent.g * .18f, look.Accent.b * .18f, 1) : new Color(.05f, .1f, .09f);
-        if (_gradeText) _gradeText.color = look != null ? look.Accent : Color.white;
+        if (_gradeAccent) _gradeAccent.color = look != null ? UArtTheme.Paper : UArtTheme.Paper;
+        if (_gradeText) _gradeText.color = UArtTheme.Ink;
         if (_gradeArtwork)
         {
-            _gradeArtwork.sprite = look != null ? look.Art : null;
+            _gradeArtwork.preserveAspect=true;
+            _gradeArtwork.sprite = UArtTheme.Art("grade-"+result.Grade); if(!_gradeArtwork.sprite) _gradeArtwork.sprite=look != null ? look.Art : null;
             _gradeArtwork.gameObject.SetActive(_gradeArtwork.sprite);
         }
         if (_retryButton) _retryButton.gameObject.SetActive(!result.IsWin && result.CanRetryFromPhase3);

@@ -36,20 +36,20 @@ public static class CUIBuilder
     /// <summary>建立色塊；圖片可在 Inspector 替換。</summary>
     public static Image Image(Transform parent, string name, Vector2 size, Vector2 position, Color color)
     {
-        Image i = Rect(parent, name, size, position).gameObject.AddComponent<Image>(); i.color = color; return i;
+        Image i = Rect(parent, name, size, position).gameObject.AddComponent<Image>(); i.color = color; if(name=="BreakWords"||name.StartsWith("Token")){i.sprite=UArtTheme.Art("word-card");i.type=UnityEngine.UI.Image.Type.Sliced;i.color=Color.white;} return i;
     }
     /// <summary>建立文字並沿用專案字型。</summary>
     public static TMP_Text Text(Transform parent, string name, Vector2 size, Vector2 position, string text, float fontSize, TMP_FontAsset font)
     {
         TMP_Text t = Rect(parent, name, size, position).gameObject.AddComponent<TextMeshProUGUI>();
         t.font = CubicFontThemeRuntime.Resolve(font ? font : TMP_Settings.defaultFontAsset); t.text = text; t.fontSize = fontSize;
-        t.alignment = TextAlignmentOptions.Center; t.raycastTarget = false; t.textWrappingMode = TextWrappingModes.Normal; return t;
+        t.color = UArtTheme.Ink; t.fontStyle=FontStyles.Normal; t.alignment = TextAlignmentOptions.Center; t.raycastTarget = false; t.textWrappingMode = TextWrappingModes.Normal; return t;
     }
     /// <summary>建立滑鼠按鈕。</summary>
     public static Button Button(Transform parent, string name, Vector2 size, Vector2 position, string text, TMP_FontAsset font)
     {
         Image i = Image(parent, name, size, position, new Color(.16f, .27f, .29f, 1));
         Button b = i.gameObject.AddComponent<Button>(); b.targetGraphic = i;
-        Text(i.transform, "Label", size - new Vector2(24, 8), Vector2.zero, text, 26, font); return b;
+        Text(i.transform, "Label", size - new Vector2(24, 8), Vector2.zero, text, 36, font); UArtTheme.StyleButton(b); return b;
     }
 }

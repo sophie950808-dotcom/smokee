@@ -55,15 +55,31 @@ public sealed class CreditUI : MonoBehaviour
         _pageText.text = (_page + 1) + " / 3　拖曳或滾輪捲動內文";
         if (_tabs != null)
             for (int i = 0; i < _tabs.Length; i++)
-                _tabs[i].targetGraphic.color = i == _page ? new Color(.22f, .46f, .40f) : new Color(.12f, .23f, .26f);
+                _tabs[i].targetGraphic.color = i == _page ? UArtTheme.Orange : Color.white;
         bool surveyVisible = _page == 2 && _data && _data.HasSurvey;
         _survey.gameObject.SetActive(surveyVisible);
         _close.GetComponent<RectTransform>().anchoredPosition = new Vector2(surveyVisible ? 260 : 0, -445);
-        Canvas.ForceUpdateCanvases();
-        _body.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,
-            Mathf.Max(_scroll.viewport.rect.height, _body.GetPreferredValues(_body.text, _scroll.viewport.rect.width - 48, Mathf.Infinity).y + 40));
+        FitBody();
         _scroll.verticalNormalizedPosition = 1f;
     }
+
+    /// <summary>名單使用固定可讀字級與可捲動區域，保留上下內距。</summary>
+    public void ApplyReadableLayout()
+    {
+        if(!_root||!_body||!_scroll)return;
+        _title.rectTransform.anchoredPosition=new Vector2(0,390);_title.fontSize=48;_title.enableAutoSizing=false;_title.color=new Color32(139,84,29,255);
+        for(int i=0;i<_tabs.Length;i++)_tabs[i].GetComponent<RectTransform>().anchoredPosition=new Vector2((i-1)*470,275);
+        _pageText.fontSize=24;_pageText.enableAutoSizing=false;var closeRect=_close.GetComponent<RectTransform>();closeRect.sizeDelta=new Vector2(460,80);closeRect.anchoredPosition=new Vector2(closeRect.anchoredPosition.x,-425);
+        var view=_scroll.viewport;view.sizeDelta=new Vector2(1460,520);view.anchoredPosition=new Vector2(0,-42);
+        var rect=_body.rectTransform;rect.anchorMin=rect.anchorMax=new Vector2(.5f,1);rect.pivot=new Vector2(.5f,1);rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,1364);
+        _body.fontSize=_page==0?28:30;_body.enableAutoSizing=false;_body.alignment=TextAlignmentOptions.Top;_body.margin=new Vector4(0,24,0,24);_body.lineSpacing=8;_body.paragraphSpacing=12;_body.textWrappingMode=TextWrappingModes.Normal;_body.overflowMode=TextOverflowModes.Overflow;
+        if(!view.GetComponent<RectMask2D>())view.gameObject.AddComponent<RectMask2D>();
+    }
+    private void FitBody()
+    {
+        ApplyReadableLayout();Canvas.ForceUpdateCanvases();float height=Mathf.Max(_scroll.viewport.rect.height,_body.GetPreferredValues(_body.text,_body.rectTransform.rect.width,Mathf.Infinity).y+48);_body.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,height);_body.ForceMeshUpdate(true,true);
+    }
+    private void LateUpdate(){if(IsShowing&&_body&&_scroll){float required=Mathf.Max(_scroll.viewport.rect.height,_body.GetPreferredValues(_body.text,_body.rectTransform.rect.width,Mathf.Infinity).y+48);if(Mathf.Abs(required-_body.rectTransform.rect.height)>1)_body.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,required);}}
 
     private void OpenSurvey()
     {
@@ -76,7 +92,7 @@ public sealed class CreditUI : MonoBehaviour
     /// <summary>建立尚未配置的 Credit 視圖，不建立額外遊戲管理器。</summary>
     public void EnsureView()
     {
-        if (_root) { WireButtons(); return; }
+        if (_root) { ApplyReadableLayout();WireButtons(); return; }
         RectTransform canvas = CUIBuilder.Canvas(transform, "CreditCanvas", 700);
         _root = canvas.gameObject;
         var panel = CUIBuilder.Image(canvas, "CreditPanel", new Vector2(1920, 1080), Vector2.zero, new Color(.035f, .065f, .075f, 1));
@@ -104,7 +120,7 @@ public sealed class CreditUI : MonoBehaviour
         _pageText = Label(panel.transform, "PageNumber", new Vector2(1440, 50), new Vector2(0, -350), "", 28);
         _survey = ActionButton(panel.transform, "Feedback", new Vector2(460, 88), new Vector2(-260, -445), "填寫回饋問卷");
         _close = ActionButton(panel.transform, "Close", new Vector2(460, 88), new Vector2(260, -445), "返回原畫面");
-        WireButtons();
+        ApplyReadableLayout();WireButtons();
     }
 
     private void ShowTeam() { ShowPage(0); }

@@ -12,7 +12,7 @@ public sealed class AlbumFlipMiniGame : MiniGameView
         {
             var photo=Settings.Photos[i];var img=CUIBuilder.Image(page,"Photo"+i,new Vector2(330,360),new Vector2(-430+i*430,50),Color.white);
             if(photo.Art){img.sprite=photo.Art;img.preserveAspect=true;}
-            CUIBuilder.Text(img.transform,"Caption",new Vector2(310,330),Vector2.zero,photo.Art?photo.Year:photo.Caption+"\n"+photo.Year,28,Font).color=Color.black;
+            CUIBuilder.Text(img.transform,"Caption",new Vector2(310,60),new Vector2(0,-145),photo.Art?photo.Year:photo.Caption+"\n"+photo.Year,28,Font).color=Color.black;
         }
         CUIBuilder.Text(page,"Message",new Vector2(1250,100),new Vector2(0,-260),Settings.EmptyYear+"　"+Settings.AlbumMessage,28,Font).color=new Color(.25f,.17f,.1f);
         float elapsed=0;while(elapsed<1.2f){if(CanOperate)elapsed+=Time.unscaledDeltaTime;page.localScale=new Vector3(Mathf.Max(.02f,Mathf.Abs(Mathf.Cos(elapsed/1.2f*Mathf.PI))),1,1);yield return null;}

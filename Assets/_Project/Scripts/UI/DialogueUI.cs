@@ -66,6 +66,7 @@ public sealed class DialogueUI : MonoBehaviour
             return;
         }
         Instance = this;
+        ApplyPaperLayout();
         if (_dialoguePanel) _dialoguePanel.SetActive(false);
     }
 
@@ -146,9 +147,32 @@ public sealed class DialogueUI : MonoBehaviour
         {
             bool hasSpeaker = !string.IsNullOrEmpty(line.Speaker);
             _portraitImage.gameObject.SetActive(hasSpeaker);
-            _portraitImage.sprite = line.Portrait;
-            _portraitImage.color = line.Portrait ? Color.white : _portraitPlaceholderColor;
+            Sprite face=line.Portrait?line.Portrait:UArtPortraitCatalog.Resolve(line.Speaker);
+            _portraitImage.sprite=face;_portraitImage.preserveAspect=true;
+            _portraitImage.color=Color.white;_portraitImage.gameObject.SetActive(hasSpeaker&&face);
         }
+        ApplyPaperLayout();
+    }
+
+    /// <summary>正式對話只佔畫面下方，保留上方遊戲畫面與角色。</summary>
+    public void ApplyPaperLayout()
+    {
+        if(!_dialoguePanel)return;var panel=_dialoguePanel.transform as RectTransform;if(!panel)return;
+        const float width=1320;bool hasName=_speakerText&&!string.IsNullOrWhiteSpace(_speakerText.text);bool hasFace=_portraitImage&&(_portraitImage.sprite||!Application.isPlaying);
+        float left=hasFace?-width/2+158:-width/2+32,bodyWidth=width/2-32-left;
+        float bodyHeight=48;if(_dialogueText){_dialogueText.fontSize=30;_dialogueText.enableAutoSizing=false;_dialogueText.margin=Vector4.zero;bodyHeight=Mathf.Clamp(_dialogueText.GetPreferredValues(_dialogueText.text,bodyWidth,Mathf.Infinity).y+8,44,216);}
+        float height=Mathf.Clamp(bodyHeight+(hasName?108:76),160,324);
+        panel.anchorMin=panel.anchorMax=new Vector2(.5f,0);panel.pivot=new Vector2(.5f,0);panel.sizeDelta=new Vector2(width,height);panel.anchoredPosition=new Vector2(0,32);
+        var background=panel.GetComponent<Image>();if(background){background.sprite=UArtTheme.Art("flat-panel");background.type=Image.Type.Sliced;background.color=new Color(1,1,1,.78f);}
+        void Place(RectTransform r,Vector2 size,Vector2 pos){r.SetParent(panel,false);r.localScale=Vector3.one;r.localRotation=Quaternion.identity;r.anchorMin=r.anchorMax=r.pivot=new Vector2(.5f,.5f);r.sizeDelta=size;r.anchoredPosition=pos;}
+        foreach(Image image in panel.GetComponentsInChildren<Image>(true))if(image!=background&&image!=_portraitImage)image.enabled=false;
+        if(_portraitImage)Place(_portraitImage.rectTransform,new Vector2(112,112),new Vector2(-width/2+82,8));
+        float center=left+bodyWidth/2,top=height/2-(hasName?62:24);
+        if(_speakerText){Place(_speakerText.rectTransform,new Vector2(bodyWidth,38),new Vector2(center,height/2-28));_speakerText.alignment=TextAlignmentOptions.Left;_speakerText.color=UArtTheme.Ink;_speakerText.fontSize=26;_speakerText.enableAutoSizing=false;}
+        if(_dialogueText){Place(_dialogueText.rectTransform,new Vector2(bodyWidth,bodyHeight),new Vector2(center,top-bodyHeight/2));_dialogueText.alignment=TextAlignmentOptions.TopLeft;_dialogueText.color=UArtTheme.Ink;_dialogueText.fontSize=30;_dialogueText.lineSpacing=3;_dialogueText.enableAutoSizing=true;_dialogueText.fontSizeMax=30;_dialogueText.fontSizeMin=26;_dialogueText.margin=Vector4.zero;}
+        foreach(TMP_Text text in panel.GetComponentsInChildren<TMP_Text>(true))if(text!=_speakerText&&text!=_dialogueText&&!text.GetComponentInParent<Button>())
+        {Place(text.rectTransform,new Vector2(bodyWidth,40),new Vector2(center,-height/2+25));text.text="左鍵：下一句";text.alignment=TextAlignmentOptions.Right;text.fontSize=22;text.enableAutoSizing=false;text.overflowMode=TextOverflowModes.Overflow;text.color=UArtTheme.Ink;text.margin=new Vector4(0,2,8,2);text.gameObject.SetActive(true);}
+
     }
 
     // I3：逐項鎖住／放開玩家操作（不用 SetControlLock，避免解鎖游標、鎖住轉視角）

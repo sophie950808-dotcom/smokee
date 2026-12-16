@@ -45,7 +45,15 @@ public sealed class QteBarUI : MonoBehaviour
     private void LateUpdate() => Refresh();
     private void Started(SmokerNPC npc) => Refresh();
     private void Progress(SmokerNPC npc, int presses, int required) => Refresh();
-    private void Ended(SmokerNPC npc, bool success) => Clear();
+    private void Ended(SmokerNPC npc, bool success) { Clear(); StartCoroutine(ShowArtFeedback(success)); }
+    private System.Collections.IEnumerator ShowArtFeedback(bool success)
+    {
+        var canvas=CUIBuilder.Canvas(transform,"UArtQteFeedback",190);
+        var icon=CUIBuilder.Image(canvas,"UArtFeedback",new Vector2(112,112),new Vector2(0,70),Color.white);icon.sprite=UArtTheme.Art(success?"success":"failure");icon.raycastTarget=false;
+        var text=CUIBuilder.Text(canvas,"Feedback",new Vector2(700,80),new Vector2(0,-30),success?"成功熄滅":"未能熄滅，再試一次",36,CubicFontThemeRuntime.Resolve(null));
+        text.color=UArtTheme.Ink;var plate=text.gameObject.AddComponent<UArtTextPlate>();plate.Refresh();
+        yield return new WaitForSecondsRealtime(1.2f);if(canvas)Destroy(canvas.gameObject);
+    }
 
     private void Refresh()
     {
@@ -79,14 +87,14 @@ public sealed class QteBarUI : MonoBehaviour
         if (_pressFill)
         {
             _pressFill.fillAmount = pressRatio;
-            _pressFill.color = Color.Lerp(new Color(0.25f, 0.85f, 0.45f, 1f), new Color(1f, 0.85f, 0.2f, 1f), pressRatio);
+            _pressFill.color = Color.Lerp(UArtTheme.Olive, UArtTheme.Orange, pressRatio);
         }
         if (_timeFill)
         {
             _timeFill.fillAmount = timeRatio;
             _timeFill.color = timeRatio < 0.35f
-                ? new Color(1f, 0.3f, 0.25f, 0.95f)
-                : new Color(0.35f, 0.82f, 1f, 0.9f);
+                ? UArtTheme.Orange
+                : UArtTheme.Olive;
         }
     }
 
@@ -126,7 +134,7 @@ public sealed class QteBarUI : MonoBehaviour
             rt.sizeDelta = new Vector2(68f, 68f);
 
             Image bg = tileGo.GetComponent<Image>();
-            bg.color = new Color(0.16f, 0.21f, 0.27f, 0.95f);
+            bg.color = UArtTheme.Paper;
             bg.raycastTarget = false;
             _comboTiles[i] = bg;
 
@@ -174,7 +182,7 @@ public sealed class QteBarUI : MonoBehaviour
 
             if (done)
             {
-                _comboTiles[i].color = new Color(0.20f, 0.72f, 0.40f, 0.98f);
+                _comboTiles[i].color = UArtTheme.Olive;
                 _comboTiles[i].rectTransform.localScale = Vector3.one;
                 _comboLabels[i].text = "✓";
                 _comboLabels[i].color = Color.white;
@@ -182,18 +190,18 @@ public sealed class QteBarUI : MonoBehaviour
             else if (current)
             {
                 _comboTiles[i].color = npc.QteJustMissed
-                    ? new Color(0.88f, 0.25f, 0.25f, 0.98f)
-                    : new Color(0.95f, 0.76f, 0.20f, 0.98f);
+                    ? UArtTheme.Orange
+                    : UArtTheme.Orange;
                 _comboTiles[i].rectTransform.localScale = Vector3.one * 1.18f;
                 _comboLabels[i].text = combo[i];
                 _comboLabels[i].color = npc.QteJustMissed ? Color.white : new Color(0.08f, 0.10f, 0.14f, 1f);
             }
             else
             {
-                _comboTiles[i].color = new Color(0.16f, 0.21f, 0.27f, 0.92f);
+                _comboTiles[i].color = UArtTheme.Paper;
                 _comboTiles[i].rectTransform.localScale = Vector3.one;
                 _comboLabels[i].text = combo[i];
-                _comboLabels[i].color = new Color(0.75f, 0.80f, 0.86f, 1f);
+                _comboLabels[i].color = UArtTheme.Ink;
             }
         }
     }

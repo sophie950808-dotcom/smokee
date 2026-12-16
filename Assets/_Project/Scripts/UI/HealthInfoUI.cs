@@ -59,10 +59,18 @@ public sealed class HealthInfoUI : MonoBehaviour
             _close=Button(panel.transform,"Close","返回原畫面",-230,420);
             _link=Button(panel.transform,"SourceLink","查看官方資料",230,420);
         }
+        ApplyReadableLayout();
         _previous.onClick.RemoveListener(Previous); _previous.onClick.AddListener(Previous);
         _next.onClick.RemoveListener(Next); _next.onClick.AddListener(Next);
         _close.onClick.RemoveListener(Close); _close.onClick.AddListener(Close);
         _link.onClick.RemoveListener(Source); _link.onClick.AddListener(Source);
+    }
+    /// <summary>資訊標題及內文下移，標題以較深的橘褐色突顯。</summary>
+    public void ApplyReadableLayout()
+    {
+        if(!_title||!_body)return;_title.rectTransform.anchoredPosition=new Vector2(0,350);_title.rectTransform.sizeDelta=new Vector2(1600,100);_title.fontSize=48;_title.enableAutoSizing=false;_title.color=new Color32(139,84,29,255);_title.alignment=TextAlignmentOptions.Center;
+        _body.rectTransform.anchoredPosition=new Vector2(0,-8);_body.rectTransform.sizeDelta=new Vector2(1460,500);_body.fontSize=34;_body.enableAutoSizing=true;_body.fontSizeMax=34;_body.fontSizeMin=30;_body.alignment=TextAlignmentOptions.Top;_body.margin=new Vector4(12,16,12,12);
+        _source.rectTransform.anchoredPosition=new Vector2(0,-315);_source.rectTransform.sizeDelta=new Vector2(1460,80);_source.fontSize=24;_source.enableAutoSizing=false;
     }
     private Button Button(Transform parent,string name,string text,float x,float width)
     {
