@@ -42,7 +42,7 @@ public sealed class PhotoAlbumMiniGame : MiniGameView
     }
     private IEnumerator Remember(int photo)
     {
-        _talking=true;_memory.text=Settings.Photos[photo].Memory;
+        _talking=true;_memory.text="";
         if(DialogueUI.Instance)
         {
             bool done=false;DialogueUI.Instance.Show(new[]{new DialogueLine{Speaker="老奶奶",Text=Settings.Photos[photo].Memory}},()=>done=true);while(!done)yield return null;
@@ -50,9 +50,9 @@ public sealed class PhotoAlbumMiniGame : MiniGameView
         else{float t=0;while(t<1.5f){if(CanOperate)t+=Time.unscaledDeltaTime;yield return null;}}
         if(PlacedCount==_placed.Length)
         {
-            _memory.text=Settings.AlbumMessage;float t=0;
+            _memory.text="";float t=0;
             while(t<1.7f){if(CanOperate)t+=Time.unscaledDeltaTime;yield return null;}Complete();
         }
-        else _talking=false;
+        else {_talking=false;_memory.text="拖曳照片，放回相同年份的格子。";}
     }
 }

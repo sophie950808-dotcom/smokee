@@ -17,11 +17,25 @@ public static class UArtAssetMaker
     private static void Polygon(Color fill,params Vector2[] v)
     {Paint(p=>{bool inside=false;for(int i=0,j=v.Length-1;i<v.Length;j=i++)if((v[i].y>p.y)!=(v[j].y>p.y)&&p.x<(v[j].x-v[i].x)*(p.y-v[i].y)/(v[j].y-v[i].y)+v[i].x)inside=!inside;return inside;},fill);for(int i=0;i<v.Length;i++)Line(v[i].x,v[i].y,v[(i+1)%v.Length].x,v[(i+1)%v.Length].y);}
     private static void Save(string name,Action draw){_pixels=new Color[N*N];draw();var t=new Texture2D(N,N,TextureFormat.RGBA32,false);t.SetPixels(_pixels);t.Apply();File.WriteAllBytes(UArtSetup.ArtPath+"/"+name+".png",t.EncodeToPNG());UnityEngine.Object.DestroyImmediate(t);}
+    private static void PuzzleCard()
+    {
+        const int w=280,h=120;var pixels=new Color[w*h];for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+            var point=new Vector2(x+.5f,y+.5f);var q=new Vector2(Mathf.Abs(point.x-140)-116,Mathf.Abs(point.y-52)-28);float box=new Vector2(Mathf.Max(q.x,0),Mathf.Max(q.y,0)).magnitude+Mathf.Min(Mathf.Max(q.x,q.y),0)-16;float knob=Vector2.Distance(point,new Vector2(140,101))-16;float union=Mathf.Min(box,knob);if(union<=0)pixels[y*w+x]=union< -3?Paper:Ink;}
+        var texture=new Texture2D(w,h,TextureFormat.RGBA32,false);texture.SetPixels(pixels);texture.Apply();File.WriteAllBytes(UArtSetup.ArtPath+"/jigsaw-card.png",texture.EncodeToPNG());UnityEngine.Object.DestroyImmediate(texture);
+    }
+    private static void WideTube(string name,bool glass)
+    {
+        const int w=768,h=64;var pixels=new Color[w*h];for(int y=0;y<h;y++)for(int x=0;x<w;x++){float distance=Vector2.Distance(new Vector2(x+.5f,y+.5f),new Vector2(Mathf.Clamp(x+.5f,32,w-32),32));if(distance<=30)pixels[y*w+x]=glass?(distance>27?Ink:new Color(0,0,0,0)):Color.white;if(glass&&y>=47&&y<=49&&x>42&&x<w-42)pixels[y*w+x]=new Color(1,1,1,.8f);}
+        var texture=new Texture2D(w,h,TextureFormat.RGBA32,false);texture.SetPixels(pixels);texture.Apply();File.WriteAllBytes(UArtSetup.ArtPath+"/"+name+".png",texture.EncodeToPNG());UnityEngine.Object.DestroyImmediate(texture);
+    }
     /// <summary>產出可替換的紙框、標記、道具與徽章美術。</summary>
     public static void Build()
     {
         Directory.CreateDirectory(UArtSetup.ArtPath);
         foreach(var k in new[]{"panel","panel-orange","panel-green","panel-gray"})Save(k,()=>{Round(12,6,238,236,26,Ink,false);Round(5,15,236,235,26,k=="panel"?Paper:k=="panel-orange"?Orange:k=="panel-green"?Green:Gray);Line(35,232,216,232,3,Orange);});
+        WideTube("health-tube",false);WideTube("health-glass",true);
+        Save("sparkle",()=>{Polygon(Orange,new Vector2(128,248),new Vector2(147,148),new Vector2(244,128),new Vector2(147,108),new Vector2(128,8),new Vector2(108,108),new Vector2(12,128),new Vector2(108,148));});
+        PuzzleCard();
         Save("flat-panel",()=>Round(4,4,248,248,14,Paper));
         Save("word-card",()=>Round(4,4,248,248,12,Paper));
         Save("map-circle",()=>{Circle(128,128,127,Ink,false);Circle(128,128,123,Paper,false);});
@@ -32,9 +46,9 @@ public static class UArtAssetMaker
         Save("tail",()=>Polygon(Paper,new Vector2(20,245),new Vector2(128,12),new Vector2(230,245)));
         Save("ring",()=>{Circle(128,128,119,Paper,false);Circle(128,128,95,Color.clear,false);});
         Save("selected",()=>{Round(2,2,252,252,24,Orange,false);Round(14,14,228,228,15,Color.clear,false);});
-        Save("patch",()=>{Round(32,24,192,208,28,Paper);Round(60,56,136,136,24,Orange);Line(92,125,119,99,12);Line(119,99,167,154,12);});
-        Save("gum",()=>{Round(25,40,206,170,20,Paper);Round(40,165,176,30,8,Green);foreach(int x in new[]{85,171})foreach(int y in new[]{91,137})Circle(x,y,22,Orange);});
-        Save("spray",()=>{Round(69,22,119,149,18,Paper);Round(78,65,101,58,9,Green);Round(88,173,82,27,6,Orange);Round(94,204,111,25,6,Paper);Line(208,216,235,216);Line(215,238,237,250,5);Line(214,193,237,180,5);});
+        Save("patch",()=>{Round(28,30,200,190,36,new Color32(213,174,133,255));Round(72,57,112,136,16,new Color32(244,224,185,255));for(int x=43;x<215;x+=14)for(int y=48;y<208;y+=17)if(x<68||x>188)Circle(x,y,2,new Color32(160,122,90,255),false);Line(85,202,173,202,3,Color.white);});
+        Save("gum",()=>{Round(24,28,208,202,15,new Color32(211,217,212,255));Round(38,179,180,37,5,Green);for(int x=76;x<206;x+=100)for(int y=71;y<165;y+=64){Circle(x,y,27,new Color32(157,170,163,255));Circle(x-2,y+2,20,new Color32(240,222,176,255));Line(x-11,y+12,x+10,y+12,2,Color.white);}Line(44,172,214,172,2,Ink);});
+        Save("spray",()=>{Round(69,20,119,143,18,new Color32(233,230,211,255));Round(75,50,107,78,8,Green);Line(93,104,164,104,4,Paper);Line(93,87,153,87,3,Paper);Round(89,164,80,30,5,new Color32(85,84,77,255));Round(95,196,106,27,6,Paper);Round(187,201,18,15,3,Gray);Line(84,34,166,34,3,Color.white);Line(218,218,241,218,3,Green);Line(216,238,235,247,3,Green);});
         Save("player",()=>Polygon(Green,new Vector2(128,236),new Vector2(225,28),new Vector2(128,76),new Vector2(31,28)));
         Save("monster",()=>{Round(35,53,186,118,38,Gray);Circle(65,139,46,Gray);Circle(124,174,48,Gray);Circle(187,139,45,Gray);Circle(95,125,9,Ink,false);Circle(159,125,9,Ink,false);Line(100,88,128,101);Line(128,101,155,88);});
         Save("room",()=>{Round(37,22,182,184,13,Paper);Polygon(Green,new Vector2(22,202),new Vector2(128,244),new Vector2(234,202));Round(91,27,75,111,6,Orange);Line(61,166,90,166);Line(174,166,198,166);});

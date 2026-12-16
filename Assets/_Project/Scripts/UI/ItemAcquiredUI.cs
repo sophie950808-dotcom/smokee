@@ -22,12 +22,13 @@ public sealed class ItemAcquiredUI : CModalUI
     {
         if (Instance && Instance != this) { enabled = false; return; }
         Instance = this;
-        BuildPanel("ItemAcquired");_panel.sizeDelta=new Vector2(1240,760);var background=_panel.GetComponent<Image>();if(background){background.sprite=UArtTheme.Art("flat-panel");background.type=Image.Type.Sliced;background.color=new Color(1,1,1,.9f);}_title=CUIBuilder.Text(_panel,"Title",new Vector2(1100,90),new Vector2(0,280),"",34,_font);
-        _icon=CUIBuilder.Image(_panel,"ItemArt",new Vector2(160,160),new Vector2(0,130),Color.white);
+        BuildPanel("ItemAcquired");_panel.sizeDelta=new Vector2(1240,870);var background=_panel.GetComponent<Image>();if(background){background.sprite=UArtTheme.Art("flat-panel");background.type=Image.Type.Sliced;background.color=new Color(1,1,1,.9f);}_title=CUIBuilder.Text(_panel,"Title",new Vector2(1100,90),new Vector2(0,340),"",34,_font);
+        _icon=CUIBuilder.Image(_panel,"ItemArt",new Vector2(194,194),new Vector2(0,190),Color.white);
+        _icon.gameObject.AddComponent<UItemGlow>().Build();
         _placeholder=CUIBuilder.Text(_icon.transform,"Placeholder",new Vector2(165,165),Vector2.zero,"",28,_font);
-        _body=CUIBuilder.Text(_panel,"Education",new Vector2(1080,240),new Vector2(0,-85),"",26,_font);
-        _body.alignment=TextAlignmentOptions.Top;_body.lineSpacing=6;_body.enableAutoSizing=true;_body.fontSizeMax=26;_body.fontSizeMin=24;
-        CUIBuilder.Button(_panel,"Close",new Vector2(400,80),new Vector2(0,-300),"收下道具",_font).onClick.AddListener(Close);
+        _body=CUIBuilder.Text(_panel,"Education",new Vector2(1080,320),new Vector2(0,-95),"",30,_font);
+        _body.alignment=TextAlignmentOptions.Top;_body.lineSpacing=6;_body.enableAutoSizing=true;_body.richText=true;_body.fontSizeMax=30;_body.fontSizeMin=24;
+        CUIBuilder.Button(_panel,"Close",new Vector2(400,80),new Vector2(0,-355),"收下道具",_font).onClick.AddListener(Close);
     }
     private void OnDestroy() { if (Instance == this) Instance = null; }
     private void OnEnable(){if(Instance&&Instance!=this)return;_stopping=false;ItemRewards.OnItemPresentRequested+=Present;}
@@ -38,7 +39,7 @@ public sealed class ItemAcquiredUI : CModalUI
         Open("ItemAcquired");_closed=callback;
         _title.text=data?data.AcquiredTitle:type.ToString();_icon.sprite=data?data.Icon:null;_icon.enabled=true;_icon.color=_icon.sprite?Color.white:new Color(.22f,.45f,.36f);
         _placeholder.text=type==ItemType.NicotinePatch?"貼片":type==ItemType.NicotineGum?"口嚼錠":"噴霧";_placeholder.gameObject.SetActive(!_icon.sprite);
-        _body.text=CHealthCopy.AcquiredBody(data?data.EducationText:"道具說明尚待提供。",data&&data.ShowPhase3Note);
+        _body.text=(data?"<b><color=#B82F30>遊戲效果："+data.InfoText+"</color></b>\n\n":"")+CHealthCopy.AcquiredBody(data?data.EducationText:"道具說明尚待提供。",data&&data.ShowPhase3Note);
     }
     /// <summary>滑鼠關閉目前取得畫面並回呼一次。</summary>
     public void Close()

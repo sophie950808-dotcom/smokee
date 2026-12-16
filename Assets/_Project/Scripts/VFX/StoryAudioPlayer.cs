@@ -24,6 +24,8 @@ public class StoryAudioPlayer : MonoBehaviour
     private AudioSource _oneShotSource;
     private AudioSource _aiDramaSource;
     private AudioSource _humSource;
+    private UAudioMixProfile _mix;
+    private float _phoneLevel,_lastCough=-10;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics() => Instance = null;
@@ -37,6 +39,8 @@ public class StoryAudioPlayer : MonoBehaviour
         }
         Instance = this;
 
+        _mix=Resources.Load<UAudioMixProfile>("UAudioMixProfile");
+        _coughClip=Resources.Load<AudioClip>("UAudio/grandma-cough")??_coughClip;_aiDramaClip=Resources.Load<AudioClip>("UAudio/phone-drama")??_aiDramaClip;_aiDramaMaxVolume=.55f;_grandmaHumVolume=.42f;
         _oneShotSource = CreateSource("StorySFX_OneShot", loop: false);
         _aiDramaSource = CreateSource("StorySFX_AiDrama", loop: true);
         _humSource = CreateSource("StorySFX_GrandmaHum", loop: false);
@@ -49,9 +53,9 @@ public class StoryAudioPlayer : MonoBehaviour
 
     public void PlayCough()
     {
-        if (_coughClip != null && _oneShotSource != null)
+        if (_coughClip != null && _oneShotSource != null && Time.unscaledTime-_lastCough>.85f)
         {
-            _oneShotSource.PlayOneShot(_coughClip, _sfxVolume);
+            _lastCough=Time.unscaledTime;_oneShotSource.PlayOneShot(_coughClip,_sfxVolume*(_mix?_mix.Gain(_coughClip.name):1));
         }
     }
 
@@ -75,15 +79,15 @@ public class StoryAudioPlayer : MonoBehaviour
     {
         if (_aiDramaClip == null || _aiDramaSource == null) return;
         _aiDramaSource.clip = _aiDramaClip;
-        _aiDramaSource.volume = Mathf.Clamp01(normalizedVolume) * _aiDramaMaxVolume;
+        _phoneLevel=Mathf.Clamp01(normalizedVolume);_aiDramaSource.volume = _phoneLevel * _aiDramaMaxVolume * (_mix?_mix.Gain(_aiDramaClip.name):1);
         if (!_aiDramaSource.isPlaying) _aiDramaSource.Play();
     }
 
     public void SetAiDramaVolume(float normalizedVolume)
     {
         if (_aiDramaSource == null) return;
-        float v = Mathf.Clamp01(normalizedVolume);
-        _aiDramaSource.volume = v * _aiDramaMaxVolume;
+        float v = Mathf.Clamp01(normalizedVolume);_phoneLevel=v;
+        _aiDramaSource.volume = v * _aiDramaMaxVolume * (_mix&&_aiDramaClip?_mix.Gain(_aiDramaClip.name):1);
         if (v <= 0.001f && _aiDramaSource.isPlaying)
         {
             _aiDramaSource.Stop();
@@ -92,6 +96,7 @@ public class StoryAudioPlayer : MonoBehaviour
 
     public void StopAiDrama()
     {
+        _phoneLevel=0;
         if (_aiDramaSource != null && _aiDramaSource.isPlaying)
         {
             _aiDramaSource.Stop();
@@ -114,6 +119,8 @@ public class StoryAudioPlayer : MonoBehaviour
         }
     }
 
+    private void Update(){if(_aiDramaSource&&_aiDramaSource.isPlaying){float dialogue=DialogueUI.Instance&&DialogueUI.Instance.IsShowing?.5f:1f;float gain=_mix&&_aiDramaClip?_mix.Gain(_aiDramaClip.name):1;_aiDramaSource.volume=Mathf.MoveTowards(_aiDramaSource.volume,_phoneLevel*_aiDramaMaxVolume*gain*dialogue,Time.unscaledDeltaTime*.8f);}}
+    private void OnDisable(){StopAiDrama();StopGrandmaHum();}
     private AudioSource CreateSource(string childName, bool loop)
     {
         GameObject go = new GameObject(childName);
