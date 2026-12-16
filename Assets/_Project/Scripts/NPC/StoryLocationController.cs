@@ -190,6 +190,72 @@ public class StoryLocationController : MonoBehaviour, IInteractable
         bool ccWasEnabled = existingCc != null && existingCc.enabled;
         if (existingCc != null) existingCc.enabled = false;
 
+        Animator npcAnim = npc.GetComponentInChildren<Animator>();
+        SetNpcWalkingParam(npcAnim, true);
+
+        // #7 優先找家裡的大門（HomeFrontDoor）：讓爸爸／阿公走到門前、大門打開、走出門外消失並關門
+        Transform frontDoor = FindChildByName(transform, "HomeFrontDoor");
+        if (frontDoor != null)
+        {
+            Vector3 doorCenter = frontDoor.position;
+            doorCenter.y = fixedY;
+            Vector3 toDoor = doorCenter - npc.position;
+            toDoor.y = 0f;
+            Vector3 outDir = toDoor.sqrMagnitude > 0.04f ? toDoor.normalized : frontDoor.forward;
+            Vector3 outsideTarget = doorCenter + outDir * 1.6f;
+
+            Transform doorPanel = frontDoor.Find("DoorPanel");
+            Quaternion doorClosedRot = doorPanel != null ? doorPanel.localRotation : Quaternion.identity;
+            Quaternion doorOpenRot = doorClosedRot * Quaternion.Euler(0f, 88f, 0f);
+            bool doorOpened = false;
+
+            float doorElapsed = 0f;
+            float speedDoor = Mathf.Max(1.35f, walkAwaySpeed);
+            while (doorElapsed < 4.5f && npc != null)
+            {
+                Vector3 toTarget = outsideTarget - npc.position;
+                toTarget.y = 0f;
+                if (toTarget.magnitude <= 0.35f) break;
+
+                Vector3 stepDir = toTarget.normalized;
+                Vector3 nextPos = npc.position + stepDir * (speedDoor * Time.deltaTime);
+                nextPos.y = fixedY;
+                npc.position = nextPos;
+                npc.rotation = Quaternion.Slerp(npc.rotation, Quaternion.LookRotation(stepDir), Time.deltaTime * 8f);
+
+                // 靠近大門 2.4 公尺內自動推開大門
+                float distToDoor = Vector3.Distance(new Vector3(npc.position.x, 0f, npc.position.z), new Vector3(doorCenter.x, 0f, doorCenter.z));
+                if (distToDoor < 2.4f) doorOpened = true;
+                if (doorPanel != null && doorOpened)
+                {
+                    doorPanel.localRotation = Quaternion.Slerp(doorPanel.localRotation, doorOpenRot, Time.deltaTime * 6f);
+                }
+
+                doorElapsed += Time.deltaTime;
+                yield return null;
+            }
+
+            SetNpcWalkingParam(npcAnim, false);
+            if (npc != null)
+            {
+                npc.gameObject.SetActive(false);
+                npc.position = startPos;
+            }
+            if (existingCc != null) existingCc.enabled = ccWasEnabled;
+
+            // 走出門消失後把門緩緩關回原狀
+            if (doorPanel != null && doorOpened)
+            {
+                for (float c = 0f; c < 0.45f; c += Time.deltaTime)
+                {
+                    doorPanel.localRotation = Quaternion.Slerp(doorPanel.localRotation, doorClosedRot, c / 0.45f);
+                    yield return null;
+                }
+                doorPanel.localRotation = doorClosedRot;
+            }
+            yield break;
+        }
+
         // 決定一個沒有牆壁阻擋的離開方向
         Vector3 walkDir = PickClearExitDirection(npc);
         float total = Mathf.Max(1.5f, walkAwaySeconds);
@@ -247,12 +313,36 @@ public class StoryLocationController : MonoBehaviour, IInteractable
         }
 
         // 離開視野後隱藏，並把原始座標歸位以防之後重開
+        SetNpcWalkingParam(npcAnim, false);
         if (npc != null && npc != transform && !transform.IsChildOf(npc))
         {
             npc.gameObject.SetActive(false);
             npc.position = startPos;
         }
         if (existingCc != null) existingCc.enabled = ccWasEnabled;
+    }
+
+    private static Transform FindChildByName(Transform root, string targetName)
+    {
+        if (root == null) return null;
+        foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+        {
+            if (t != null && t.name == targetName) return t;
+        }
+        return null;
+    }
+
+    private static void SetNpcWalkingParam(Animator anim, bool walking)
+    {
+        if (anim == null || anim.runtimeAnimatorController == null) return;
+        foreach (AnimatorControllerParameter p in anim.parameters)
+        {
+            if (p.name == "Walking" && p.type == AnimatorControllerParameterType.Bool)
+            {
+                anim.SetBool("Walking", walking);
+                return;
+            }
+        }
     }
 
     private Vector3 PickClearExitDirection(Transform npc)

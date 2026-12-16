@@ -44,6 +44,7 @@ public class CigaretteAndExhaleVfx : MonoBehaviour
     private HeldCigarette _heldCigarette;   // A 代改：手上的香菸（找菸頭位置用）
     private Transform _headBone;            // A 代改：吐煙位置
     private bool _cigaretteGone;            // A 代改：香菸已經掉落，永遠熄滅
+    private bool _permanentlyExtinguished;  // B 修正：綁定的菸怪被打倒後永久熄菸不再重燃
 
     private void Awake()
     {
@@ -95,16 +96,31 @@ public class CigaretteAndExhaleVfx : MonoBehaviour
         SetLit(false, playExtinguishPuff: false);
     }
 
-    /// <summary>A 代改（V14）：火星、細煙跟著菸頭（在動畫更新之後才擺位置）。</summary>
+    /// <summary>A 代改（V14）：火星、細煙跟著菸頭；若無手上香菸但有頭部骨架，則精準貼齊嘴前且濾嘴朝內、火星朝外絕不燙臉。</summary>
     private void LateUpdate()
     {
-        if (!_isLit || _heldCigarette == null)
+        if (!_isLit) return;
+
+        if (_heldCigarette != null)
         {
+            Vector3 tip = _heldCigarette.TipPosition;
+            if (_emberObj != null) _emberObj.transform.position = tip;
+            if (_tipSmokePs != null) _tipSmokePs.transform.position = tip;
             return;
         }
-        Vector3 tip = _heldCigarette.TipPosition;
-        if (_emberObj != null) _emberObj.transform.position = tip;
-        if (_tipSmokePs != null) _tipSmokePs.transform.position = tip;
+
+        if (_headBone != null && _cigaretteStickObj != null)
+        {
+            // 濾嘴（localY = -0.025）緊貼嘴前，白紙與火星（localY = +0.105）筆直朝角色正前方伸出，不會反插燙到臉
+            Vector3 fwd = transform.forward;
+            Vector3 mouthFront = _headBone.position + fwd * 0.25f - Vector3.up * 0.04f;
+            _cigaretteStickObj.transform.position = mouthFront;
+            _cigaretteStickObj.transform.rotation = Quaternion.LookRotation(fwd, Vector3.up) * Quaternion.Euler(90f, 0f, 0f);
+            if (_emberObj != null && _tipSmokePs != null)
+            {
+                _tipSmokePs.transform.position = _emberObj.transform.position;
+            }
+        }
     }
 
     private void Update()
@@ -133,21 +149,23 @@ public class CigaretteAndExhaleVfx : MonoBehaviour
         }
     }
 
-    /// <summary>外部腳本也可主動呼叫熄滅香菸（觸發熄滅白煙）。</summary>
+    /// <summary>外部腳本也可主動呼叫熄滅香菸（觸發熄滅白煙並永久停抽）。</summary>
     public void Extinguish()
     {
+        _permanentlyExtinguished = true;
         SetLit(false, playExtinguishPuff: true);
     }
 
     /// <summary>外部腳本也可主動點燃香菸。</summary>
     public void LightUp()
     {
+        _permanentlyExtinguished = false;
         SetLit(true, playExtinguishPuff: false);
     }
 
     private bool DetermineShouldBeLit()
     {
-        if (_cigaretteGone) return false; // A 代改：香菸已經掉落
+        if (_cigaretteGone || _permanentlyExtinguished) return false; // 香菸已掉落或綁定菸怪已被消滅
         if (_smokerNpc != null)
         {
             return _smokerNpc.IsSmoking && !_smokerNpc.IsSnuffed;

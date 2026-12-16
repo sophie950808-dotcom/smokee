@@ -26,6 +26,9 @@ public sealed class WordRebuildMiniGame : MiniGameView
     private Vector2[] _homes;
     private bool _broken, _checking;
     private int _wrongCount;
+    private int _hintsLeftThisRound;
+    private Button _hintButton;
+    private TMP_Text _hintButtonLabel;
 
     /// <summary>目前回合，從零開始。</summary>
     public int RoundIndex { get; private set; }
@@ -43,6 +46,9 @@ public sealed class WordRebuildMiniGame : MiniGameView
         _broken = false;
         _checking = false;
         _wrongCount = 0;
+        _hintsLeftThisRound = 1; // 每回合限用 1 次提示，不能狂點提示通關
+        _hintButton = null;
+        _hintButtonLabel = null;
         _tokens.Clear();
         _tokenImages.Clear();
         _slots.Clear();
@@ -109,11 +115,25 @@ public sealed class WordRebuildMiniGame : MiniGameView
             clicker.OnClicked = () => OnTokenClicked(tokenIdx);
         }
 
-        // 右下角「提示一下」按鈕：自動幫填一個還沒對的格子並鎖成綠色
-        Button hintBtn = CUIBuilder.Button(_layer, "HintButton", new Vector2(260, 68), new Vector2(730, -450), "提示一下", Font);
-        hintBtn.onClick.AddListener(ApplyOneHint);
+        // 右下角「提示一下」按鈕：每回合限用 1 次，不能狂點通關
+        _hintButton = CUIBuilder.Button(_layer, "HintButton", new Vector2(300, 68), new Vector2(710, -450), "提示一下（剩 1 次）", Font);
+        _hintButton.image.color = new Color(0.82f, 0.56f, 0.18f, 1f);
+        _hintButtonLabel = _hintButton.GetComponentInChildren<TMP_Text>();
+        _hintButton.onClick.AddListener(OnHintButtonClicked);
 
-        _hint.text = r.Hint + "\n（點擊或拖曳詞卡填入空格，卡關可按右下角「提示一下」）";
+        _hint.text = r.Hint + "\n（點擊或拖曳詞卡填入空格，本回合可使用 1 次提示）";
+    }
+
+    private void OnHintButtonClicked()
+    {
+        if (!CanOperate || _checking || _hintsLeftThisRound <= 0) return;
+        _hintsLeftThisRound--;
+        if (_hintButton != null) _hintButton.interactable = _hintsLeftThisRound > 0;
+        if (_hintButtonLabel != null)
+            _hintButtonLabel.text = _hintsLeftThisRound > 0 ? $"提示一下（剩 {_hintsLeftThisRound} 次）" : "本回合提示已用完";
+        if (_hintButton != null && _hintsLeftThisRound <= 0)
+            _hintButton.image.color = new Color(0.32f, 0.34f, 0.36f, 1f);
+        ApplyOneHint();
     }
 
     private bool IsTokenLocked(int tokenIndex)
@@ -362,10 +382,6 @@ public sealed class WordRebuildMiniGame : MiniGameView
             _checking = false;
 
             // 連錯 2 次時自動幫填一格當輔助，避免卡關
-            if (_wrongCount >= 2)
-            {
-                ApplyOneHint();
-            }
             yield break;
         }
 

@@ -102,6 +102,10 @@ public class SmokeMonster : MonoBehaviour, IHittable
     {
         smokeSource = GetComponent<SmokeSource>();
         hitsRequired = 3;
+        if (size == MonsterSize.Small && transform.localScale.y > 0.85f)
+        {
+            transform.localScale *= 0.70f;
+        }
         initialScale = transform.localScale;
         CacheBaseSmokeSettings();
 
@@ -414,6 +418,13 @@ public class SmokeMonster : MonoBehaviour, IHittable
 
         int units = GameManager.Instance != null ? GameManager.Instance.GetMonsterUnits(group) : 0;
         Debug.Log($"[菸怪消散] {gameObject.name}（{group}）被消滅！淨化進度 +{units}（1000 = 100%）");
+
+        // 綁定的抽菸 NPC 立刻熄菸不再抽
+        if (followAnchor != null)
+        {
+            CigaretteAndExhaleVfx cig = followAnchor.GetComponentInChildren<CigaretteAndExhaleVfx>();
+            if (cig != null) cig.Extinguish();
+        }
 
         if (hitAnimRoutine != null)
         {

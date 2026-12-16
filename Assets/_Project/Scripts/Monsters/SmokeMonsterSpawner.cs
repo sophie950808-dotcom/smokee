@@ -224,7 +224,7 @@ public class SmokeMonsterSpawner : MonoBehaviour
             if (smokerAnchor != null)
             {
                 float angle = (spawnedCount * 115f + 35f) * Mathf.Deg2Rad;
-                spawnPos = smokerAnchor.position + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * 1.9f;
+                spawnPos = smokerAnchor.position + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * 1.35f;
                 spawnRot = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
             }
 
@@ -238,7 +238,7 @@ public class SmokeMonsterSpawner : MonoBehaviour
                 sm.Group = ToGroup(pType);
                 if (smokerAnchor != null)
                 {
-                    sm.SetFollowAnchor(smokerAnchor, 1.2f, 2.8f);
+                    sm.SetFollowAnchor(smokerAnchor, 0.9f, 2.0f);
                 }
                 if (trackList != null) trackList.Add(sm);
             }

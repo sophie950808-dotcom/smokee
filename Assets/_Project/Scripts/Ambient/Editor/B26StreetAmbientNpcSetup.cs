@@ -42,36 +42,36 @@ public static class B26StreetAmbientNpcSetup
         Vector3 garagePos = garageNpc != null ? garageNpc.transform.position : new Vector3(25f, 0.5f, -14f);
         Vector3 chestPos = chest != null ? chest.transform.position : srPos + new Vector3(-3.2f, 0f, 2.6f);
 
-        // 街道沿線 8 位環境 NPC（每類各 2 位，全部站人行道邊緣面向街道中央）
+        // 街道沿線均勻分佈 10 位環境 NPC（橫跨整條街道 X=12..94，4 位抽菸 NPC 均勻散開，菸怪也會跟著均勻分佈！）
         NpcSpec[] specs =
         {
-            // 1. 提示型 × 2（故事觸發區／街道入口＋寶箱附近）
+            // 1. 提示型 × 2（街道西側入口＋寶箱／吸菸室附近）
             new NpcSpec { Name = "Ambient_Hint_1_Entrance", CharacterPrefabName = "Character 01", Type = AmbientNpcType.Hint,
                 WorldPos = new Vector3(garagePos.x + 2.5f, garagePos.y, garagePos.z + 7.5f), Yaw = 180f },
             new NpcSpec { Name = "Ambient_Hint_2_Chest", CharacterPrefabName = "Character 02", Type = AmbientNpcType.Hint,
                 WorldPos = new Vector3(chestPos.x - 2.2f, chestPos.y, chestPos.z + 1.5f), Yaw = 150f },
 
-            // 2. 吸菸型 × 4（分佈街道兩側＋實體 3D 香菸與吐煙，第一階段街道 4 隻菸怪會各自繞著他們走動）
+            // 2. 吸菸型 × 4（均勻分佈在整條主街南北兩側 X = 14, 38, 64, 90）
             new NpcSpec { Name = "Ambient_Smoker_1", CharacterPrefabName = "Character 03", Type = AmbientNpcType.Smoker,
-                WorldPos = new Vector3(31.5f, srPos.y, 5.8f), Yaw = 180f, AddCigaretteVfx = true },
+                WorldPos = new Vector3(14.0f, srPos.y, 5.8f), Yaw = 180f, AddCigaretteVfx = true },
             new NpcSpec { Name = "Ambient_Smoker_2", CharacterPrefabName = "Character 04", Type = AmbientNpcType.Smoker,
                 WorldPos = new Vector3(38.0f, srPos.y, -5.8f), Yaw = 0f, AddCigaretteVfx = true },
             new NpcSpec { Name = "Ambient_Smoker_3", CharacterPrefabName = "Character 09", Type = AmbientNpcType.Smoker,
-                WorldPos = new Vector3(25.5f, srPos.y, 5.6f), Yaw = 165f, AddCigaretteVfx = true },
+                WorldPos = new Vector3(64.0f, srPos.y, 5.8f), Yaw = 175f, AddCigaretteVfx = true },
             new NpcSpec { Name = "Ambient_Smoker_4", CharacterPrefabName = "Character 10", Type = AmbientNpcType.Smoker,
-                WorldPos = new Vector3(srPos.x - 5.5f, srPos.y, srPos.z + 5.2f), Yaw = 200f, AddCigaretteVfx = true },
+                WorldPos = new Vector3(90.0f, srPos.y, -5.8f), Yaw = 10f, AddCigaretteVfx = true },
 
-            // 3. 一般路人型 × 2（街道兩側）
+            // 3. 一般路人型 × 2（街道中西段與中東段）
             new NpcSpec { Name = "Ambient_Passerby_1", CharacterPrefabName = "Character 05", Type = AmbientNpcType.Passerby,
-                WorldPos = new Vector3(28.0f, srPos.y, -5.6f), Yaw = 15f },
+                WorldPos = new Vector3(26.0f, srPos.y, -5.6f), Yaw = 15f },
             new NpcSpec { Name = "Ambient_Passerby_2", CharacterPrefabName = "Character 06", Type = AmbientNpcType.Passerby,
-                WorldPos = new Vector3(36.0f, srPos.y, 5.6f), Yaw = 195f },
+                WorldPos = new Vector3(78.0f, srPos.y, 5.6f), Yaw = 195f },
 
-            // 4. 戒菸型 × 2（街道中段與吸菸室旁）
+            // 4. 戒菸型 × 2（街道中段與東段）
             new NpcSpec { Name = "Ambient_Quitter_1", CharacterPrefabName = "Character 07", Type = AmbientNpcType.Quitter,
-                WorldPos = new Vector3(33.5f, srPos.y, -5.6f), Yaw = -15f },
+                WorldPos = new Vector3(52.0f, srPos.y, -5.6f), Yaw = -15f },
             new NpcSpec { Name = "Ambient_Quitter_2", CharacterPrefabName = "Character 08", Type = AmbientNpcType.Quitter,
-                WorldPos = new Vector3(srPos.x - 4.2f, srPos.y, srPos.z - 4.5f), Yaw = 25f }
+                WorldPos = new Vector3(96.0f, srPos.y, 5.4f), Yaw = 200f }
         };
 
         GameObject root = new GameObject("AmbientNPCs_B26");
