@@ -121,6 +121,32 @@ public class OpeningSequence : MonoBehaviour
         }
         SetFriendSmokeEmitting(false);
 
+        // 防止車庫朋友模型的 Animator Root Motion 把朋友拖跑，並自動把 SmokingNPC 軸心對齊 Visual 腳底（轉身才不會繞大圈飛走！）
+        if (smokingNPC != null)
+        {
+            foreach (Animator anim in smokingNPC.GetComponentsInChildren<Animator>(true))
+            {
+                anim.applyRootMotion = false;
+            }
+
+            Transform vis = smokingNPC.Find("Visual");
+            if (vis != null)
+            {
+                if (Mathf.Abs(vis.localPosition.x) > 0.05f || Mathf.Abs(vis.localPosition.z) > 0.05f)
+                {
+                    Vector3 worldVisPos = vis.position;
+                    Vector3 deltaWorld = new Vector3(worldVisPos.x - smokingNPC.position.x, 0f, worldVisPos.z - smokingNPC.position.z);
+                    smokingNPC.position += deltaWorld;
+                    foreach (Transform child in smokingNPC)
+                    {
+                        child.position -= deltaWorld;
+                    }
+                }
+                // 把原本反轉 180 度的 Visual 正面歸零，這樣轉向玩家時才會正面對著你！
+                vis.localRotation = Quaternion.identity;
+            }
+        }
+
         // 第三階段重新挑戰：車庫門直接開啟、朋友不點菸、不播開場（INTERFACES §22d）
         if (Phase3Checkpoint.IsRetryPending)
         {

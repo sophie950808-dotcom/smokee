@@ -23,10 +23,11 @@ public sealed class BossHealthBar : MonoBehaviour
     {
         Bind();
         BossController controller = BossController.Instance;
-        bool visible = _boss && !_boss.IsDefeated && controller && controller.State != BossState.Inactive
+        bool introPlaying = BossIntroDirector.Instance != null && BossIntroDirector.Instance.IsPlaying;
+        bool visible = !introPlaying && _boss && !_boss.IsDefeated && controller && controller.State != BossState.Inactive
             && controller.State != BossState.Defeated && _phase && _phase.CurrentPhase == GamePhase.Phase3
             && (!_manager || _manager.State == GameState.Playing || _manager.State == GameState.Paused);
-        // 3.0：進入第三階段即顯示，包含登場動畫。
+        // 3.0：按下「開始挑戰」後才顯示血條，登場動畫與關卡介紹期間先隱藏。
         if (_panel) _panel.SetActive(visible);
         if (!visible && _panel) _panel.SetActive(false);
         if (_boss) SetHealth(_boss.CurrentHp, _boss.MaxHp);

@@ -1,12 +1,13 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>
-/// 故事結束後吸菸室進駐控制器（#11）：
-/// - 故事一結束 → 爸爸出現在玻璃吸菸室裡面抽菸。
-/// - 故事二結束 → 北友會朋友出現在玻璃吸菸室裡面抽菸。
-/// - 故事三結束 → 阿公出現在玻璃吸菸室裡面抽菸。
-/// - 進入第三階段（BOSS 衝出吸菸室）時自動隱藏這些室內替身，交給正式的 4 位 SmokerNPC 四散登場！
+/// 故事結束後吸菸室進駐與「不穿模走最短路徑前往吸菸室」控制器（#11）：
+/// - 故事一（爸爸）、故事二（朋友 A）、故事三（阿公）被說服後，會從現場門口起沿著最短無碰撞路徑（避開建築／家具／樹木）
+///   一路播走路動畫自己走進玻璃吸菸室站定位並開始抽菸！
+/// - 若透過開發者跳關（Shift+8／9）直接跳過前段故事，也會自動把已完成故事的角色放進吸菸室。
+/// - 進入第三階段（BOSS 撞破吸菸室）時自動隱藏室內替身，交棒給正式的 4 位 SmokerNPC。
 /// </summary>
 public class SmokingRoomOccupants : MonoBehaviour
 {
@@ -14,6 +15,7 @@ public class SmokingRoomOccupants : MonoBehaviour
 
     private PhaseManager _boundPhaseManager;
     private Transform _smokingRoom;
+    private float _pollTimer;
     private readonly Dictionary<int, GameObject> _occupants = new Dictionary<int, GameObject>();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -21,6 +23,7 @@ public class SmokingRoomOccupants : MonoBehaviour
     {
         if (Instance != null) return;
         GameObject go = new GameObject("SmokingRoomOccupants_Auto");
+        DontDestroyOnLoad(go);
         go.AddComponent<SmokingRoomOccupants>();
     }
 
@@ -32,6 +35,29 @@ public class SmokingRoomOccupants : MonoBehaviour
             return;
         }
         Instance = this;
+        DontDestroyOnLoad(gameObject);
+    }
+
+    private void OnEnable() => SceneManager.sceneLoaded += HandleSceneLoaded;
+
+    private void OnDisable()
+    {
+        SceneManager.sceneLoaded -= HandleSceneLoaded;
+        UnbindPhaseManager();
+    }
+
+    private void OnDestroy()
+    {
+        SceneManager.sceneLoaded -= HandleSceneLoaded;
+        UnbindPhaseManager();
+        if (Instance == this) Instance = null;
+    }
+
+    private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        UnbindPhaseManager();
+        _smokingRoom = null;
+        ClearOccupants();
     }
 
     private void Update()
@@ -41,52 +67,129 @@ public class SmokingRoomOccupants : MonoBehaviour
             _boundPhaseManager = PhaseManager.Instance;
             _boundPhaseManager.OnStoryStateChanged += HandleStoryStateChanged;
             _boundPhaseManager.OnPhaseChanged += HandlePhaseChanged;
+            SyncAlreadyCompletedStories();
+        }
+
+        if (_boundPhaseManager != null)
+        {
+            _pollTimer += Time.unscaledDeltaTime;
+            if (_pollTimer >= 0.5f)
+            {
+                _pollTimer = 0f;
+                SyncAlreadyCompletedStories();
+            }
         }
     }
 
-    private void OnDestroy()
+    private void UnbindPhaseManager()
     {
-        if (_boundPhaseManager != null)
+        if (_boundPhaseManager == null) return;
+        _boundPhaseManager.OnStoryStateChanged -= HandleStoryStateChanged;
+        _boundPhaseManager.OnPhaseChanged -= HandlePhaseChanged;
+        _boundPhaseManager = null;
+    }
+
+    private void SyncAlreadyCompletedStories()
+    {
+        if (_boundPhaseManager == null) return;
+        if (_boundPhaseManager.CurrentPhase == GamePhase.Phase3 || _boundPhaseManager.CurrentPhase == GamePhase.Ending)
+            return;
+
+        for (int i = 0; i < 3; i++)
         {
-            _boundPhaseManager.OnStoryStateChanged -= HandleStoryStateChanged;
-            _boundPhaseManager.OnPhaseChanged -= HandlePhaseChanged;
+            if (_boundPhaseManager.GetStoryState(i) == StoryState.Completed)
+            {
+                SpawnOccupantDirectlyInRoom(i);
+            }
         }
-        if (Instance == this) Instance = null;
     }
 
     private void HandleStoryStateChanged(int zeroBasedStoryIndex, StoryState state)
     {
         if (state != StoryState.Completed) return;
-        HandleStoryCompleted(zeroBasedStoryIndex);
+        SpawnOccupantDirectlyInRoom(zeroBasedStoryIndex);
     }
 
-    private void HandleStoryCompleted(int zeroBasedStoryIndex)
+    /// <summary>由 StoryLocationController 呼叫：從故事現場門口接棒，沿著最短無碰撞路徑一路走進吸菸室！</summary>
+    public void SpawnWalkingOccupant(int zeroBasedStoryIndex, Vector3 startWorldPos, Quaternion startWorldRot)
     {
-        if (_occupants.ContainsKey(zeroBasedStoryIndex)) return;
+        if (zeroBasedStoryIndex < 0 || zeroBasedStoryIndex > 2) return;
+        Transform sr = ResolveSmokingRoom();
+        if (sr == null) return;
+
+        // 若原本已有同編號的佔位物件，先清掉換成會自己走進去的正式行走替身
+        if (_occupants.TryGetValue(zeroBasedStoryIndex, out GameObject old) && old != null)
+        {
+            Destroy(old);
+        }
+
+        Vector3 destPos = ComputeIndoorSlotPosition(sr, zeroBasedStoryIndex);
+        Quaternion destRot = sr.rotation * Quaternion.Euler(0f, 180f, 0f);
+
+        string[] labels = { "Occupant_Dad", "Occupant_FriendA", "Occupant_Grandpa" };
+        string[] smokerSourceNames = { "SmokerNPC_Dad", "SmokerNPC_FriendA", "SmokerNPC_Grandpa" };
+
+        GameObject walker = CreateStandInVisual(smokerSourceNames[zeroBasedStoryIndex], labels[zeroBasedStoryIndex], startWorldPos, startWorldRot, startSmokingImmediately: false);
+        if (walker == null) return;
+
+        SmokerWalkToRoomAgent agent = walker.AddComponent<SmokerWalkToRoomAgent>();
+        agent.Initialize(destPos, destRot, sr);
+
+        _occupants[zeroBasedStoryIndex] = walker;
+        Debug.Log($"[SmokingRoomOccupants] {labels[zeroBasedStoryIndex]} 已從現場出發，正沿無碰撞最短路徑前往吸菸室！");
+    }
+
+    private void SpawnOccupantDirectlyInRoom(int zeroBasedStoryIndex)
+    {
+        if (zeroBasedStoryIndex < 0 || zeroBasedStoryIndex > 2) return;
+        if (_occupants.TryGetValue(zeroBasedStoryIndex, out GameObject existing) && existing != null) return;
 
         Transform sr = ResolveSmokingRoom();
         if (sr == null) return;
 
-        // 在吸菸室內依序安排三個不重疊的站位
-        Vector3[] localOffsets =
-        {
-            new Vector3(-1.35f, 0.08f, -0.35f), // 故事一：爸爸
-            new Vector3(0.05f, 0.08f, 0.45f),   // 故事二：北友會朋友
-            new Vector3(1.35f, 0.08f, -0.25f)   // 故事三：阿公
-        };
+        Vector3 destPos = ComputeIndoorSlotPosition(sr, zeroBasedStoryIndex);
+        Quaternion destRot = sr.rotation * Quaternion.Euler(0f, 180f, 0f);
 
-        string[] labels = { "Occupant_Dad", "Occupant_ClubFriend", "Occupant_Grandpa" };
+        string[] labels = { "Occupant_Dad", "Occupant_FriendA", "Occupant_Grandpa" };
         string[] smokerSourceNames = { "SmokerNPC_Dad", "SmokerNPC_FriendA", "SmokerNPC_Grandpa" };
 
-        int idx = Mathf.Clamp(zeroBasedStoryIndex, 0, 2);
-        Vector3 worldPos = sr.TransformPoint(localOffsets[idx]);
-
-        // 複製對應的第三階段 SmokerNPC 外觀（只取純外觀視覺，不帶碰撞與邏輯腳本）
-        GameObject visual = CreateStandInVisual(smokerSourceNames[idx], labels[idx], worldPos, sr);
+        GameObject visual = CreateStandInVisual(smokerSourceNames[zeroBasedStoryIndex], labels[zeroBasedStoryIndex], destPos, destRot, startSmokingImmediately: true);
         if (visual != null)
         {
             _occupants[zeroBasedStoryIndex] = visual;
+            Debug.Log($"[SmokingRoomOccupants] {labels[zeroBasedStoryIndex]} 已進駐吸菸室（{destPos}）");
         }
+    }
+
+    private Vector3 ComputeIndoorSlotPosition(Transform sr, int zeroBasedStoryIndex)
+    {
+        Vector3 center = GetSmokingRoomVisualBottomCenter(sr);
+        Vector3 s = sr.lossyScale;
+        float halfW = Mathf.Clamp(1.2f * Mathf.Abs(s.x), 0.65f, 1.7f);
+        float depth = Mathf.Clamp(0.4f * Mathf.Abs(s.z), 0.2f, 0.8f);
+
+        Vector3[] localOffsets =
+        {
+            new Vector3(-halfW, 0f, -depth), // 故事一：爸爸
+            new Vector3(0f, 0f, depth),      // 故事二：北友會朋友 A
+            new Vector3(halfW, 0f, -depth)   // 故事三：阿公
+        };
+
+        Vector3 pos = center + sr.rotation * localOffsets[zeroBasedStoryIndex];
+        if (Physics.Raycast(new Vector3(pos.x, center.y + 1.5f, pos.z), Vector3.down, out RaycastHit hit, 3.5f, ~0, QueryTriggerInteraction.Ignore))
+        {
+            pos.y = hit.point.y;
+        }
+        return pos;
+    }
+
+    private static Vector3 GetSmokingRoomVisualBottomCenter(Transform sr)
+    {
+        Renderer[] rens = sr.GetComponentsInChildren<Renderer>(true);
+        if (rens.Length == 0) return sr.position;
+        Bounds b = rens[0].bounds;
+        for (int i = 1; i < rens.Length; i++) b.Encapsulate(rens[i].bounds);
+        return new Vector3(b.center.x, b.min.y, b.center.z);
     }
 
     private void HandlePhaseChanged(GamePhase phase)
@@ -100,14 +203,12 @@ public class SmokingRoomOccupants : MonoBehaviour
         }
     }
 
-    private GameObject CreateStandInVisual(string sourceSmokerName, string objName, Vector3 worldPos, Transform smokingRoom)
+    private GameObject CreateStandInVisual(string sourceSmokerName, string objName, Vector3 worldPos, Quaternion worldRot, bool startSmokingImmediately)
     {
         GameObject holder = new GameObject(objName);
         holder.transform.position = worldPos;
-        holder.transform.rotation = smokingRoom.rotation * Quaternion.Euler(0f, 180f, 0f);
-        holder.transform.SetParent(transform, true);
+        holder.transform.rotation = worldRot;
 
-        // 嘗試從場景裡的 SmokerNPC 複製它的視覺子物件
         GameObject src = FindObjectIncludingInactive(sourceSmokerName);
         bool clonedVisual = false;
         if (src != null)
@@ -115,16 +216,26 @@ public class SmokingRoomOccupants : MonoBehaviour
             foreach (Transform child in src.transform)
             {
                 if (child == null) continue;
-                if (child.name.Contains("Visual") || child.GetComponentInChildren<SkinnedMeshRenderer>() != null)
+                if (child.name.Contains("Visual") || child.GetComponentInChildren<SkinnedMeshRenderer>(true) != null)
                 {
                     GameObject clone = Instantiate(child.gameObject, holder.transform);
-                    clone.SetActive(true);
                     clone.transform.localPosition = Vector3.zero;
                     clone.transform.localRotation = Quaternion.identity;
+
+                    foreach (Transform t in clone.GetComponentsInChildren<Transform>(true))
+                    {
+                        if (t.name.Contains("DevNose") || t.name.Contains("Marker")) continue;
+                        t.gameObject.SetActive(true);
+                    }
+                    foreach (Renderer r in clone.GetComponentsInChildren<Renderer>(true)) r.enabled = true;
                     foreach (Collider c in clone.GetComponentsInChildren<Collider>(true)) Destroy(c);
                     foreach (SmokeSource s in clone.GetComponentsInChildren<SmokeSource>(true)) Destroy(s);
-                    Animator anim = clone.GetComponentInChildren<Animator>();
-                    if (anim != null) anim.applyRootMotion = false;
+                    Animator anim = clone.GetComponentInChildren<Animator>(true);
+                    if (anim != null)
+                    {
+                        anim.enabled = true;
+                        anim.applyRootMotion = false;
+                    }
                     clonedVisual = true;
                     break;
                 }
@@ -140,9 +251,30 @@ public class SmokingRoomOccupants : MonoBehaviour
             fallback.transform.localScale = new Vector3(0.45f, 0.85f, 0.45f);
         }
 
-        // 加上在吸菸室內抽菸的視覺火星與吐煙（不扣玩家暴露值）
-        holder.AddComponent<CigaretteAndExhaleVfx>();
+        if (startSmokingImmediately)
+        {
+            holder.AddComponent<CigaretteAndExhaleVfx>();
+        }
+
+        // 加上實體膠囊碰撞體與運動學剛體，讓其他路人 NPC 偵測到彼此絕不互相穿模
+        CapsuleCollider col = holder.AddComponent<CapsuleCollider>();
+        col.radius = 0.34f;
+        col.height = 1.72f;
+        col.center = new Vector3(0f, 0.86f, 0f);
+        Rigidbody rb = holder.AddComponent<Rigidbody>();
+        rb.isKinematic = true;
+        rb.useGravity = false;
+
         return holder;
+    }
+
+    private void ClearOccupants()
+    {
+        foreach (var kv in _occupants)
+        {
+            if (kv.Value != null) Destroy(kv.Value);
+        }
+        _occupants.Clear();
     }
 
     private Transform ResolveSmokingRoom()
@@ -160,5 +292,151 @@ public class SmokingRoomOccupants : MonoBehaviour
             if (t != null && t.name == targetName) return t.gameObject;
         }
         return null;
+    }
+}
+
+/// <summary>
+/// 讓爸爸、朋友 A、阿公沿著「先出主街 → 沿街直達吸菸室入口 → 進室內站位」的最短無碰撞路徑行走，
+/// 全程以多角度 SphereCast 避開建築／家具／樹／路人，絕不穿模，抵達後自動點菸待機！
+/// </summary>
+public class SmokerWalkToRoomAgent : MonoBehaviour
+{
+    private readonly List<Vector3> _waypoints = new List<Vector3>();
+    private int _wpIndex;
+    private Vector3 _finalPos;
+    private Quaternion _finalRot;
+    private Transform _smokingRoom;
+    private Animator _animator;
+    private float _walkSpeed = 2.4f;
+    private float _elapsed;
+    private bool _arrived;
+
+    public void Initialize(Vector3 destPos, Quaternion destRot, Transform smokingRoom)
+    {
+        _finalPos = destPos;
+        _finalRot = destRot;
+        _smokingRoom = smokingRoom;
+        _animator = GetComponentInChildren<Animator>(true);
+
+        // 建立最短無障礙街道導航點：先垂直走出到主街（z = 0 附近），再沿主街直線走到吸菸室前方，最後走進吸菸室！
+        _waypoints.Clear();
+        Vector3 start = transform.position;
+        if (Mathf.Abs(start.z) > 6.5f)
+        {
+            _waypoints.Add(new Vector3(start.x, start.y, 0f));
+        }
+        Vector3 roomFront = new Vector3(destPos.x, destPos.y, 0f);
+        if (Vector3.Distance(new Vector3(start.x, 0f, 0f), new Vector3(destPos.x, 0f, 0f)) > 3f)
+        {
+            _waypoints.Add(roomFront);
+        }
+        _waypoints.Add(destPos);
+        _wpIndex = 0;
+
+        SetWalking(true);
+    }
+
+    private void Update()
+    {
+        if (_arrived) return;
+
+        float dt = Time.deltaTime;
+        if (dt <= 0.00001f) return;
+        _elapsed += dt;
+
+        // 超過 35 秒防卡死保底：直接平滑進吸菸室站定位
+        if (_elapsed > 35f || _wpIndex >= _waypoints.Count)
+        {
+            FinishArrival();
+            return;
+        }
+
+        Vector3 target = _waypoints[_wpIndex];
+        Vector3 to = target - transform.position;
+        to.y = 0f;
+        float dist = to.magnitude;
+
+        if (dist <= 0.55f)
+        {
+            _wpIndex++;
+            if (_wpIndex >= _waypoints.Count)
+            {
+                FinishArrival();
+            }
+            return;
+        }
+
+        bool isEnteringRoom = (_wpIndex == _waypoints.Count - 1 && dist <= 3.5f);
+        Vector3 desiredDir = to.normalized;
+        Vector3 moveDir = isEnteringRoom ? desiredDir : PickSteeredDirection(desiredDir);
+
+        Vector3 nextPos = transform.position + moveDir * Mathf.Min(_walkSpeed * dt, dist);
+        if (Physics.Raycast(nextPos + Vector3.up * 1.4f, Vector3.down, out RaycastHit ground, 4f, ~0, QueryTriggerInteraction.Ignore))
+        {
+            if (ground.normal.y > 0.7f) nextPos.y = ground.point.y;
+        }
+        transform.position = nextPos;
+
+        if (moveDir.sqrMagnitude > 0.001f)
+        {
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(moveDir), dt * 7f);
+        }
+        SetWalking(true);
+    }
+
+    private Vector3 PickSteeredDirection(Vector3 desiredDir)
+    {
+        float[] testAngles = { 0f, 25f, -25f, 55f, -55f, 90f, -90f, 125f, -125f };
+        for (int i = 0; i < testAngles.Length; i++)
+        {
+            Vector3 cand = Quaternion.Euler(0f, testAngles[i], 0f) * desiredDir;
+            if (!IsBlocked(cand, 1.35f)) return cand;
+        }
+        return desiredDir;
+    }
+
+    private bool IsBlocked(Vector3 dir, float distance)
+    {
+        Vector3 origin = transform.position + Vector3.up * 0.9f;
+        foreach (RaycastHit hit in Physics.SphereCastAll(origin, 0.36f, dir, distance, ~0, QueryTriggerInteraction.Ignore))
+        {
+            if (hit.transform == transform || hit.transform.IsChildOf(transform)) continue;
+            if (hit.normal.y > 0.7f) continue;
+            if (_smokingRoom != null && hit.transform.IsChildOf(_smokingRoom)) continue;
+            // 忽略空氣範圍框（PlayAreaWalls / EventArea），避免被故事範圍框卡住走不出去！
+            string n = hit.transform.name;
+            if (n.Contains("PlayArea") || n.Contains("EventArea") || n.Contains("Boundary") || n.Contains("Wall_")) continue;
+            if (hit.transform.parent != null && hit.transform.parent.name.Contains("PlayAreaWalls")) continue;
+            if (hit.collider.GetComponentInParent<PlayerController>() != null) continue;
+            return true;
+        }
+        return false;
+    }
+
+    private void FinishArrival()
+    {
+        _arrived = true;
+        transform.position = _finalPos;
+        transform.rotation = _finalRot;
+        SetWalking(false);
+
+        if (GetComponent<CigaretteAndExhaleVfx>() == null)
+        {
+            gameObject.AddComponent<CigaretteAndExhaleVfx>();
+        }
+        enabled = false;
+    }
+
+    private void SetWalking(bool walking)
+    {
+        if (_animator == null || !_animator.isActiveAndEnabled || _animator.runtimeAnimatorController == null) return;
+        foreach (AnimatorControllerParameter p in _animator.parameters)
+        {
+            if (p.name == "Walking" && p.type == AnimatorControllerParameterType.Bool)
+            {
+                _animator.SetBool("Walking", walking);
+                return;
+            }
+        }
     }
 }

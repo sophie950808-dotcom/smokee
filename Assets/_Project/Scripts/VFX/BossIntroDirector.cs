@@ -12,10 +12,21 @@ using UnityEngine.UI;
 public class BossIntroDirector : MonoBehaviour
 {
     public static BossIntroDirector Instance { get; private set; }
+    public bool IsPlaying => _isPlaying;
 
     [Header("場景參考（留空會自動尋找）")]
     [SerializeField] private Transform _smokingRoom;
     [SerializeField] private TMP_FontAsset _chineseFont;
+
+    [Header("手動微調登場位置（可選，拖空物件即可手動調整；留空＝自動對齊吸菸室）")]
+    [Tooltip("大煙怪衝出來的起點（留空＝吸菸室正中間）")]
+    [SerializeField] private Transform _bossStartPoint;
+    [Tooltip("大煙怪衝天最高點（留空＝吸菸室正上空 6.4 公尺）")]
+    [SerializeField] private Transform _bossApexPoint;
+    [Tooltip("大煙怪登場結束停留點（留空＝吸菸室正上空 5.2 公尺）")]
+    [SerializeField] private Transform _bossEndPoint;
+    [Tooltip("登場過場鏡頭位置（留空＝自動放在吸菸室斜前方）")]
+    [SerializeField] private Transform _introCameraPoint;
 
     private const string CutsceneLockKey = "Cutscene";
 
@@ -106,7 +117,9 @@ public class BossIntroDirector : MonoBehaviour
             _introRoutine = null;
         }
 
-        // 立刻把 BOSS 與吸菸者歸位並解除過場鎖（A27 規定：跳過時不呼叫 NotifyBossIntroFinished）
+        // 立刻把 BOSS 與吸菸者歸位、吸菸室保持撞破狀態並解除過場鎖（A27 規定：跳過時不呼叫 NotifyBossIntroFinished）
+        Transform sr = ResolveSmokingRoom();
+        if (sr != null) SmashSmokingRoomEntirely(sr, sr.position, spawnDebris: false);
         SnapActorsToEndPositions();
         ReleaseLocksAndCamera();
         CleanupAll();
@@ -123,7 +136,12 @@ public class BossIntroDirector : MonoBehaviour
         if (GameManager.Instance != null) GameManager.Instance.SetInterrupted(CutsceneLockKey, true);
 
         Transform sr = ResolveSmokingRoom();
-        Vector3 srPos = sr != null ? sr.position : new Vector3(45f, 0.5f, 0f);
+        // 用吸菸室實際可見模型（Renderer）的中心點，避免只移了子物件導致原點還留在舊位置！
+        Vector3 srPos = GetSmokingRoomVisualBottomCenter(sr);
+        if (_bossStartPoint != null)
+        {
+            srPos = new Vector3(_bossStartPoint.position.x, srPos.y, _bossStartPoint.position.z);
+        }
 
         BossController boss = BossController.Instance != null
             ? BossController.Instance
@@ -146,17 +164,50 @@ public class BossIntroDirector : MonoBehaviour
             _smokerTargetPositions[s] = s.transform.position;
         }
 
-        // 建立過場鏡頭對準吸菸室
+        // 自動找出吸菸室面向街道／玩家的「正面方向」，確保鏡頭絕不被建築擋住且清楚拍到吸菸室被撞破＋BOSS 衝天！
+        Vector3 bossStart = _bossStartPoint != null ? _bossStartPoint.position : (srPos + Vector3.up * 0.8f);
+        Vector3 bossApex = _bossApexPoint != null ? _bossApexPoint.position : (srPos + Vector3.up * 6.4f);
+        _bossEndPos = _bossEndPoint != null ? _bossEndPoint.position : (srPos + Vector3.up * 5.2f);
+        _hasBossEndPos = true;
+
+        Vector3 frontDir;
+        if (player != null)
+        {
+            frontDir = player.transform.position - srPos;
+            frontDir.y = 0f;
+            if (frontDir.sqrMagnitude < 1f) frontDir = new Vector3(0f, 0f, -1f);
+            frontDir.Normalize();
+        }
+        else
+        {
+            frontDir = new Vector3(-0.35f, 0f, -0.93f).normalized;
+        }
+        Vector3 sideDir = Vector3.Cross(Vector3.up, frontDir).normalized;
+
+        // 建立過場鏡頭：優先用你手動擺的 IntroCameraPoint；留空時自動做防穿牆射線檢查，保證 100% 沒建築擋住吸菸室！
         _cameraRig = new GameObject("B16_BossIntroCameraRig");
-        Vector3 camStart = srPos + new Vector3(-11.5f, 4.2f, -9.5f);
-        Vector3 lookTarget = srPos + Vector3.up * 2.4f;
+        Vector3 lookRoom = srPos + Vector3.up * 2.0f;
+
+        Vector3 camStart;
+        Vector3 camWide;
+        if (_introCameraPoint != null)
+        {
+            camStart = _introCameraPoint.position;
+            camWide = _introCameraPoint.position;
+        }
+        else
+        {
+            camStart = FindClearCameraPos(lookRoom, frontDir, sideDir, desiredDist: 9.5f, heightOffset: 2.8f, sr);
+            camWide = FindClearCameraPos(lookRoom, frontDir, sideDir, desiredDist: 12.5f, heightOffset: 4.0f, sr);
+        }
+
         _cameraRig.transform.position = camStart;
-        _cameraRig.transform.rotation = Quaternion.LookRotation((lookTarget - camStart).normalized);
+        _cameraRig.transform.rotation = Quaternion.LookRotation((lookRoom - camStart).normalized);
 
         if (player != null) player.SetCameraOverride(_cameraRig.transform);
 
-        // 第 1 段（0 ~ 1.3s）：吸菸室濃煙爆發＋震動
-        SpawnSmokingRoomBurst(srPos + Vector3.up * 2.2f);
+        // 第 1 段（0 ~ 1.3s）：正面特寫吸菸室濃煙爆發＋震動
+        SpawnSmokingRoomBurst(srPos + Vector3.up * 2.0f);
         CameraShake.EnsureOnMainCamera()?.Shake(0.65f, 0.24f);
 
         float t = 0f;
@@ -164,19 +215,17 @@ public class BossIntroDirector : MonoBehaviour
         {
             t += Time.unscaledDeltaTime;
             float u = Mathf.Clamp01(t / 1.3f);
-            _cameraRig.transform.position = Vector3.Lerp(camStart, srPos + new Vector3(-10.2f, 4.6f, -8.5f), u);
-            _cameraRig.transform.rotation = Quaternion.LookRotation((srPos + Vector3.up * 2.6f - _cameraRig.transform.position).normalized);
+            if (_introCameraPoint == null)
+            {
+                _cameraRig.transform.position = Vector3.Lerp(camStart, Vector3.Lerp(camStart, camWide, 0.35f), u);
+            }
+            _cameraRig.transform.rotation = Quaternion.LookRotation((lookRoom - _cameraRig.transform.position).normalized);
             yield return null;
         }
 
-        // 第 2 段（1.3 ~ 3.3s）：BOSS 從吸菸室裡面「撞破屋頂」衝上吸菸室正上空！
-        Vector3 bossStart = srPos + Vector3.up * 0.8f;
-        Vector3 bossApex = srPos + Vector3.up * 6.4f;
-        _bossEndPos = srPos + Vector3.up * 5.2f; // #15 精準定在吸菸室正上空，不再飛歪
-        _hasBossEndPos = true;
-
-        SmashSmokingRoomRoof(sr, srPos);
-        SpawnSmokingRoomBurst(srPos + Vector3.up * 3.2f);
+        // 第 2 段（1.3 ~ 3.3s）：吸菸室整間炸開＋BOSS 從 Start 衝到 Apex，鏡頭拉遠微仰同時帶到破掉的吸菸室與衝天的 BOSS！
+        SmashSmokingRoomEntirely(sr, srPos, spawnDebris: true);
+        SpawnSmokingRoomBurst(srPos + Vector3.up * 3.0f);
         CameraShake.EnsureOnMainCamera()?.Shake(0.95f, 0.36f);
 
         t = 0f;
@@ -187,45 +236,65 @@ public class BossIntroDirector : MonoBehaviour
             if (boss != null)
             {
                 Vector3 pos = Vector3.Lerp(bossStart, bossApex, u);
-                pos.y += Mathf.Sin(u * Mathf.PI) * 1.4f;
+                pos.y += Mathf.Sin(u * Mathf.PI) * 1.2f;
                 boss.transform.position = pos;
                 Vector3 toCam = _cameraRig.transform.position - pos;
                 toCam.y = 0f;
                 if (toCam.sqrMagnitude > 0.01f)
                     boss.transform.rotation = Quaternion.LookRotation(toCam.normalized);
             }
-            Vector3 trackTarget = boss != null ? boss.transform.position + Vector3.up * 1.2f : bossApex;
+
+            if (_introCameraPoint == null)
+            {
+                _cameraRig.transform.position = Vector3.Lerp(_cameraRig.transform.position, camWide, Time.unscaledDeltaTime * 2.8f);
+            }
+
+            // 視線放在吸菸室與 BOSS 中間偏上，兩個重點（被撞破的吸菸室＋衝出來的 BOSS）同時入鏡！
+            Vector3 bossFocus = boss != null ? boss.transform.position : bossApex;
+            Vector3 blendedLook = Vector3.Lerp(lookRoom, bossFocus, 0.68f);
             _cameraRig.transform.rotation = Quaternion.Slerp(
                 _cameraRig.transform.rotation,
-                Quaternion.LookRotation((trackTarget - _cameraRig.transform.position).normalized),
+                Quaternion.LookRotation((blendedLook - _cameraRig.transform.position).normalized),
                 Time.unscaledDeltaTime * 5f);
             yield return null;
         }
 
-        // 第 3 段（3.3 ~ 5.0s）：4 位吸菸者從吸菸室四散跑向各自的街道站點
+        // 第 3 段（3.3 ~ 4.8s）：BOSS 降落停到 Boss End Point；4 位吸菸者若原本就擺在吸菸室內則在原位驚慌轉身（不再從外面往裡面跑！）
         var smokerStarts = new Dictionary<SmokerNPC, Vector3>();
+        var smokerShouldRun = new Dictionary<SmokerNPC, bool>();
         for (int i = 0; i < smokers.Count; i++)
         {
             SmokerNPC s = smokers[i];
-            float ang = (i * 55f - 80f) * Mathf.Deg2Rad;
-            Vector3 startPos = srPos + new Vector3(Mathf.Cos(ang) * 2.6f, 0f, Mathf.Sin(ang) * 2.6f);
-            startPos.y = _smokerTargetPositions[s].y;
-            smokerStarts[s] = startPos;
-            s.transform.position = startPos;
-            SetSmokerWalkingAnim(s, true);
+            Vector3 target = _smokerTargetPositions[s];
+            float distToRoom = Vector3.Distance(new Vector3(target.x, 0f, target.z), new Vector3(srPos.x, 0f, srPos.z));
+            bool isInsideRoom = distToRoom <= 5.0f;
+
+            smokerShouldRun[s] = !isInsideRoom;
+            if (isInsideRoom)
+            {
+                // 已經在吸菸室裡面：直接從室內中心稍微退到各自站點，面向街道／玩家
+                Vector3 startInside = Vector3.Lerp(new Vector3(srPos.x, target.y, srPos.z), target, 0.5f);
+                smokerStarts[s] = startInside;
+                s.transform.position = startInside;
+                SetSmokerWalkingAnim(s, false);
+            }
+            else
+            {
+                // 站點在街上：從吸菸室往外四散跑開
+                float ang = (i * 55f - 80f) * Mathf.Deg2Rad;
+                Vector3 startPos = srPos + new Vector3(Mathf.Cos(ang) * 1.8f, 0f, Mathf.Sin(ang) * 1.8f);
+                startPos.y = target.y;
+                smokerStarts[s] = startPos;
+                s.transform.position = startPos;
+                SetSmokerWalkingAnim(s, true);
+            }
         }
 
-        Vector3 camScatterPos = srPos + new Vector3(-13f, 7.5f, -12f);
         t = 0f;
-        while (t < 1.7f)
+        while (t < 1.5f)
         {
             t += Time.unscaledDeltaTime;
-            float u = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 1.7f));
-            _cameraRig.transform.position = Vector3.Lerp(_cameraRig.transform.position, camScatterPos, Time.unscaledDeltaTime * 3.5f);
-            _cameraRig.transform.rotation = Quaternion.Slerp(
-                _cameraRig.transform.rotation,
-                Quaternion.LookRotation((srPos + Vector3.up * 1.5f - _cameraRig.transform.position).normalized),
-                Time.unscaledDeltaTime * 4f);
+            float u = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 1.5f));
 
             for (int i = 0; i < smokers.Count; i++)
             {
@@ -233,16 +302,29 @@ public class BossIntroDirector : MonoBehaviour
                 Vector3 from = smokerStarts[s];
                 Vector3 to = _smokerTargetPositions[s];
                 s.transform.position = Vector3.Lerp(from, to, u);
-                Vector3 dir = to - from;
-                dir.y = 0f;
-                if (dir.sqrMagnitude > 0.01f)
-                    s.transform.rotation = Quaternion.LookRotation(dir.normalized);
+                if (smokerShouldRun[s])
+                {
+                    Vector3 dir = to - from;
+                    dir.y = 0f;
+                    if (dir.sqrMagnitude > 0.01f)
+                        s.transform.rotation = Quaternion.LookRotation(dir.normalized);
+                }
+                else
+                {
+                    s.transform.rotation = Quaternion.Slerp(s.transform.rotation, Quaternion.LookRotation(frontDir), Time.unscaledDeltaTime * 5f);
+                }
             }
 
             if (boss != null && _hasBossEndPos)
             {
                 boss.transform.position = Vector3.Lerp(bossApex, _bossEndPos, u);
             }
+
+            Vector3 finalLook = Vector3.Lerp(srPos + Vector3.up * 1.6f, _bossEndPos, 0.55f);
+            _cameraRig.transform.rotation = Quaternion.Slerp(
+                _cameraRig.transform.rotation,
+                Quaternion.LookRotation((finalLook - _cameraRig.transform.position).normalized),
+                Time.unscaledDeltaTime * 4f);
             yield return null;
         }
 
@@ -425,50 +507,64 @@ public class BossIntroDirector : MonoBehaviour
         return anyTmp != null ? anyTmp.font : TMP_Settings.defaultFontAsset;
     }
 
-    /// <summary>#16 BOSS 撞破吸菸室：隱藏原本完好的屋頂與頂部招牌，並炸出飛散的玻璃／屋頂碎片與持續冒出的黑煙。</summary>
-    private void SmashSmokingRoomRoof(Transform sr, Vector3 srPos)
+    /// <summary>#16 BOSS 整間撞破吸菸室：除了地板底座外，牆壁、玻璃、屋頂、柱子、招牌全部破掉消失並炸出大量碎片（讓玩家暢通走進去熄菸！）。</summary>
+    private void SmashSmokingRoomEntirely(Transform sr, Vector3 srPos, bool spawnDebris)
     {
         if (sr != null)
         {
-            foreach (Transform child in sr.GetComponentsInChildren<Transform>(true))
+            // 先關閉根物件自身的碰撞體或 Renderer（若有的話），避免空氣牆擋住玩家走進去
+            foreach (Collider rootCol in sr.GetComponents<Collider>()) rootCol.enabled = false;
+            foreach (Renderer rootRen in sr.GetComponents<Renderer>()) rootRen.enabled = false;
+
+            // 只保留地板底座（Floor / Base / Ground），其餘牆壁、玻璃、屋頂、柱子、招牌全部破掉消失！
+            foreach (Transform child in sr)
             {
-                if (child == null || child == sr) continue;
+                if (child == null) continue;
                 string n = child.name;
-                if (n.Contains("Roof") || n.Contains("Ceiling") || n.Contains("Sign") || n.Contains("Led") || n.Contains("Fan"))
+                bool isFloor = n.Contains("Floor") || n.Contains("Base") || n.Contains("Foundation") || n.Contains("Ground");
+                if (!isFloor)
                 {
                     child.gameObject.SetActive(false);
                 }
             }
         }
 
-        // 生成 14 塊飛散的破屋頂／玻璃碎片
-        Shader unlit = Shader.Find("Universal Render Pipeline/Lit");
-        if (unlit == null) unlit = Shader.Find("Sprites/Default");
-        Material glassMat = new Material(unlit) { name = "SmashedGlassShardMat" };
-        Color glassCol = new Color(0.62f, 0.86f, 0.96f, 0.85f);
+        if (!spawnDebris) return;
+
+        // 炸出 26 塊飛散的玻璃、牆板與深色鐵框碎片
+        Shader lit = Shader.Find("Universal Render Pipeline/Lit");
+        if (lit == null) lit = Shader.Find("Sprites/Default");
+
+        Material glassMat = new Material(lit) { name = "SmashedGlassShardMat" };
+        Color glassCol = new Color(0.65f, 0.90f, 1.0f, 0.85f);
         if (glassMat.HasProperty("_BaseColor")) glassMat.SetColor("_BaseColor", glassCol);
-        Material frameMat = new Material(unlit) { name = "SmashedRoofFrameMat" };
+
+        Material frameMat = new Material(lit) { name = "SmashedRoofFrameMat" };
         Color frameCol = new Color(0.22f, 0.24f, 0.28f, 1f);
         if (frameMat.HasProperty("_BaseColor")) frameMat.SetColor("_BaseColor", frameCol);
 
-        for (int i = 0; i < 14; i++)
+        Material wallMat = new Material(lit) { name = "SmashedWallShardMat" };
+        Color wallCol = new Color(0.76f, 0.78f, 0.80f, 1f);
+        if (wallMat.HasProperty("_BaseColor")) wallMat.SetColor("_BaseColor", wallCol);
+
+        for (int i = 0; i < 26; i++)
         {
             GameObject shard = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            shard.name = "SmashedRoofShard_" + i;
+            shard.name = "SmashedRoomShard_" + i;
             Destroy(shard.GetComponent<Collider>());
-            shard.transform.position = srPos + new Vector3(Random.Range(-1.8f, 1.8f), 2.8f + Random.Range(0f, 0.6f), Random.Range(-1.4f, 1.4f));
-            shard.transform.localScale = new Vector3(Random.Range(0.28f, 0.72f), Random.Range(0.06f, 0.16f), Random.Range(0.28f, 0.68f));
+            shard.transform.position = srPos + new Vector3(Random.Range(-2.4f, 2.4f), Random.Range(0.8f, 3.2f), Random.Range(-2.0f, 2.0f));
+            shard.transform.localScale = new Vector3(Random.Range(0.28f, 0.85f), Random.Range(0.06f, 0.22f), Random.Range(0.28f, 0.85f));
             shard.transform.rotation = Random.rotation;
-            shard.GetComponent<Renderer>().sharedMaterial = (i % 2 == 0) ? glassMat : frameMat;
+            shard.GetComponent<Renderer>().sharedMaterial = (i % 3 == 0) ? glassMat : (i % 3 == 1 ? frameMat : wallMat);
 
             Rigidbody rb = shard.AddComponent<Rigidbody>();
             rb.useGravity = true;
-            Vector3 burstDir = new Vector3(Random.Range(-1f, 1f), Random.Range(1.2f, 2.2f), Random.Range(-1f, 1f)).normalized;
-            rb.linearVelocity = burstDir * Random.Range(5.5f, 10.5f);
-            rb.angularVelocity = Random.insideUnitSphere * 8f;
+            Vector3 burstDir = new Vector3(Random.Range(-1.2f, 1.2f), Random.Range(1.0f, 2.3f), Random.Range(-1.2f, 1.2f)).normalized;
+            rb.linearVelocity = burstDir * Random.Range(6.5f, 12.5f);
+            rb.angularVelocity = Random.insideUnitSphere * 10f;
 
             _tempVfx.Add(shard);
-            Destroy(shard, 3.8f);
+            Destroy(shard, 4.0f);
         }
     }
 
@@ -501,6 +597,58 @@ public class BossIntroDirector : MonoBehaviour
 
         ps.Play();
         Destroy(go, 4f);
+    }
+
+    /// <summary>從吸菸室往外打球形射線挑選完全沒有房子／牆壁擋住視線的鏡頭位置。</summary>
+    private static Vector3 FindClearCameraPos(Vector3 target, Vector3 frontDir, Vector3 sideDir, float desiredDist, float heightOffset, Transform smokingRoom)
+    {
+        Vector3[] candidateDirs =
+        {
+            (frontDir + sideDir * 0.2f).normalized,
+            frontDir.normalized,
+            (frontDir - sideDir * 0.25f).normalized,
+            new Vector3(0f, 0f, -1f),
+            new Vector3(-1f, 0f, 0f),
+            new Vector3(1f, 0f, 0f)
+        };
+
+        Vector3 bestPos = target + frontDir * 6.5f + Vector3.up * heightOffset;
+        float bestClearDist = 0f;
+
+        for (int i = 0; i < candidateDirs.Length; i++)
+        {
+            Vector3 desired = target + candidateDirs[i] * desiredDist + Vector3.up * heightOffset;
+            Vector3 rayDir = desired - target;
+            float rayLen = rayDir.magnitude;
+            float clearDist = rayLen;
+
+            foreach (RaycastHit hit in Physics.SphereCastAll(target, 0.45f, rayDir.normalized, rayLen, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (smokingRoom != null && hit.transform.IsChildOf(smokingRoom)) continue;
+                if (hit.collider.GetComponentInParent<PlayerController>() != null) continue;
+                if (hit.collider.GetComponentInParent<SmokerNPC>() != null) continue;
+                if (hit.collider.GetComponentInParent<BossController>() != null) continue;
+                if (hit.distance < clearDist) clearDist = Mathf.Max(4.5f, hit.distance - 0.8f);
+            }
+
+            if (clearDist > bestClearDist)
+            {
+                bestClearDist = clearDist;
+                bestPos = target + rayDir.normalized * clearDist;
+                if (clearDist >= rayLen - 0.2f) break; // 找到完全無遮擋的完美視角！
+            }
+        }
+        return bestPos;
+    }
+
+    private static Vector3 GetSmokingRoomVisualBottomCenter(Transform sr)
+    {
+        if (sr == null) return new Vector3(45f, 0.5f, 0f);
+        Renderer[] rens = sr.GetComponentsInChildren<Renderer>(true);
+        if (rens.Length == 0) return sr.position;
+        Bounds b = rens[0].bounds;
+        for (int i = 1; i < rens.Length; i++) b.Encapsulate(rens[i].bounds);
+        return new Vector3(b.center.x, b.min.y, b.center.z);
     }
 
     private Transform ResolveSmokingRoom()

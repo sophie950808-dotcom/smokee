@@ -47,6 +47,8 @@ public sealed class DialogueUI : MonoBehaviour
     public static DialogueUI Instance { get; private set; }
     /// <summary>目前是否正在顯示對話。</summary>
     public bool IsShowing { get; private set; }
+    /// <summary>目前這一句的說話者名稱（供 B 組對話眼神對望與講話動作使用）。</summary>
+    public string CurrentSpeaker => IsShowing && _lines != null && _index >= 0 && _index < _lines.Length ? _lines[_index].Speaker : string.Empty;
     /// <summary>開始播放非空對話後通知。</summary>
     public event Action OnDialogueStarted;
     /// <summary>全部播放完、隱藏面板後通知。</summary>
