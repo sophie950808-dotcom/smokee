@@ -87,7 +87,7 @@ public static class CubicTestTypography
             else if (p.EndsWith("DialoguePanel/Background")) Stretch(r, new Vector2(.06f, .04f), new Vector2(.94f, .40f));
             else if (p.EndsWith("BossHealthBar/Panel")) Place(r, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -185), new Vector2(1000, 170));
             else if (p.EndsWith("QteBarUI/Panel")) Place(r, new Vector2(.5f, 0), new Vector2(.5f, 0), new Vector2(0, 220), new Vector2(940, 310));
-            else if (p.EndsWith("ResultCanvas/ResultPanel")) Place(r, new Vector2(.5f, .5f), new Vector2(.5f, .5f), Vector2.zero, new Vector2(1220, 850));
+            else if (p.EndsWith("ResultCanvas/ResultPanel")) Place(r, new Vector2(.5f, .5f), new Vector2(.5f, .5f), Vector2.zero, new Vector2(1640, 900));
             else if (p.EndsWith("MiniMap/Panel/MapArea")) Stretch(r, new Vector2(.05f, .34f), new Vector2(.95f, .87f));
             else if (p.Contains("/MapArea/") && (r.name == "PlayerMarker" || r.name == "MarkerTemplate" || r.name == "NorthMarker")) r.sizeDelta = new Vector2(40, 44);
             else if (p.Contains("/Choice/Option") && r.GetComponent<Button>())
@@ -141,11 +141,13 @@ public static class CubicTestTypography
         }
         else if (p.Contains("BossHealthBar/Panel/")) { size = t.name == "Title" ? 40 : 32; wrap = false; }
         else if (p.Contains("QteBarUI/Panel/")) { size = t.name == "Title" ? 44 : 36; wrap = false; }
-        else if (p.Contains("ResultCanvas/ResultPanel/"))
+        else if (p.Contains("ResultCanvas/ResultPanel/") && !t.GetComponentInParent<Button>())
         {
-            if (t.name == "ResultTitle") { size = 66; r.sizeDelta = new Vector2(1120, 100); r.anchoredPosition = new Vector2(0, 330); }
-            else if (t.name == "ResultStats") { size = 40; r.sizeDelta = new Vector2(1120, 360); r.anchoredPosition = new Vector2(0, 60); }
-            else { size = 34; r.sizeDelta = new Vector2(1120, 190); r.anchoredPosition = new Vector2(0, -245); }
+            if (t.name == "ResultTitle") { size = 56; r.sizeDelta = new Vector2(1440, 100); r.anchoredPosition = new Vector2(0, 345); }
+            else if (t.name == "ResultStats") { size = 42; r.sizeDelta = new Vector2(760, 240); r.anchoredPosition = new Vector2(230, 130); }
+            else if (t.name == "Grade") { size = 150; r.sizeDelta = new Vector2(360, 240); r.anchoredPosition = new Vector2(-500, 130); }
+            else if (t.name == "RankTitle") { size = 54; r.sizeDelta = new Vector2(1440, 90); r.anchoredPosition = new Vector2(0, -85); }
+            else if (t.name == "HealthMessage") { size = 32; r.sizeDelta = new Vector2(1440, 110); r.anchoredPosition = new Vector2(0, -220); }
         }
         else if (p.Contains("MiniMap/"))
         {
@@ -218,6 +220,7 @@ public static class CubicTestTypography
         string path = PathOf(t.transform);
         if (path.Contains("DialoguePanel/Background/") && t.name == "Speaker") return TextAlignmentOptions.MidlineLeft;
         if (path.Contains("DialoguePanel/Background/") && t.name == "DialogueText") return TextAlignmentOptions.TopLeft;
+        if (path.Contains("/CreditCanvas/") && t.name == "Body") return TextAlignmentOptions.TopLeft;
         if (path.EndsWith("MedicalRecord/Records") || path.EndsWith("ItemAcquired/Education")) return TextAlignmentOptions.TopLeft;
         if (path.Contains("InventoryUI/Hotbar/") && t.name == "Count") return TextAlignmentOptions.BottomRight;
         return TextAlignmentOptions.Center;
