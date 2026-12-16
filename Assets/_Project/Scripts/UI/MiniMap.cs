@@ -44,6 +44,8 @@ public class MiniMap : MonoBehaviour
     private readonly HashSet<int> _seen = new HashSet<int>();
     private readonly List<int> _removed = new List<int>();
     private bool _expanded;
+    private RectTransform _streetRect;
+    private UWorldMapData _streetData;
     private int _baseSortOrder;
     private Camera EventCamera => _canvas && _canvas.renderMode != RenderMode.ScreenSpaceOverlay ? _canvas.worldCamera : null;
 
@@ -62,11 +64,15 @@ public class MiniMap : MonoBehaviour
     {
         _compactSize=new Vector2(300,300);_expandedSize=new Vector2(680,680);if(!_panel||!_plot)return;
         var image=_panel.GetComponent<Image>();if(image){image.sprite=UArtTheme.Art("map-circle");image.type=Image.Type.Simple;image.color=Color.white;}
-        _plot.anchorMin=Vector2.zero;_plot.anchorMax=Vector2.one;_plot.offsetMin=new Vector2(14,14);_plot.offsetMax=new Vector2(-14,-14);var area=_plot.GetComponent<Image>();if(!area)area=_plot.gameObject.AddComponent<Image>();area.sprite=UArtTheme.Art("circle-mask");area.color=Color.white;area.raycastTarget=false;var mask=_plot.GetComponent<Mask>();if(!mask)mask=_plot.gameObject.AddComponent<Mask>();mask.showMaskGraphic=false;
+        _plot.SetParent(_panel,false);_plot.localScale=Vector3.one;var fitter=_plot.GetComponent<AspectRatioFitter>();if(fitter)fitter.enabled=false;
+        _plot.anchorMin=Vector2.zero;_plot.anchorMax=Vector2.one;_plot.offsetMin=new Vector2(4,4);_plot.offsetMax=new Vector2(-4,-4);var area=_plot.GetComponent<Image>();if(!area)area=_plot.gameObject.AddComponent<Image>();area.sprite=UArtTheme.Art("circle-mask");area.color=Color.white;area.raycastTarget=false;var mask=_plot.GetComponent<Mask>();if(!mask)mask=_plot.gameObject.AddComponent<Mask>();mask.showMaskGraphic=false;
         foreach(Image child in _panel.GetComponentsInChildren<Image>(true))if(child!=image&&child!=area&&child.transform!=_playerMarker&&!child.transform.IsChildOf(_plot))child.enabled=false;
         foreach(TMP_Text label in _panel.GetComponentsInChildren<TMP_Text>(true))if(label.name=="Title")label.gameObject.SetActive(false);
         foreach(Transform child in _plot)if(child.name.StartsWith("Grid"))child.gameObject.SetActive(false);
         if(_playerMarker){var arrow=_playerMarker.GetComponent<Image>();if(!arrow)arrow=_playerMarker.gameObject.AddComponent<Image>();arrow.sprite=UArtTheme.Art("player");arrow.color=Color.white;foreach(var label in _playerMarker.GetComponentsInChildren<TMP_Text>(true))label.enabled=false;}
+        _streetData=Resources.Load<UWorldMapData>("UWorldMapData");
+        var street=_plot.Find("UArtStreetMap");var streetImage=street?street.GetComponent<Image>():CUIBuilder.Image(_plot,"UArtStreetMap",new Vector2(1000,1000),Vector2.zero,Color.white);_streetRect=streetImage.rectTransform;_streetRect.SetAsFirstSibling();streetImage.raycastTarget=false;if(_streetData)streetImage.sprite=_streetData.Streets;streetImage.enabled=_streetData&&_streetData.Streets;
+        if(_markerTemplate)_markerTemplate.sizeDelta=new Vector2(42,42);if(_playerMarker)_playerMarker.sizeDelta=new Vector2(40,40);
         SetExpanded(_expanded);
     }
     private void Update()
@@ -121,6 +127,7 @@ public class MiniMap : MonoBehaviour
     private Vector2 HalfPlot => _plot.rect.size * 0.5f - new Vector2(14, 14);
     private void RefreshMarkers()
     {
+        if(_player&&_streetRect&&_streetData){Vector2 half=HalfPlot;_streetRect.sizeDelta=Vector2.Scale(_streetData.Size,half)/Mathf.Max(1,_rangeMeters);_streetRect.anchoredPosition=Vector2.Scale(Project(new Vector3(_streetData.Center.x,_player.position.y,_streetData.Center.y)),half);_streetRect.localRotation=Quaternion.Euler(0,0,_player.eulerAngles.y);}
         _seen.Clear();
         if (_player)
         {
@@ -169,7 +176,7 @@ public class MiniMap : MonoBehaviour
         bool inRange = point.sqrMagnitude <= 1;
         marker.Rect.gameObject.SetActive(inRange);
         marker.Rect.anchoredPosition = Vector2.Scale(point, HalfPlot);
-        marker.Rect.localRotation = Quaternion.identity;
+        marker.Rect.localRotation = Quaternion.identity;marker.Rect.sizeDelta=new Vector2(_expanded?54:42,_expanded?54:42);
         if (marker.Image) { marker.Image.sprite=UArtTheme.Art(kind=="Monster"?"monster":kind=="Room"?"room":kind=="Chest"?"chest":label=="n"?"snuffed":"smoker"); marker.Image.color=Color.white; marker.Image.preserveAspect=true; }
         if (marker.Label) { marker.Label.text=label; marker.Label.enabled=!marker.Image||!marker.Image.sprite; }
         if (_playerMarker) _playerMarker.SetAsLastSibling();

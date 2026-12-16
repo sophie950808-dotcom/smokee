@@ -82,7 +82,7 @@ public class AmbientDialogueManager : MonoBehaviour
     private Transform _cachedPlayer;
     private bool _pedestriansAttached;
 
-    public GameObject BubblePrefab => _bubblePrefab;
+    public GameObject BubblePrefab => _bubblePrefab != null ? _bubblePrefab : Resources.Load<GameObject>("UArtAmbientBubble");
     public TMP_FontAsset FallbackFont => _fallbackFont;
     public float TriggerRadius => _triggerRadius;
     public float LeaveRadius => _leaveRadius;

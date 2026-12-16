@@ -32,20 +32,21 @@ MonoBehaviour:
     MonsterCount: 3
     ActionId: 
     RewardItem: 1
+    Image: {fileID: 0}
   - Type: 0
     TaskHint: 
     Dialogue: {fileID: 0}
     InlineDialogue:
-    - Speaker: "\u5C0F\u7537\u5B69"
+    - Speaker: "\u5C0F\u660E"
       Text: "\u5927\u54E5\u54E5\uFF0C\u8ACB\u7B49\u4E00\u4E0B\uFF01\u4F60\u53EF\u4EE5\u5E6B\u5E6B\u6211\u55CE\uFF1F"
       Portrait: {fileID: 0}
-    - Speaker: "\u5C0F\u7537\u5B69"
+    - Speaker: "\u5C0F\u660E"
       Text: "\u660E\u5929\u5B78\u6821\u8981\u5206\u7D44\uFF0C\u53EF\u662F\u540C\u5B78\u90FD\u8AAA\u6211\u8EAB\u4E0A\u6709\u5927\u4EBA\u7684\u81ED\u5473\uFF0C\u6C92\u6709\u4EBA\u60F3\u5750\u6211\u65C1\u908A\u2026\u2026"
       Portrait: {fileID: 0}
-    - Speaker: "\u5C0F\u7537\u5B69"
+    - Speaker: "\u5C0F\u660E"
       Text: "\u6211\u77E5\u9053\u90A3\u662F\u7238\u7238\u7684\u5473\u9053\u3002\u9019\u9663\u5B50\u4ED6\u6BCF\u5929\u90FD\u8EB2\u8D77\u4F86\u62BD\u83F8\u5606\u6C23\uFF0C\u6211\u672C\u4F86\u756B\u4E86\u4E00\u5F35\u756B\u60F3\u5B89\u6170\u4ED6\uFF0C\u53EF\u662F\u90A3\u88E1\u7159\u9727\u597D\u6FC3\uFF0C\u6211\u4E00\u9760\u8FD1\u5C31\u4E00\u76F4\u54B3\u55FD\uFF0C\u9023\u547C\u5438\u90FD\u597D\u96E3\u53D7\u2026\u2026"
       Portrait: {fileID: 0}
-    - Speaker: "\u5C0F\u7537\u5B69"
+    - Speaker: "\u5C0F\u660E"
       Text: "\u4F60\u53EF\u4EE5\u966A\u6211\u4E00\u8D77\u904E\u53BB\u627E\u7238\u7238\u55CE\uFF1F"
       Portrait: {fileID: 0}
     Narration: {fileID: 0}
@@ -61,6 +62,7 @@ MonoBehaviour:
     MonsterCount: 3
     ActionId: 
     RewardItem: 1
+    Image: {fileID: 0}
   - Type: 2
     TaskHint: 
     Dialogue: {fileID: 0}
@@ -95,6 +97,7 @@ MonoBehaviour:
     MonsterCount: 3
     ActionId: 
     RewardItem: 1
+    Image: {fileID: 0}
   - Type: 3
     TaskHint: 
     Dialogue: {fileID: 0}
@@ -112,14 +115,15 @@ MonoBehaviour:
     MonsterCount: 3
     ActionId: 
     RewardItem: 1
+    Image: {fileID: 0}
   - Type: 0
     TaskHint: 
     Dialogue: {fileID: 0}
     InlineDialogue:
-    - Speaker: "\u5C0F\u7537\u5B69"
+    - Speaker: "\u5C0F\u660E"
       Text: "\u5C0D\u4E86\uFF01\u9019\u662F\u6211\u525B\u525B\u756B\u5230\u4E00\u534A\u7684\u5168\u5BB6\u798F\uFF0C\u539F\u672C\u60F3\u9001\u7D66\u7238\u7238\uFF0C\u4F46\u525B\u525B\u4E00\u7DCA\u5F35\uFF0C\u9084\u6C92\u4F86\u5F97\u53CA\u5857\u4E0A\u984F\u8272\u2026\u2026"
       Portrait: {fileID: 0}
-    - Speaker: "\u5C0F\u7537\u5B69"
+    - Speaker: "\u5C0F\u660E"
       Text: "\u5927\u54E5\u54E5\uFF0C\u4F60\u53EF\u4EE5\u966A\u6211\u4E00\u8D77\u5E6B\u9019\u5F35\u756B\u5857\u4E0A\u6EAB\u6696\u7684\u984F\u8272\u55CE\uFF1F\u6211\u60F3\u8B93\u7238\u7238\u770B\u5230\u6211\u5011\u958B\u5FC3\u7684\u6A23\u5B50\uFF01"
       Portrait: {fileID: 0}
     Narration: {fileID: 0}
@@ -135,6 +139,7 @@ MonoBehaviour:
     MonsterCount: 3
     ActionId: 
     RewardItem: 1
+    Image: {fileID: 0}
   - Type: 4
     TaskHint: 
     Dialogue: {fileID: 0}
@@ -152,14 +157,15 @@ MonoBehaviour:
     MonsterCount: 3
     ActionId: 
     RewardItem: 1
+    Image: {fileID: 0}
   - Type: 0
     TaskHint: 
     Dialogue: {fileID: 0}
     InlineDialogue:
-    - Speaker: "\u5C0F\u7537\u5B69"
+    - Speaker: "\u5C0F\u660E"
       Text: "\u592A\u597D\u770B\u4E86\uFF01\u5857\u4E0A\u984F\u8272\u4E4B\u5F8C\uFF0C\u7238\u7238\u770B\u8D77\u4F86\u597D\u958B\u5FC3\uFF0C\u6574\u5F35\u756B\u90FD\u8B8A\u5F97\u597D\u6EAB\u6696\uFF01"
       Portrait: {fileID: 0}
-    - Speaker: "\u5C0F\u7537\u5B69"
+    - Speaker: "\u5C0F\u660E"
       Text: "\u6211\u73FE\u5728\u6709\u52C7\u6C23\u4E86\uFF01\u8D70\u5427\uFF0C\u6211\u5011\u4E00\u8D77\u53BB\u627E\u7238\u7238\uFF0C\u628A\u9019\u5F35\u756B\u9001\u7D66\u4ED6\uFF01"
       Portrait: {fileID: 0}
     Narration: {fileID: 0}
@@ -175,6 +181,7 @@ MonoBehaviour:
     MonsterCount: 3
     ActionId: 
     RewardItem: 1
+    Image: {fileID: 0}
   - Type: 6
     TaskHint: "\u548C\u5C0F\u7537\u5B69\u4E00\u8D77\u5C07\u5857\u597D\u7684\u5168\u5BB6\u798F\u4EA4\u7D66\u7238\u7238\u3002"
     Dialogue: {fileID: 0}
@@ -192,6 +199,7 @@ MonoBehaviour:
     MonsterCount: 3
     ActionId: 
     RewardItem: 1
+    Image: {fileID: 0}
   - Type: 0
     TaskHint: 
     Dialogue: {fileID: 0}
@@ -221,6 +229,7 @@ MonoBehaviour:
     MonsterCount: 3
     ActionId: 
     RewardItem: 1
+    Image: {fileID: 0}
   - Type: 6
     TaskHint: "\u9760\u8FD1\u7238\u7238\uFF0C\u6309\u4E0B E \u634F\u7184\u83F8\u8482\u3002"
     Dialogue: {fileID: 0}
@@ -238,6 +247,7 @@ MonoBehaviour:
     MonsterCount: 3
     ActionId: 
     RewardItem: 1
+    Image: {fileID: 0}
   - Type: 8
     TaskHint: 
     Dialogue: {fileID: 0}
@@ -255,20 +265,21 @@ MonoBehaviour:
     MonsterCount: 3
     ActionId: PlayerSnuff
     RewardItem: 1
+    Image: {fileID: 0}
   - Type: 0
     TaskHint: 
     Dialogue: {fileID: 0}
     InlineDialogue:
-    - Speaker: "\u5C0F\u7537\u5B69"
+    - Speaker: "\u5C0F\u660E"
       Text: "\u7238\u7238\uFF01\u9019\u5F35\u756B\u2026\u2026\u662F\u6211\u8DDF\u5927\u54E5\u54E5\u4E00\u8D77\u5857\u597D\u984F\u8272\u8981\u9001\u7D66\u4F60\u7684\uFF01"
       Portrait: {fileID: 0}
     - Speaker: "\u7238\u7238"
       Text: "\u5C0F\u5B87\uFF1F\u4F60\u600E\u9EBC\u5728\u9019\u88E1\u2026\u2026\u9019\u5F35\u756B\u662F\u2026\u2026"
       Portrait: {fileID: 0}
-    - Speaker: "\u5C0F\u7537\u5B69"
+    - Speaker: "\u5C0F\u660E"
       Text: "\u756B\u88E1\u662F\u7238\u7238\u727D\u8457\u6211\u7684\u624B\u53BB\u516C\u5712\u73A9\uFF01\u7238\u7238\uFF0C\u4F60\u6C92\u5DE5\u4F5C\u6C92\u95DC\u4FC2\uFF0C\u6211\u4E0D\u8CB7\u65B0\u73A9\u5177\u4E86\uFF0C\u4F60\u4E0D\u8981\u518D\u5728\u9019\u88E1\u62BD\u83F8\u4E86\u597D\u4E0D\u597D\uFF1F"
       Portrait: {fileID: 0}
-    - Speaker: "\u5C0F\u7537\u5B69"
+    - Speaker: "\u5C0F\u660E"
       Text: "\u540C\u5B78\u90FD\u8AAA\u6211\u8EAB\u4E0A\u81ED\u81ED\u7684\uFF0C\u800C\u4E14\u6211\u4E0D\u60F3\u770B\u4F60\u4E00\u76F4\u54B3\u55FD\u2026\u2026\u6211\u60F3\u8981\u4F60\u966A\u6211\u9577\u5927\u3002"
       Portrait: {fileID: 0}
     Narration: {fileID: 0}
@@ -284,6 +295,7 @@ MonoBehaviour:
     MonsterCount: 3
     ActionId: 
     RewardItem: 1
+    Image: {fileID: 0}
   - Type: 2
     TaskHint: 
     Dialogue: {fileID: 0}
@@ -315,6 +327,7 @@ MonoBehaviour:
     MonsterCount: 3
     ActionId: 
     RewardItem: 1
+    Image: {fileID: 0}
   - Type: 0
     TaskHint: 
     Dialogue: {fileID: 0}
@@ -338,6 +351,7 @@ MonoBehaviour:
     MonsterCount: 3
     ActionId: 
     RewardItem: 1
+    Image: {fileID: 0}
   - Type: 8
     TaskHint: 
     Dialogue: {fileID: 0}
@@ -355,14 +369,15 @@ MonoBehaviour:
     MonsterCount: 3
     ActionId: WalkToSmokingRoom
     RewardItem: 1
+    Image: {fileID: 0}
   - Type: 9
     TaskHint: "\u5C0F\u7537\u5B69\u4F3C\u4E4E\u6709\u6771\u897F\u60F3\u4EA4\u7D66\u4F60\u3002"
     Dialogue: {fileID: 0}
     InlineDialogue:
-    - Speaker: "\u5C0F\u7537\u5B69"
+    - Speaker: "\u5C0F\u660E"
       Text: "\u8B1D\u8B1D\u4F60\u9858\u610F\u5E6B\u6211\uFF0C\u5982\u679C\u6C92\u6709\u4F60\uFF0C\u6211\u53EF\u80FD\u5230\u73FE\u5728\u90FD\u9084\u4E0D\u6562\u628A\u9019\u5F35\u756B\u62FF\u7D66\u7238\u7238\u770B\u3002"
       Portrait: {fileID: 0}
-    - Speaker: "\u5C0F\u7537\u5B69"
+    - Speaker: "\u5C0F\u660E"
       Text: "\u5C0D\u4E86\uFF0C\u9019\u662F\u7238\u7238\u525B\u525B\u5F9E\u53E3\u888B\u62FF\u51FA\u4F86\u7684\uFF0C\u4ED6\u8AAA\u5E0C\u671B\u9019\u500B\u53EF\u4EE5\u5E6B\u4F60\u53BB\u5354\u52A9\u5176\u4ED6\u50CF\u7238\u7238\u4E00\u6A23\u9700\u8981\u5E6B\u52A9\u7684\u4EBA\uFF01"
       Portrait: {fileID: 0}
     Narration: {fileID: 0}
@@ -378,6 +393,7 @@ MonoBehaviour:
     MonsterCount: 3
     ActionId: 
     RewardItem: 1
+    Image: {fileID: 0}
   - Type: 10
     TaskHint: 
     Dialogue: {fileID: 0}
@@ -395,6 +411,7 @@ MonoBehaviour:
     MonsterCount: 3
     ActionId: 
     RewardItem: 1
+    Image: {fileID: 0}
   - Type: 11
     TaskHint: 
     Dialogue: {fileID: 0}
@@ -412,3 +429,4 @@ MonoBehaviour:
     MonsterCount: 3
     ActionId: 
     RewardItem: 1
+    Image: {fileID: 0}

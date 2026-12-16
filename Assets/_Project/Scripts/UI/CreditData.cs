@@ -27,14 +27,14 @@ public sealed class CreditData : ScriptableObject
     /// <summary>取得分頁內容，缺少名單時明確標示待補，不編造人物資料。</summary>
     public string GetPage(int page)
     {
-        if (page == 1) return Assets ?? "";
+        if (page == 1) {var music=Resources.Load<TextAsset>("UAudio/CREDITS");return (Assets??"")+(music?"\n\n背景音樂\n"+music.text:"");}
         if (page == 2) return Education ?? "";
         var lines = new List<string>();
         foreach (Member member in Members)
             if (member != null && !string.IsNullOrWhiteSpace(member.Name))
-                lines.Add(member.Name + "\n" + member.Role);
+                lines.Add("<b><color=#984D29>" + member.Name + "</color></b>\n" + member.Role);
         if (lines.Count == 0) lines.Add("製作團隊名單待提供");
-        lines.Add("指導老師\n" + (string.IsNullOrWhiteSpace(Instructor) ? "待提供" : Instructor));
+        lines.Add("<color=#984D29>指導老師</color>\n<b>" + (string.IsNullOrWhiteSpace(Instructor) ? "待提供" : Instructor) + "</b>");
         return string.Join("\n\n", lines);
     }
 }

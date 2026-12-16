@@ -72,14 +72,14 @@ public sealed class CreditUI : MonoBehaviour
         _pageText.fontSize=24;_pageText.enableAutoSizing=false;var closeRect=_close.GetComponent<RectTransform>();closeRect.sizeDelta=new Vector2(460,80);closeRect.anchoredPosition=new Vector2(closeRect.anchoredPosition.x,-425);
         var view=_scroll.viewport;view.sizeDelta=new Vector2(1460,520);view.anchoredPosition=new Vector2(0,-42);
         var rect=_body.rectTransform;rect.anchorMin=rect.anchorMax=new Vector2(.5f,1);rect.pivot=new Vector2(.5f,1);rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,1364);
-        _body.fontSize=_page==0?28:30;_body.enableAutoSizing=false;_body.alignment=TextAlignmentOptions.Top;_body.margin=new Vector4(0,24,0,24);_body.lineSpacing=8;_body.paragraphSpacing=12;_body.textWrappingMode=TextWrappingModes.Normal;_body.overflowMode=TextOverflowModes.Overflow;
+        _body.fontSize=_page==0?28:30;_body.enableAutoSizing=false;_body.alignment=TextAlignmentOptions.Top;rect.anchoredPosition=Vector2.zero;_body.margin=new Vector4(28,56,28,40);_body.richText=true;_body.lineSpacing=8;_body.paragraphSpacing=12;_body.textWrappingMode=TextWrappingModes.Normal;_body.overflowMode=TextOverflowModes.Overflow;
         if(!view.GetComponent<RectMask2D>())view.gameObject.AddComponent<RectMask2D>();
     }
     private void FitBody()
     {
-        ApplyReadableLayout();Canvas.ForceUpdateCanvases();float height=Mathf.Max(_scroll.viewport.rect.height,_body.GetPreferredValues(_body.text,_body.rectTransform.rect.width,Mathf.Infinity).y+48);_body.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,height);_body.ForceMeshUpdate(true,true);
+        ApplyReadableLayout();Canvas.ForceUpdateCanvases();float height=Mathf.Max(_scroll.viewport.rect.height,_body.GetPreferredValues(_body.text,_body.rectTransform.rect.width,Mathf.Infinity).y+104);_body.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,height);_body.ForceMeshUpdate(true,true);
     }
-    private void LateUpdate(){if(IsShowing&&_body&&_scroll){float required=Mathf.Max(_scroll.viewport.rect.height,_body.GetPreferredValues(_body.text,_body.rectTransform.rect.width,Mathf.Infinity).y+48);if(Mathf.Abs(required-_body.rectTransform.rect.height)>1)_body.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,required);}}
+    private void LateUpdate(){if(IsShowing&&_body&&_scroll){float required=Mathf.Max(_scroll.viewport.rect.height,_body.GetPreferredValues(_body.text,_body.rectTransform.rect.width,Mathf.Infinity).y+104);if(Mathf.Abs(required-_body.rectTransform.rect.height)>1)_body.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,required);}}
 
     private void OpenSurvey()
     {
