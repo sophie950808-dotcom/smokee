@@ -3,7 +3,7 @@ using UnityEngine;
 public static class UStoryOverlayArt
 {
     private static GUIStyle Text(int size,Color color,bool bold=false)
-    {var style=new GUIStyle(GUI.skin.label);style.font=CubicFontThemeRuntime.Theme?CubicFontThemeRuntime.Theme.LegacyFont:null;style.fontSize=size;style.fontStyle=bold?FontStyle.Bold:FontStyle.Normal;style.alignment=TextAnchor.MiddleCenter;style.wordWrap=true;style.normal.textColor=color;return style;}
+    {var style=new GUIStyle(GUI.skin.label);style.font=CubicFontThemeRuntime.Theme?CubicFontThemeRuntime.Theme.LegacyFont:null;style.fontSize=size;style.fontStyle=bold?FontStyle.Bold:FontStyle.Normal;style.alignment=TextAnchor.MiddleCenter;style.wordWrap=true;style.normal.textColor=style.hover.textColor=style.active.textColor=style.focused.textColor=color;return style;}
     private static void Paper(Rect rect,float alpha=.9f){var art=UArtTheme.Art("flat-panel");Color old=GUI.color;GUI.color=new Color(1,1,1,alpha);if(art)GUI.DrawTexture(rect,art.texture,ScaleMode.StretchToFill,true);else GUI.Box(rect,"");GUI.color=old;}
     /// <summary>顯示音量節奏遊戲；不讀空白鍵或新增遊戲狀態。</summary>
     public static void Quiet(float cursor,float min,float max,int hits,int required,string feedback)

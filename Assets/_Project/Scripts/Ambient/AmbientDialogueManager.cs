@@ -148,9 +148,14 @@ public class AmbientDialogueManager : MonoBehaviour
         };
 
         int idx = 0;
+        int attachedCount = 0;
         foreach (Transform child in spawner.transform)
         {
             if (child == null) continue;
+            // 跳過 AmbientPedestrians 底下的隱形走動範圍框（_area）等非路人物件，避免憑空冒出壞掉的氣泡！
+            if (!child.name.StartsWith("Pedestrian_", StringComparison.Ordinal)) continue;
+            if (child.GetComponentInChildren<Renderer>() == null && child.GetComponent<Collider>() == null) continue;
+
             AmbientDialogue dlg = child.GetComponent<AmbientDialogue>();
             if (dlg == null)
             {
@@ -159,9 +164,14 @@ public class AmbientDialogueManager : MonoBehaviour
                 dlg.BubbleOffset = new Vector3(0f, BubbleHeightAbove(child), 0f);
             }
             idx++;
+            attachedCount++;
         }
 
-        _pedestriansAttached = true;
+        // 必須真的找到已生成的路人後才鎖定，避免在 AmbientPedestrians.Start() 之前就提前結束
+        if (attachedCount > 0)
+        {
+            _pedestriansAttached = true;
+        }
     }
 
     /// <summary>

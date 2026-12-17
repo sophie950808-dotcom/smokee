@@ -698,9 +698,21 @@ public class StoryLocationController : MonoBehaviour, IInteractable
     /// <summary>【A 新增】位置是否在「正在進行中的故事地點」範圍內（多算 margin 公尺）。路人用來避開。</summary>
     public static bool IsInsideActiveStoryArea(Vector3 position, float margin = 1.5f)
     {
+        return IsInsideStoryAreaInternal(position, margin, activeOnly: true);
+    }
+
+    /// <summary>位置是否在「任一個小故事場景」範圍內（無論是否正在進行，多算 margin 公尺），避免隨機或一般 NPC 走進小故事場景。</summary>
+    public static bool IsInsideAnyStoryArea(Vector3 position, float margin = 2.0f)
+    {
+        return IsInsideStoryAreaInternal(position, margin, activeOnly: false);
+    }
+
+    private static bool IsInsideStoryAreaInternal(Vector3 position, float margin, bool activeOnly)
+    {
         foreach (StoryLocationController loc in AllLocations)
         {
-            if (loc == null || !loc.isConfining) continue;
+            if (loc == null) continue;
+            if (activeOnly && !loc.isConfining) continue;
             if (loc.eventArea != null)
             {
                 Vector3 local = loc.eventArea.InverseTransformPoint(position);
@@ -711,7 +723,8 @@ public class StoryLocationController : MonoBehaviour, IInteractable
             }
             else
             {
-                Vector3 offset = position - loc.centerPoint;
+                Vector3 center = loc.isConfining ? loc.centerPoint : loc.transform.position;
+                Vector3 offset = position - center;
                 offset.y = 0f;
                 if (offset.magnitude <= loc.maxAllowedRadius + margin) return true;
             }

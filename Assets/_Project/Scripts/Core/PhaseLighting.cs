@@ -42,6 +42,8 @@ public class PhaseLighting : MonoBehaviour
     [SerializeField] private bool _controlAmbient = true;
     [Tooltip("勾選 = 開啟霧")]
     [SerializeField] private bool _enableFog = true;
+    [Tooltip("勾選 = 整個遊戲（開場～BOSS 戰）皆維持與 BOSS 戰相同的黃昏燈光；淨化成功後由 EndingCutsceneDirector 轉為白天")]
+    [SerializeField] private bool _useDuskForAllPhases = true;
 
     [Header("時段設定")]
     [SerializeField] private TimeOfDay _morning = new TimeOfDay
@@ -164,6 +166,10 @@ public class PhaseLighting : MonoBehaviour
 
     private TimeOfDay ForPhase(GamePhase phase)
     {
+        if (_useDuskForAllPhases)
+        {
+            return _dusk;
+        }
         switch (phase)
         {
             case GamePhase.Phase2:
