@@ -3,5 +3,5 @@ public static class UImportantCopy
 {
     /// <summary>使用紅色粗體突顯需要採取的行動。</summary>
     public static string Mark(string text)
-    {string result=text??"";foreach(string word in new[]{"阻止大煙怪回血","連按 [E] 熄菸","靠近後按滑鼠左鍵揮拳","移動閃避","按 [2] 使用口嚼錠","按 [1] 使用貼片","集中攻擊大煙怪","滑鼠右鍵","滑鼠滾輪"})result=result.Replace(word,"<b><color=#EE6C61>"+word+"</color></b>");return result;}
+    {string result=(text??"").Replace("連按 [E] 熄菸","按「E」熄菸").Replace("[E] 連打熄菸","按「E」熄菸");foreach(string word in new[]{"阻止大煙怪回血","按「E」熄菸","靠近後按滑鼠左鍵揮拳","移動閃避","按 [2] 使用口嚼錠","按 [1] 使用貼片","集中攻擊大煙怪","滑鼠右鍵","滑鼠滾輪"})result=result.Replace(word,"<b><color=#EE6C61>"+word+"</color></b>");return result;}
 }

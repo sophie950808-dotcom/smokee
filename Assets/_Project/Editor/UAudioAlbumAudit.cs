@@ -43,6 +43,7 @@ public static class UAudioAlbumAudit
         Application.logMessageReceived+=Record;
         try
         {
+            CheckWordQte();
             Check(Resources.Load<GameObject>("UArtAmbientBubble"),"正式環境對話備援已接半透明氣泡範本");
             var mix=Resources.Load<UAudioMixProfile>("UAudioMixProfile");Check(mix&&mix.Tracks.Count>=7,"音量補償資料存在");
             foreach(string name in new[]{"grandma-cough","phone-drama","victory","failure","boss-crash","boss-recede","boss-purify","knockdown"}){var clip=Resources.Load<AudioClip>("UAudio/"+name);Check(clip&&clip.length>.03f,"劇情音效存在："+name);}
@@ -54,8 +55,9 @@ public static class UAudioAlbumAudit
             Check(Resources.Load<UWorldMapData>("UWorldMapData"),"道路底圖資料存在");
             Check(Resources.Load<AudioClip>("UAudio/punch-0")&&Resources.Load<AudioClip>("UAudio/punch-1"),"小煙怪命中音效兩種變化存在");
             Capture("Boss背包與重點提示",root=>{var obj=Load("C1826/Interfaces",root.transform);var ui=obj.GetComponentInChildren<HotbarUI>(true);Call(ui,"Awake");Call(ui,"Show");((RectTransform)Get(ui,"_bar")).anchoredPosition=new Vector2(0,-430);var icons=(Image[])Get(ui,"_icons");var crosses=(TMP_Text[])Get(ui,"_cross");for(int i=0;i<icons.Length;i++){icons[i].sprite=UArtTheme.Art(new[]{"patch","gum","spray"}[i]);icons[i].color=Color.white;crosses[i].gameObject.SetActive(false);}var counts=(TMP_Text[])Get(ui,"_counts");for(int i=0;i<counts.Length;i++)counts[i].text=i==2?"∞":"3";var labels=(TMP_Text[])Get(ui,"_badges");for(int i=0;i<labels.Length;i++)labels[i].text="["+(i+1)+"]";var guide=(TMP_Text)Get(ui,"_bossGuideText");guide.richText=true;guide.text=UImportantCopy.Mark("生命值偏低！按 [1] 使用貼片回復生命值！");},true);
-            Capture("QTE大型字母",root=>{var obj=Load("QteBarUI",root.transform);var ui=obj.GetComponentInChildren<QteBarUI>(true);ui.ApplyKeyStyle();((GameObject)Get(ui,"_panel")).SetActive(true);((TMP_Text)Get(ui,"_title")).text="依序按下按鍵，掐熄菸頭";((TMP_Text)Get(ui,"_timeText")).text="剩餘 2.0 秒";((TMP_Text)Get(ui,"_pressText")).gameObject.SetActive(false);var tiles=(Image[])Get(ui,"_comboTiles");var labels=(TMP_Text[])Get(ui,"_comboLabels");for(int i=0;i<tiles.Length;i++){tiles[i].gameObject.SetActive(true);labels[i].text=new[]{"A","S","D"}[i];}Check(!((GameObject)Get(ui,"_panel")).GetComponent<Image>().enabled,"QTE 無大面板");},true);
+            Capture("QTE大型字母",root=>{var obj=Load("QteBarUI",root.transform);var ui=obj.GetComponentInChildren<QteBarUI>(true);ui.ApplyKeyStyle();((GameObject)Get(ui,"_panel")).SetActive(true);((TMP_Text)Get(ui,"_title")).text="依序拼出 HEALTH 熄菸";((TMP_Text)Get(ui,"_timeText")).text="剩餘 12.0 秒";((TMP_Text)Get(ui,"_pressText")).gameObject.SetActive(false);var tiles=(Image[])Get(ui,"_comboTiles");var labels=(TMP_Text[])Get(ui,"_comboLabels");for(int i=0;i<tiles.Length;i++){tiles[i].gameObject.SetActive(true);labels[i].text="HEALTH"[i].ToString();}Check(!((GameObject)Get(ui,"_panel")).GetComponent<Image>().enabled,"QTE 無大面板");},true);
             Capture("相簿書頁",root=>{var obj=Load("C1826/AlbumFlip",root.transform);var game=obj.GetComponentInChildren<AlbumFlipMiniGame>(true);game.Begin(()=>{});},true);
+            Capture("相簿最後一頁",root=>{var obj=Load("C1826/AlbumFlip",root.transform);var game=obj.GetComponentInChildren<AlbumFlipMiniGame>(true);game.Begin(()=>{});Call(game,"SetPage",2,(Image)Get(game,"_leftPhoto"),(TMP_Text)Get(game,"_leftCaption"));Call(game,"SetPage",3,(Image)Get(game,"_rightPhoto"),(TMP_Text)Get(game,"_rightCaption"));Check(!((Image)Get(game,"_rightPhoto")).enabled,"2026 等你一起拍的頁面保留空白");Check(game.Settings.Photos[2].Caption.Contains("剛出生"),"2005 抱剛出生孫子的原文未變");},true);
             Capture("最後結束頁",root=>{var obj=Load("C141628/EndScreens_C14C28",root.transform);var ui=obj.GetComponentInChildren<ResultUI>(true);ui.ShowResult(new ScoreResult{IsWin=true,Grade="A",Title="無菸守護者",RemainingHp=80,TotalScore=90,ClearTimeSeconds=480});ui.ShowFinale();});
             var story=AssetDatabase.LoadAssetAtPath<StoryEventData>("Assets/_Project/ScriptableObjects/Story2_GirlAndFriends.asset");if(story)Check(story.Steps[10].InlineDialogue.Count<=3&&story.Steps[11].InlineDialogue.Count<=4&&story.Steps[12].InlineDialogue.Count<=3,"故事二後半段已縮短且保留原步驟");
             Check(Resources.Load<Texture2D>("UArt/treasure-map"),"實際位置的家傳藏寶圖存在");
@@ -86,6 +88,30 @@ public static class UAudioAlbumAudit
         catch(Exception error){errors++;Report.AppendLine(error.ToString());Debug.LogException(error);}
         finally{Application.logMessageReceived-=Record;File.WriteAllText(Output+"/檢查結果.txt",Report+"\n本輪錯誤數："+errors);}
         Debug.Log("UI_V4_AUDIT: "+errors+" errors; "+Output);
+    }
+    private static void CheckWordQte()
+    {
+        var type=typeof(SmokerNPC);const BindingFlags flags=BindingFlags.NonPublic|BindingFlags.Instance|BindingFlags.Static;
+        var active=type.GetField("_activeQte",flags);var last=type.GetField("_lastWordIndex",flags);
+        var oldActive=active.GetValue(null);var oldLast=last.GetValue(null);var random=UnityEngine.Random.state;
+        var go=new GameObject("WordQteEditorCheck");go.SetActive(false);var npc=go.AddComponent<SmokerNPC>();
+        void Set(string name,object value)=>type.GetField(name,flags).SetValue(npc,value);
+        void Press(UnityEngine.InputSystem.Key key){Set("_qteLastInputFrame",-1);type.GetMethod("RegisterComboKey",flags).Invoke(npc,new object[]{key});}
+        try
+        {
+            var words=new System.Collections.Generic.HashSet<string>();string previous=null;bool noRepeat=true,valid=true;
+            for(int i=0;i<100;i++){Call(npc,"GenerateRandomCombo");string word=string.Join("",npc.QteComboLabels);words.Add(word);noRepeat&=word!=previous;valid&=word=="CLEAN"||word=="FRESH"||word=="CLEAR"||word=="HEALTH";previous=word;}
+            Check(valid&&words.Count==4&&noRepeat,"四種完整單字均可抽中且不連續重複");
+            Check(npc.QteDuration==12f,"所有單字固定 12 秒，不受舊場景數值影響");
+            Call(npc,"GenerateRandomCombo");active.SetValue(null,npc);Set("_qteStartFrame",-1);Set("_qteTimeRemaining",12f);Set("_qtePresses",0);
+            string selected=string.Join("",npc.QteComboLabels);var key=(UnityEngine.InputSystem.Key)Enum.Parse(typeof(UnityEngine.InputSystem.Key),selected[0].ToString());Press(key);
+            Check(npc.QtePresses==1&&SmokerNPC.ActiveQte==npc,"按對第一個字母僅推進一格，尚未完成");
+            Press(UnityEngine.InputSystem.Key.Z);Check(npc.QtePresses==1&&npc.QteTimeRemaining==12f,"按錯保留字母進度與剩餘時間");
+            for(int i=1;i<selected.Length;i++)Press((UnityEngine.InputSystem.Key)Enum.Parse(typeof(UnityEngine.InputSystem.Key),selected[i].ToString()));
+            Check(SmokerNPC.ActiveQte==null&&npc.IsSnuffed,"完整依序拼字才熄滅煙蒂");
+            Check(npc.InteractPrompt=="按「E」熄菸","靠近 NPC 提示為按「E」熄菸");
+        }
+        finally{active.SetValue(null,oldActive);last.SetValue(null,oldLast);UnityEngine.Random.state=random;UnityEngine.Object.DestroyImmediate(go);}
     }
     private static void CheckPaint(ColoringMiniGame game)
     {

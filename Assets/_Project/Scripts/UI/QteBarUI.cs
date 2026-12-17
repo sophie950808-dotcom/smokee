@@ -66,9 +66,9 @@ public sealed class QteBarUI : MonoBehaviour
         if (_title)
         {
             _title.text = npc.QteJustMissed
-                ? npc.DisplayName + "｜按錯了！重新依序按下"
+                ? npc.DisplayName + "｜按錯了，進度保留！"
                 : hasCombo
-                    ? npc.DisplayName + "｜依序按下按鍵掐熄菸頭"
+                    ? npc.DisplayName + "｜依序拼出 " + string.Join("", combo) + " 熄菸"
                     : npc.DisplayName + "｜連打 E 捏熄菸蒂";
         }
 
@@ -131,7 +131,7 @@ public sealed class QteBarUI : MonoBehaviour
     private void EnsureComboTiles()
     {
         if (_comboTiles != null || _panel == null) return;
-        const int count = 3;
+        const int count = 6;
         _comboTiles = new Image[count];
         _comboLabels = new TMP_Text[count];
         TMP_FontAsset sharedFont = _title != null ? _title.font : (_pressText != null ? _pressText.font : null);
@@ -191,6 +191,8 @@ public sealed class QteBarUI : MonoBehaviour
             _comboTiles[i].gameObject.SetActive(true);
             _comboTiles[i].transform.SetAsLastSibling();
 
+            float shake = npc.QteJustMissed && i == npc.QtePresses ? Mathf.Sin(Time.unscaledTime * 75f) * 6f : 0f;
+            _comboTiles[i].rectTransform.anchoredPosition = new Vector2((i - (combo.Count - 1) * .5f) * 158f + shake, 0f);
             bool done = i < npc.QtePresses;
             bool current = i == npc.QtePresses;
 
@@ -198,7 +200,7 @@ public sealed class QteBarUI : MonoBehaviour
             {
                 _comboTiles[i].color = UArtTheme.Olive;
                 _comboTiles[i].rectTransform.localScale = Vector3.one;
-                _comboLabels[i].text = "✓";
+                _comboLabels[i].text = combo[i];
                 _comboLabels[i].color = Color.white;
             }
             else if (current)
@@ -236,7 +238,7 @@ public sealed class QteBarUI : MonoBehaviour
         foreach(var image in _panel.GetComponentsInChildren<Image>(true))image.enabled=image.name.StartsWith("ComboTile_");
         void Label(TMP_Text text,Vector2 size,Vector2 position,float font){if(!text)return;var rect=text.rectTransform;rect.SetParent(panel,false);rect.anchorMin=rect.anchorMax=rect.pivot=new Vector2(.5f,.5f);rect.sizeDelta=size;rect.anchoredPosition=position;text.font=CubicFontThemeRuntime.Resolve(text.font);text.fontSize=font;text.enableAutoSizing=false;text.alignment=TextAlignmentOptions.Center;UArtTheme.Plain(text);}
         Label(_title,new Vector2(1020,100),new Vector2(0,150),32);Label(_timeText,new Vector2(800,60),new Vector2(0,-125),30);Label(_pressText,new Vector2(800,70),new Vector2(0,0),38);
-        EnsureComboTiles();for(int i=0;i<_comboTiles.Length;i++){var tile=_comboTiles[i];tile.rectTransform.sizeDelta=new Vector2(136,136);tile.rectTransform.anchoredPosition=new Vector2((i-1)*174,0);tile.sprite=UArtTheme.Art("word-card");tile.type=Image.Type.Sliced;_comboLabels[i].font=CubicFontThemeRuntime.Resolve(_comboLabels[i].font);_comboLabels[i].fontSize=70;_comboLabels[i].color=UArtTheme.Ink;}
+        EnsureComboTiles();for(int i=0;i<_comboTiles.Length;i++){var tile=_comboTiles[i];tile.rectTransform.sizeDelta=new Vector2(136,136);tile.rectTransform.anchoredPosition=new Vector2((i-2.5f)*158,0);tile.sprite=UArtTheme.Art("word-card");tile.type=Image.Type.Sliced;_comboLabels[i].font=CubicFontThemeRuntime.Resolve(_comboLabels[i].font);_comboLabels[i].fontSize=70;_comboLabels[i].color=UArtTheme.Ink;}
     }
     private void SetupRingStyle(){ApplyKeyStyle();}
 

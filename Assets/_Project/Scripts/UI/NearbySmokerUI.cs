@@ -8,7 +8,7 @@ public sealed class NearbySmokerUI : MonoBehaviour
     private SmokerNPC _target;
     private RectTransform _canvas;
     private TMP_Text _text;
-    private void Awake(){_canvas=CUIBuilder.Canvas(transform,"NearbySmokerCanvas",145);_text=CUIBuilder.Text(_canvas,"Prompt",new Vector2(360,70),Vector2.zero,"[E] 連打熄菸",29,Font);_text.gameObject.SetActive(false);}
+    private void Awake(){_canvas=CUIBuilder.Canvas(transform,"NearbySmokerCanvas",145);_text=CUIBuilder.Text(_canvas,"Prompt",new Vector2(360,70),Vector2.zero,"按「E」熄菸",29,Font);_text.gameObject.SetActive(false);}
     private void SetTarget(SmokerNPC target){_target=target;}
     private void LateUpdate()
     {
