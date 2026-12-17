@@ -1,0 +1,91 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 35379f7d2bc3347c791cc2f5792ae9fe, type: 3}
+  m_Name: UAudioMixProfile
+  m_EditorClassIdentifier: 
+  Tracks:
+  - Name: Carefree
+    Gain: 0.820025
+    Rms: 0.11493343
+    Peak: 0.9999695
+  - Name: Comfortable Mystery
+    Gain: 0.808984
+    Rms: 0.1483342
+    Peak: 0.9999695
+  - Name: Last Kiss Goodnight
+    Gain: 0.820025
+    Rms: 0.1279146
+    Peak: 0.9999695
+  - Name: Life of Riley
+    Gain: 0.7828227
+    Rms: 0.1532914
+    Peak: 0.9999695
+  - Name: Local Forecast
+    Gain: 0.36316603
+    Rms: 0.33042738
+    Peak: 0.9999695
+  - Name: Long Road Ahead
+    Gain: 0.8320614
+    Rms: 0.11516989
+    Peak: 0.98550415
+  - Name: Volatile Reaction
+    Gain: 0.3770334
+    Rms: 0.31827417
+    Peak: 0.9999695
+  - Name: boss-crash
+    Gain: 3
+    Rms: 0.026932983
+    Peak: 0.19851685
+  - Name: boss-purify
+    Gain: 1.1447569
+    Rms: 0.10482574
+    Peak: 0.3935852
+  - Name: boss-recede
+    Gain: 3
+    Rms: 0.014437053
+    Peak: 0.08035278
+  - Name: failure
+    Gain: 0.6239024
+    Rms: 0.19233778
+    Peak: 0.5661926
+  - Name: grandma-cough
+    Gain: 0.83534664
+    Rms: 0.09806614
+    Peak: 0.9816284
+  - Name: knockdown
+    Gain: 0.84817517
+    Rms: 0.1414802
+    Peak: 0.80596924
+  - Name: phone-drama
+    Gain: 1.0405762
+    Rms: 0.058969144
+    Peak: 0.7880249
+  - Name: punch-0
+    Gain: 0.86056226
+    Rms: 0.13944371
+    Peak: 0.88027954
+  - Name: punch-1
+    Gain: 0.8422578
+    Rms: 0.14247419
+    Peak: 0.88031006
+  - Name: ui-click-cc0
+    Gain: 0.75993145
+    Rms: 0.15790898
+    Peak: 0.85253906
+  - Name: ui-click
+    Gain: 1.7750322
+    Rms: 0.06760441
+    Peak: 0.33944702
+  - Name: victory
+    Gain: 0.7433517
+    Rms: 0.16143098
+    Peak: 0.6081543

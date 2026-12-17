@@ -18706,10 +18706,16 @@ MonoBehaviour:
   _relaxArmsStartSpeed: 0.5
   _relaxArmsStopSpeed: 0.25
   _upperWeightFadeSeconds: 0.2
+  _speakerName: 
+  _talkClips: []
+  _walkClipOverride: {fileID: 0}
+  _nearFollowSpeed: 0
+  _nearFollowDistance: 6
   _offerTurnSeconds: 0.35
   _attackProp: {fileID: 0}
   _attackKind: 0
   _attackPropVisibleOnStart: 1
+  _attackPropLeftHand: 0
   _attackTurnSeconds: 0.25
   _cane:
     Speed: 0.8
@@ -35225,10 +35231,18 @@ MonoBehaviour:
   _relaxArmsStartSpeed: 0.5
   _relaxArmsStopSpeed: 0.25
   _upperWeightFadeSeconds: 0.2
+  _speakerName: "\u670B\u53CB"
+  _talkClips:
+  - {fileID: -203655887218126122, guid: 608372c623c00c64aa6e371ccd1eb6a8, type: 3}
+  - {fileID: -203655887218126122, guid: 9db8f5b372137ad478c61001202bf7a7, type: 3}
+  _walkClipOverride: {fileID: 0}
+  _nearFollowSpeed: 0
+  _nearFollowDistance: 6
   _offerTurnSeconds: 0.35
   _attackProp: {fileID: 0}
   _attackKind: 0
   _attackPropVisibleOnStart: 1
+  _attackPropLeftHand: 0
   _attackTurnSeconds: 0.25
   _cane:
     Speed: 0.8
@@ -40514,6 +40528,14 @@ PrefabInstance:
     - target: {fileID: 81861036114886381, guid: ab8723bf9bbc642479f6ffc7cbba4dfd, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7370497099756203005, guid: ab8723bf9bbc642479f6ffc7cbba4dfd, type: 3}
+      propertyPath: _guardFistOffset.x
+      value: 0.18
+      objectReference: {fileID: 0}
+    - target: {fileID: 7370497099756203005, guid: ab8723bf9bbc642479f6ffc7cbba4dfd, type: 3}
+      propertyPath: _guardFistOffset.y
+      value: -0.09
       objectReference: {fileID: 0}
     - target: {fileID: 8504423885799023848, guid: ab8723bf9bbc642479f6ffc7cbba4dfd, type: 3}
       propertyPath: m_Name
@@ -60509,7 +60531,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6710622558000234168, guid: 2cc9cf4dd0a194172b1d3bd6a9005bd7, type: 3}
       propertyPath: m_AnchoredPosition.y
-      value: 47
+      value: 46.99994
       objectReference: {fileID: 0}
     - target: {fileID: 7333266490943274258, guid: 2cc9cf4dd0a194172b1d3bd6a9005bd7, type: 3}
       propertyPath: m_Name
@@ -71060,10 +71082,18 @@ MonoBehaviour:
   _relaxArmsStartSpeed: 0.5
   _relaxArmsStopSpeed: 0.25
   _upperWeightFadeSeconds: 0.2
+  _speakerName: "\u5C0F\u7537\u5B69"
+  _talkClips:
+  - {fileID: -203655887218126122, guid: 608372c623c00c64aa6e371ccd1eb6a8, type: 3}
+  - {fileID: -203655887218126122, guid: 9db8f5b372137ad478c61001202bf7a7, type: 3}
+  _walkClipOverride: {fileID: 0}
+  _nearFollowSpeed: 0
+  _nearFollowDistance: 6
   _offerTurnSeconds: 0.35
   _attackProp: {fileID: 0}
   _attackKind: 0
   _attackPropVisibleOnStart: 1
+  _attackPropLeftHand: 0
   _attackTurnSeconds: 0.25
   _cane:
     Speed: 0.8
@@ -80460,10 +80490,16 @@ MonoBehaviour:
   _relaxArmsStartSpeed: 0.5
   _relaxArmsStopSpeed: 0.25
   _upperWeightFadeSeconds: 0.2
+  _speakerName: 
+  _talkClips: []
+  _walkClipOverride: {fileID: 0}
+  _nearFollowSpeed: 0
+  _nearFollowDistance: 6
   _offerTurnSeconds: 0.35
   _attackProp: {fileID: 0}
   _attackKind: 0
   _attackPropVisibleOnStart: 1
+  _attackPropLeftHand: 0
   _attackTurnSeconds: 0.25
   _cane:
     Speed: 0.8
@@ -94160,10 +94196,18 @@ MonoBehaviour:
   _relaxArmsStartSpeed: 0.5
   _relaxArmsStopSpeed: 0.25
   _upperWeightFadeSeconds: 0.2
+  _speakerName: "\u5973\u5B69"
+  _talkClips:
+  - {fileID: -203655887218126122, guid: 608372c623c00c64aa6e371ccd1eb6a8, type: 3}
+  - {fileID: -203655887218126122, guid: 9db8f5b372137ad478c61001202bf7a7, type: 3}
+  _walkClipOverride: {fileID: 0}
+  _nearFollowSpeed: 0
+  _nearFollowDistance: 6
   _offerTurnSeconds: 0.35
   _attackProp: {fileID: 0}
   _attackKind: 0
   _attackPropVisibleOnStart: 1
+  _attackPropLeftHand: 0
   _attackTurnSeconds: 0.25
   _cane:
     Speed: 0.8
@@ -94691,10 +94735,18 @@ MonoBehaviour:
   _relaxArmsStartSpeed: 0.5
   _relaxArmsStopSpeed: 0.25
   _upperWeightFadeSeconds: 0.2
+  _speakerName: "\u670B\u53CB B"
+  _talkClips:
+  - {fileID: -203655887218126122, guid: 608372c623c00c64aa6e371ccd1eb6a8, type: 3}
+  - {fileID: -203655887218126122, guid: 9db8f5b372137ad478c61001202bf7a7, type: 3}
+  _walkClipOverride: {fileID: 0}
+  _nearFollowSpeed: 0
+  _nearFollowDistance: 6
   _offerTurnSeconds: 0.35
   _attackProp: {fileID: 0}
   _attackKind: 0
   _attackPropVisibleOnStart: 1
+  _attackPropLeftHand: 0
   _attackTurnSeconds: 0.25
   _cane:
     Speed: 0.8
@@ -96112,6 +96164,7 @@ Transform:
   m_Children:
   - {fileID: 1929706526}
   - {fileID: 1305397505}
+  - {fileID: 1064134088}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &996358646
@@ -96158,10 +96211,18 @@ MonoBehaviour:
   _relaxArmsStartSpeed: 0.5
   _relaxArmsStopSpeed: 0.25
   _upperWeightFadeSeconds: 0.2
+  _speakerName: "\u8001\u5976\u5976"
+  _talkClips:
+  - {fileID: -203655887218126122, guid: 608372c623c00c64aa6e371ccd1eb6a8, type: 3}
+  - {fileID: -203655887218126122, guid: 9db8f5b372137ad478c61001202bf7a7, type: 3}
+  _walkClipOverride: {fileID: -203655887218126122, guid: d169561c5a955d34b8613749cde659da, type: 3}
+  _nearFollowSpeed: 1.2
+  _nearFollowDistance: 6
   _offerTurnSeconds: 0.35
   _attackProp: {fileID: 0}
   _attackKind: 0
   _attackPropVisibleOnStart: 1
+  _attackPropLeftHand: 1
   _attackTurnSeconds: 0.25
   _cane:
     Speed: 0.8
@@ -102682,6 +102743,11 @@ PrefabInstance:
 Transform:
   m_CorrespondingSourceObject: {fileID: 2622712201488316151, guid: add1098d17f4cac4c8f9717e59e65f98, type: 3}
   m_PrefabInstance: {fileID: 1062362907}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &1064134088 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6471165623024204883, guid: f80f9ebdbcbcc3448aa9b9f3b966d1ae, type: 3}
+  m_PrefabInstance: {fileID: 1428387716}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &1066412842
 PrefabInstance:
@@ -110682,7 +110748,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3b64b0d838fcb4646afb0c18303713e7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _routeAReloadDelay: 1
+  _routeAReloadDelaySeconds: 0.3
   _playerController: {fileID: 0}
 --- !u!4 &1140863866
 Transform:
@@ -111312,10 +111378,16 @@ MonoBehaviour:
   _relaxArmsStartSpeed: 0.5
   _relaxArmsStopSpeed: 0.25
   _upperWeightFadeSeconds: 0.2
+  _speakerName: 
+  _talkClips: []
+  _walkClipOverride: {fileID: 0}
+  _nearFollowSpeed: 0
+  _nearFollowDistance: 6
   _offerTurnSeconds: 0.35
   _attackProp: {fileID: 0}
   _attackKind: 0
   _attackPropVisibleOnStart: 1
+  _attackPropLeftHand: 0
   _attackTurnSeconds: 0.25
   _cane:
     Speed: 0.8
@@ -118233,7 +118305,7 @@ Transform:
   m_GameObject: {fileID: 1241810104}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -2.51, y: 0.46, z: -2.4}
+  m_LocalPosition: {x: 0.91, y: 0.46, z: -2.4}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -118314,10 +118386,18 @@ MonoBehaviour:
   _relaxArmsStartSpeed: 0.5
   _relaxArmsStopSpeed: 0.25
   _upperWeightFadeSeconds: 0.2
+  _speakerName: "\u7238\u7238"
+  _talkClips:
+  - {fileID: -203655887218126122, guid: 608372c623c00c64aa6e371ccd1eb6a8, type: 3}
+  - {fileID: -203655887218126122, guid: 9db8f5b372137ad478c61001202bf7a7, type: 3}
+  _walkClipOverride: {fileID: 0}
+  _nearFollowSpeed: 0
+  _nearFollowDistance: 6
   _offerTurnSeconds: 0.35
   _attackProp: {fileID: 0}
   _attackKind: 0
   _attackPropVisibleOnStart: 1
+  _attackPropLeftHand: 0
   _attackTurnSeconds: 0.25
   _cane:
     Speed: 0.8
@@ -118716,10 +118796,18 @@ MonoBehaviour:
   _relaxArmsStartSpeed: 0.5
   _relaxArmsStopSpeed: 0.25
   _upperWeightFadeSeconds: 0.2
+  _speakerName: "\u963F\u516C"
+  _talkClips:
+  - {fileID: -203655887218126122, guid: 608372c623c00c64aa6e371ccd1eb6a8, type: 3}
+  - {fileID: -203655887218126122, guid: 9db8f5b372137ad478c61001202bf7a7, type: 3}
+  _walkClipOverride: {fileID: 0}
+  _nearFollowSpeed: 0
+  _nearFollowDistance: 6
   _offerTurnSeconds: 0.35
   _attackProp: {fileID: 0}
   _attackKind: 0
   _attackPropVisibleOnStart: 1
+  _attackPropLeftHand: 0
   _attackTurnSeconds: 0.25
   _cane:
     Speed: 0.8
@@ -137213,6 +137301,63 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 659127493378546532, guid: c59ba6cd9de995aeebeb56d0fd57ae99, type: 3}
   m_PrefabInstance: {fileID: 528849603}
   m_PrefabAsset: {fileID: 0}
+--- !u!1001 &1428387716
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 996358645}
+    m_Modifications:
+    - target: {fileID: 1558112812827547650, guid: f80f9ebdbcbcc3448aa9b9f3b966d1ae, type: 3}
+      propertyPath: m_Name
+      value: AttackProp_Item_Cane
+      objectReference: {fileID: 0}
+    - target: {fileID: 6471165623024204883, guid: f80f9ebdbcbcc3448aa9b9f3b966d1ae, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0.3
+      objectReference: {fileID: 0}
+    - target: {fileID: 6471165623024204883, guid: f80f9ebdbcbcc3448aa9b9f3b966d1ae, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.82
+      objectReference: {fileID: 0}
+    - target: {fileID: 6471165623024204883, guid: f80f9ebdbcbcc3448aa9b9f3b966d1ae, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0.15
+      objectReference: {fileID: 0}
+    - target: {fileID: 6471165623024204883, guid: f80f9ebdbcbcc3448aa9b9f3b966d1ae, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6471165623024204883, guid: f80f9ebdbcbcc3448aa9b9f3b966d1ae, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6471165623024204883, guid: f80f9ebdbcbcc3448aa9b9f3b966d1ae, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6471165623024204883, guid: f80f9ebdbcbcc3448aa9b9f3b966d1ae, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6471165623024204883, guid: f80f9ebdbcbcc3448aa9b9f3b966d1ae, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6471165623024204883, guid: f80f9ebdbcbcc3448aa9b9f3b966d1ae, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6471165623024204883, guid: f80f9ebdbcbcc3448aa9b9f3b966d1ae, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: f80f9ebdbcbcc3448aa9b9f3b966d1ae, type: 3}
 --- !u!1001 &1428478266
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -140574,10 +140719,16 @@ MonoBehaviour:
   _relaxArmsStartSpeed: 0.5
   _relaxArmsStopSpeed: 0.25
   _upperWeightFadeSeconds: 0.2
+  _speakerName: 
+  _talkClips: []
+  _walkClipOverride: {fileID: 0}
+  _nearFollowSpeed: 0
+  _nearFollowDistance: 6
   _offerTurnSeconds: 0.35
   _attackProp: {fileID: 0}
   _attackKind: 0
   _attackPropVisibleOnStart: 1
+  _attackPropLeftHand: 0
   _attackTurnSeconds: 0.25
   _cane:
     Speed: 0.8
@@ -197148,10 +197299,18 @@ MonoBehaviour:
   _relaxArmsStartSpeed: 0.5
   _relaxArmsStopSpeed: 0.25
   _upperWeightFadeSeconds: 0.2
+  _speakerName: "\u670B\u53CB A"
+  _talkClips:
+  - {fileID: -203655887218126122, guid: 608372c623c00c64aa6e371ccd1eb6a8, type: 3}
+  - {fileID: -203655887218126122, guid: 9db8f5b372137ad478c61001202bf7a7, type: 3}
+  _walkClipOverride: {fileID: 0}
+  _nearFollowSpeed: 0
+  _nearFollowDistance: 6
   _offerTurnSeconds: 0.35
   _attackProp: {fileID: 0}
   _attackKind: 0
   _attackPropVisibleOnStart: 1
+  _attackPropLeftHand: 0
   _attackTurnSeconds: 0.25
   _cane:
     Speed: 0.8

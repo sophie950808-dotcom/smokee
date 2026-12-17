@@ -23,7 +23,7 @@ public static class UArtSetup
         {
             var importer=AssetImporter.GetAtPath(path) as TextureImporter;if(!importer)continue;
             importer.textureType=TextureImporterType.Sprite;importer.spriteImportMode=SpriteImportMode.Single;importer.mipmapEnabled=false;importer.alphaIsTransparency=true;importer.wrapMode=TextureWrapMode.Clamp;importer.filterMode=FilterMode.Bilinear;importer.textureCompression=TextureImporterCompression.Uncompressed;importer.maxTextureSize=2048;importer.spritePixelsPerUnit=Path.GetFileName(path).StartsWith("button-")||Path.GetFileName(path).StartsWith("smoke-word")?200:100;
-            string name=Path.GetFileNameWithoutExtension(path);importer.spriteBorder=name.StartsWith("panel")||name=="phone"?new Vector4(34,34,34,34):name=="flat-panel"||name=="word-card"?new Vector4(20,20,20,20):name.StartsWith("button-")?new Vector4(92,64,92,64):name=="smoke-word"?new Vector4(40,40,40,40):Vector4.zero;importer.SaveAndReimport();
+            string name=Path.GetFileNameWithoutExtension(path);importer.spriteBorder=name.StartsWith("panel")||name=="phone"?new Vector4(34,34,34,34):name=="health-tube"||name=="health-glass"?new Vector4(32,28,32,28):name=="jigsaw-card"?Vector4.zero:name=="flat-panel"||name=="word-card"?new Vector4(20,20,20,20):name.StartsWith("button-")?new Vector4(92,64,92,64):name=="smoke-word"?new Vector4(40,40,40,40):Vector4.zero;importer.SaveAndReimport();
         }
         foreach(string guid in AssetDatabase.FindAssets("t:HealthItemData",new[]{"Assets/_Project"}))
         {string path=AssetDatabase.GUIDToAssetPath(guid);var data=AssetDatabase.LoadAssetAtPath<HealthItemData>(path);data.Icon=UArtTheme.Art(data.Type==ItemType.NicotinePatch?"patch":data.Type==ItemType.NicotineGum?"gum":"spray");EditorUtility.SetDirty(data);}
@@ -73,6 +73,8 @@ public static class UArtSetup
         foreach(var preview in root.GetComponentsInChildren<CubicFontPreview>(true)){var so=new SerializedObject(preview);so.FindProperty("_readableLayout").boolValue=false;so.ApplyModifiedPropertiesWithoutUndo();}
         foreach(var dialogue in root.GetComponentsInChildren<DialogueUI>(true))dialogue.ApplyPaperLayout();
         UArtTheme.Apply(root);
+        foreach(var qte in root.GetComponentsInChildren<QteBarUI>(true))qte.ApplyKeyStyle();
+        foreach(var pause in root.GetComponentsInChildren<PauseMenuUI>(true))pause.EnsureView();
         foreach(var hud in root.GetComponentsInChildren<HUD>(true))hud.ApplyLightLayout();
         foreach(var map in root.GetComponentsInChildren<MiniMap>(true))map.ApplyRoundStyle();
         foreach(var credit in root.GetComponentsInChildren<CreditUI>(true))credit.ApplyReadableLayout();
@@ -91,7 +93,7 @@ public static class UArtSetup
         var buttons=scene.GetRootGameObjects().SelectMany(r=>r.GetComponentsInChildren<Button>(true)).Where(b=>b.gameObject.activeInHierarchy&&!b.GetComponentInParent<SettingsUI>(true)&&!b.GetComponentInParent<HealthInfoUI>(true)&&!b.GetComponentInParent<CreditUI>(true)&&b.GetComponentInParent<Canvas>()&&b.GetComponentInParent<Canvas>().sortingOrder<500).ToArray();
         Canvas canvas=buttons.Length>0?buttons[0].GetComponentInParent<Canvas>():menu.GetComponentInParent<Canvas>();if(!canvas)return;
         var scaler=canvas.GetComponent<CanvasScaler>();if(scaler){scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1920,1080);scaler.matchWidthOrHeight=.5f;}
-        UArtTheme.Background(canvas.transform,"menu-bg");
+        var backdrop=UArtTheme.Background(canvas.transform,"menu-world");if(!backdrop.GetComponent<UMenuBackdropMotion>())backdrop.gameObject.AddComponent<UMenuBackdropMotion>();backdrop.color=new Color(.88f,.9f,.86f,1);var wash=canvas.transform.Find("UArtMenuWash");if(!wash){var veil=CUIBuilder.Image(canvas.transform,"UArtMenuWash",new Vector2(1920,1080),Vector2.zero,new Color(.96f,.92f,.82f,.2f));veil.raycastTarget=false;veil.transform.SetSiblingIndex(1);}
         var old=canvas.transform.Find("UArtLogo");var logo=old?old.GetComponent<Image>():CUIBuilder.Image(canvas.transform,"UArtLogo",new Vector2(900,450),new Vector2(0,245),Color.white);logo.sprite=UArtTheme.Art("logo");logo.preserveAspect=true;logo.rectTransform.anchoredPosition=new Vector2(0,265);logo.rectTransform.sizeDelta=new Vector2(900,450);logo.raycastTarget=false;if(!logo.GetComponent<UArtLogoBreath>())logo.gameObject.AddComponent<UArtLogoBreath>();
         foreach(var text in canvas.GetComponentsInChildren<TMP_Text>(true))if(!text.GetComponentInParent<Button>()&&(text.text.Contains("菸菸")||text.text.Contains("煙煙")))text.gameObject.SetActive(false);
         foreach(var text in canvas.GetComponentsInChildren<Text>(true))if(!text.GetComponentInParent<Button>()&&(text.text.Contains("菸菸")||text.text.Contains("煙煙")))text.gameObject.SetActive(false);

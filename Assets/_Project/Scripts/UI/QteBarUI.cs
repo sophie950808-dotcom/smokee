@@ -22,9 +22,6 @@ public sealed class QteBarUI : MonoBehaviour
     [Tooltip("核心的剩餘秒數。")]
     [SerializeField] private TMP_Text _timeText;
 
-    private static Sprite _outerRingSprite;
-    private static Sprite _innerRingSprite;
-    private bool _ringInitialized;
     private Image[] _comboTiles;
     private TMP_Text[] _comboLabels;
 
@@ -82,6 +79,8 @@ public sealed class QteBarUI : MonoBehaviour
         }
 
         RefreshComboTiles(npc);
+        // 【A 修改 C 的檔案，2026-12-17】按鍵組合模式只留上方 W/E/D 按鍵格，圓圈（進度與倒數圓環）隱藏；剩餘秒數文字保留
+        SetRingsVisible(!hasCombo);
         if (_timeText) _timeText.text = "剩餘 " + Mathf.Max(0f, npc.QteTimeRemaining).ToString("F1") + " 秒";
 
         if (_pressFill)
@@ -96,6 +95,21 @@ public sealed class QteBarUI : MonoBehaviour
                 ? UArtTheme.Orange
                 : UArtTheme.Olive;
         }
+    }
+
+    /// <summary>【A 新增，2026-12-17】顯示或隱藏兩個圓環（含底下的灰色軌道）。</summary>
+    private void SetRingsVisible(bool visible)
+    {
+        SetRingVisible(_pressFill, visible);
+        SetRingVisible(_timeFill, visible);
+    }
+
+    private void SetRingVisible(Image fill, bool visible)
+    {
+        if (fill == null) return;
+        Transform track = fill.transform.parent;
+        GameObject go = track != null && _panel != null && track != _panel.transform ? track.gameObject : fill.gameObject;
+        if (go.activeSelf != visible) go.SetActive(visible);
     }
 
     private void Clear()
@@ -130,8 +144,8 @@ public sealed class QteBarUI : MonoBehaviour
             rt.anchorMin = new Vector2(0.5f, 0.5f);
             rt.anchorMax = new Vector2(0.5f, 0.5f);
             rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = new Vector2((i - 1) * 86f, -6f);
-            rt.sizeDelta = new Vector2(68f, 68f);
+            rt.anchoredPosition = new Vector2((i - 1) * 174f, -6f);
+            rt.sizeDelta = new Vector2(136f, 136f);
 
             Image bg = tileGo.GetComponent<Image>();
             bg.color = UArtTheme.Paper;
@@ -150,8 +164,8 @@ public sealed class QteBarUI : MonoBehaviour
             if (sharedFont != null) label.font = sharedFont;
             label.alignment = TextAlignmentOptions.Center;
             label.fontStyle = FontStyles.Bold;
-            label.fontSize = 34f;
-            label.color = Color.white;
+            label.fontSize = 70f;
+            label.color = UArtTheme.Ink;
             label.raycastTarget = false;
             _comboLabels[i] = label;
 
@@ -214,139 +228,16 @@ public sealed class QteBarUI : MonoBehaviour
         Clear();
     }
 
-    private void SetupRingStyle()
+    /// <summary>中央大型字母鍵；移除圓環與整片底板，核心仍負責按鍵判定。</summary>
+    public void ApplyKeyStyle()
     {
-        if (_ringInitialized) return;
-        _ringInitialized = true;
-
-        if (_outerRingSprite == null) _outerRingSprite = CreateRingSprite(256, 0.74f, 0.96f);
-        if (_innerRingSprite == null) _innerRingSprite = CreateRingSprite(256, 0.56f, 0.68f);
-
-        if (_panel != null)
-        {
-            RectTransform panelRect = _panel.GetComponent<RectTransform>();
-            if (panelRect != null)
-            {
-                panelRect.sizeDelta = new Vector2(360f, 300f);
-            }
-            Image panelBg = _panel.GetComponent<Image>();
-            if (panelBg != null)
-            {
-                panelBg.color = new Color(0.08f, 0.1f, 0.14f, 0.80f);
-            }
-        }
-
-        ConfigureRingPair(_pressFill, _outerRingSprite, new Color(0.18f, 0.22f, 0.28f, 0.85f), 176f, -6f);
-        ConfigureRingPair(_timeFill, _innerRingSprite, new Color(0.14f, 0.18f, 0.24f, 0.65f), 176f, -6f);
-
-        if (_title != null)
-        {
-            RectTransform r = _title.rectTransform;
-            r.anchorMin = new Vector2(0.05f, 0.82f);
-            r.anchorMax = new Vector2(0.95f, 0.97f);
-            r.offsetMin = Vector2.zero;
-            r.offsetMax = Vector2.zero;
-            _title.alignment = TextAlignmentOptions.Center;
-        }
-
-        if (_pressText != null)
-        {
-            RectTransform r = _pressText.rectTransform;
-            r.anchorMin = new Vector2(0.5f, 0.5f);
-            r.anchorMax = new Vector2(0.5f, 0.5f);
-            r.pivot = new Vector2(0.5f, 0.5f);
-            r.anchoredPosition = new Vector2(0f, -6f);
-            r.sizeDelta = new Vector2(120f, 60f);
-            _pressText.alignment = TextAlignmentOptions.Center;
-            _pressText.fontStyle = FontStyles.Bold;
-            _pressText.fontSize = 28f;
-            _pressText.transform.SetAsLastSibling();
-        }
-
-        EnsureComboTiles();
-
-        if (_timeText != null)
-        {
-            RectTransform r = _timeText.rectTransform;
-            r.anchorMin = new Vector2(0.05f, 0.03f);
-            r.anchorMax = new Vector2(0.95f, 0.16f);
-            r.offsetMin = Vector2.zero;
-            r.offsetMax = Vector2.zero;
-            _timeText.alignment = TextAlignmentOptions.Center;
-            _timeText.transform.SetAsLastSibling();
-        }
+        if(!_panel)return;
+        var panel=_panel.GetComponent<RectTransform>();panel.anchorMin=panel.anchorMax=panel.pivot=new Vector2(.5f,.5f);panel.sizeDelta=new Vector2(1080,430);panel.anchoredPosition=Vector2.zero;
+        foreach(var image in _panel.GetComponentsInChildren<Image>(true))image.enabled=image.name.StartsWith("ComboTile_");
+        void Label(TMP_Text text,Vector2 size,Vector2 position,float font){if(!text)return;var rect=text.rectTransform;rect.SetParent(panel,false);rect.anchorMin=rect.anchorMax=rect.pivot=new Vector2(.5f,.5f);rect.sizeDelta=size;rect.anchoredPosition=position;text.font=CubicFontThemeRuntime.Resolve(text.font);text.fontSize=font;text.enableAutoSizing=false;text.alignment=TextAlignmentOptions.Center;UArtTheme.Plain(text);}
+        Label(_title,new Vector2(1020,100),new Vector2(0,150),32);Label(_timeText,new Vector2(800,60),new Vector2(0,-125),30);Label(_pressText,new Vector2(800,70),new Vector2(0,0),38);
+        EnsureComboTiles();for(int i=0;i<_comboTiles.Length;i++){var tile=_comboTiles[i];tile.rectTransform.sizeDelta=new Vector2(136,136);tile.rectTransform.anchoredPosition=new Vector2((i-1)*174,0);tile.sprite=UArtTheme.Art("word-card");tile.type=Image.Type.Sliced;_comboLabels[i].font=CubicFontThemeRuntime.Resolve(_comboLabels[i].font);_comboLabels[i].fontSize=70;_comboLabels[i].color=UArtTheme.Ink;}
     }
+    private void SetupRingStyle(){ApplyKeyStyle();}
 
-    private static void ConfigureRingPair(Image fillImage, Sprite ringSprite, Color trackColor, float size, float yOffset)
-    {
-        if (fillImage == null || ringSprite == null) return;
-
-        Transform parent = fillImage.transform.parent;
-        if (parent != null)
-        {
-            RectTransform trackRect = parent.GetComponent<RectTransform>();
-            if (trackRect != null)
-            {
-                trackRect.anchorMin = new Vector2(0.5f, 0.5f);
-                trackRect.anchorMax = new Vector2(0.5f, 0.5f);
-                trackRect.pivot = new Vector2(0.5f, 0.5f);
-                trackRect.anchoredPosition = new Vector2(0f, yOffset);
-                trackRect.sizeDelta = new Vector2(size, size);
-            }
-
-            Image trackImg = parent.GetComponent<Image>();
-            if (trackImg != null)
-            {
-                trackImg.sprite = ringSprite;
-                trackImg.type = Image.Type.Simple;
-                trackImg.preserveAspect = true;
-                trackImg.color = trackColor;
-            }
-        }
-
-        RectTransform fillRect = fillImage.rectTransform;
-        fillRect.anchorMin = Vector2.zero;
-        fillRect.anchorMax = Vector2.one;
-        fillRect.offsetMin = Vector2.zero;
-        fillRect.offsetMax = Vector2.zero;
-
-        fillImage.sprite = ringSprite;
-        fillImage.type = Image.Type.Filled;
-        fillImage.fillMethod = Image.FillMethod.Radial360;
-        fillImage.fillOrigin = (int)Image.Origin360.Top;
-        fillImage.fillClockwise = true;
-        fillImage.preserveAspect = true;
-    }
-
-    private static Sprite CreateRingSprite(int resolution, float innerRadius, float outerRadius)
-    {
-        Texture2D tex = new Texture2D(resolution, resolution, TextureFormat.RGBA32, false);
-        tex.wrapMode = TextureWrapMode.Clamp;
-        tex.filterMode = FilterMode.Bilinear;
-
-        Color32[] pixels = new Color32[resolution * resolution];
-        float half = (resolution - 1) * 0.5f;
-        float feather = 2.0f / half;
-
-        for (int y = 0; y < resolution; y++)
-        {
-            float dy = (y - half) / half;
-            for (int x = 0; x < resolution; x++)
-            {
-                float dx = (x - half) / half;
-                float dist = Mathf.Sqrt(dx * dx + dy * dy);
-
-                float outerAlpha = 1f - Mathf.Clamp01((dist - (outerRadius - feather)) / feather);
-                float innerAlpha = Mathf.Clamp01((dist - innerRadius) / feather);
-                float alpha = outerAlpha * innerAlpha;
-
-                byte a = (byte)Mathf.RoundToInt(Mathf.Clamp01(alpha) * 255f);
-                pixels[y * resolution + x] = new Color32(255, 255, 255, a);
-            }
-        }
-
-        tex.SetPixels32(pixels);
-        tex.Apply();
-        return Sprite.Create(tex, new Rect(0, 0, resolution, resolution), new Vector2(0.5f, 0.5f), 100f);
-    }
 }

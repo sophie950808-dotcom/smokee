@@ -24,6 +24,8 @@ public sealed class HotbarUI : MonoBehaviour
     private float _legacyAlpha;
     private bool _legacyBlocks, _legacyInteract, _visible;
     private float _slide;
+    private float _tipRemaining;
+    private TMP_Text _controlTip;
 
     /// <summary>場景快捷欄。</summary>
     public static HotbarUI Instance { get; private set; }
@@ -41,21 +43,21 @@ public sealed class HotbarUI : MonoBehaviour
         for (int i = 0; i < 3; i++)
         {
             float x = (i - 1) * 224f;
-            var border = CUIBuilder.Image(_bar, "SelectBorder" + (i + 1), new Vector2(204, 154), new Vector2(x, 12), new Color(1f, 0.85f, 0.25f, 0f));
+            var border = CUIBuilder.Image(_bar, "SelectBorder" + (i + 1), new Vector2(204, 174), new Vector2(x, 12), new Color(1f, 0.85f, 0.25f, 0f));
             _selectBorders[i] = border;
 
-            var frame = CUIBuilder.Image(border.transform, "Slot" + (i + 1), new Vector2(190, 140), Vector2.zero, UArtTheme.Paper);
+            var frame = CUIBuilder.Image(border.transform, "Slot" + (i + 1), new Vector2(190, 160), Vector2.zero, UArtTheme.Paper);
             _frames[i] = frame;
-            _icons[i] = CUIBuilder.Image(frame.transform, "Icon", new Vector2(66, 66), new Vector2(0, 14), Color.white);
-            _badges[i] = CUIBuilder.Text(frame.transform, "SelectedBadge", new Vector2(120, 32), new Vector2(-34, 48), "", 20, Font);
+            _icons[i] = CUIBuilder.Image(frame.transform, "Icon", new Vector2(78, 78), new Vector2(0, 10), Color.white);
+            _badges[i] = CUIBuilder.Text(frame.transform, "SelectedBadge", new Vector2(80, 30), new Vector2(-48, 64), "", 20, Font);
             _badges[i].color = new Color(1f, 0.9f, 0.35f, 1f);
-            CUIBuilder.Text(frame.transform, "Label", new Vector2(190, 38), new Vector2(0, -46), labels[i], 24, Font);
-            _counts[i] = CUIBuilder.Text(frame.transform, "Count", new Vector2(70, 38), new Vector2(56, 40), "", 25, Font);
+            CUIBuilder.Text(frame.transform, "Label", new Vector2(190, 38), new Vector2(0, -42), labels[i], 26, Font);
+            _counts[i] = CUIBuilder.Text(frame.transform, "Count", new Vector2(48, 34), new Vector2(64, 56), "", 25, Font);
             _cross[i] = CUIBuilder.Text(frame.transform, "Cross", new Vector2(80, 80), new Vector2(0, 14), "×", 56, Font);
             _cross[i].color = new Color(.95f, .35f, .35f, .9f);
         }
 
-        _cooldown = CUIBuilder.Image(_frames[2].transform, "Cooldown", new Vector2(190, 140), Vector2.zero, new Color(0, 0, 0, .58f));
+        _cooldown = CUIBuilder.Image(_frames[2].transform, "Cooldown", new Vector2(190, 160), Vector2.zero, new Color(0, 0, 0, .58f));
         _cooldown.type = Image.Type.Filled;
         _cooldown.fillMethod = Image.FillMethod.Radial360;
         _cooldown.sprite=UArtTheme.Art("ring");
@@ -63,6 +65,7 @@ public sealed class HotbarUI : MonoBehaviour
         _cooldown.fillAmount = 0;
 
         var tipText = CUIBuilder.Text(_bar, "ControlTip", new Vector2(680, 34), new Vector2(0, -82), "滑鼠滾輪切換道具・滑鼠右鍵使用", 22, Font);
+        _controlTip=tipText;_controlTip.rectTransform.SetParent(canvas,false);_controlTip.rectTransform.sizeDelta=new Vector2(1000,80);_controlTip.rectTransform.anchoredPosition=new Vector2(0,-40);_controlTip.fontSize=32;
         tipText.color = new Color(0.92f, 0.95f, 1f, 0.92f);
 
         // 2. 上方 BOSS 血條正下方常駐即時戰況指引
@@ -111,7 +114,7 @@ public sealed class HotbarUI : MonoBehaviour
 
     private void Show()
     {
-        _visible = true;
+        _visible = true;_tipRemaining=5f;
         _slide = 0;
         _bar.gameObject.SetActive(true);
         if (_bossGuide) _bossGuide.gameObject.SetActive(true);
@@ -152,6 +155,7 @@ public sealed class HotbarUI : MonoBehaviour
     private void Update()
     {
         Bind();
+        if(_controlTip){if(_visible&&Time.timeScale>0&&!(_manager&&_manager.IsInterrupted))_tipRemaining=Mathf.Max(0,_tipRemaining-Time.unscaledDeltaTime);_controlTip.gameObject.SetActive(_visible&&_tipRemaining>0);if(_tipRemaining>0)_controlTip.color=new Color(1,1,1,Mathf.Min(1,_tipRemaining));}
         if (!_visible) return;
 
         _slide = Mathf.Min(1, _slide + Time.unscaledDeltaTime * 2.5f);
@@ -239,7 +243,7 @@ public sealed class HotbarUI : MonoBehaviour
                 break;
         }
 
-        _bossGuideText.text = line1 + "\n" + line2;
+        _bossGuideText.richText=true;_bossGuideText.text = UImportantCopy.Mark(line1 + "\n" + line2);
     }
 
     private void OnDisable()

@@ -224,6 +224,7 @@ public class BossIntroDirector : MonoBehaviour
         }
 
         // 第 2 段（1.3 ~ 3.3s）：吸菸室整間炸開＋BOSS 從 Start 衝到 Apex，鏡頭拉遠微仰同時帶到破掉的吸菸室與衝天的 BOSS！
+        UStageAudio.Mood("Volatile Reaction");UStageAudio.Cue("boss-crash",.9f);
         SmashSmokingRoomEntirely(sr, srPos, spawnDebris: true);
         SpawnSmokingRoomBurst(srPos + Vector3.up * 3.0f);
         CameraShake.EnsureOnMainCamera()?.Shake(0.95f, 0.36f);
@@ -575,6 +576,7 @@ public class BossIntroDirector : MonoBehaviour
         _tempVfx.Add(go);
 
         ParticleSystem ps = go.AddComponent<ParticleSystem>();
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear); // 【A 修改，2026-12-17】新加的粒子會自動開始播放，先停下才能設定 duration（否則 Console 報錯）
         var main = ps.main;
         main.loop = false;
         main.duration = 2.4f;

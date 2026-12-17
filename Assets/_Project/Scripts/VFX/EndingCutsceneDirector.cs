@@ -113,6 +113,7 @@ public class EndingCutsceneDirector : MonoBehaviour
         _cameraRig.transform.rotation = Quaternion.LookRotation((bossPos + Vector3.up * 1.6f - bossCamPos).normalized);
         if (player != null) player.SetCameraOverride(_cameraRig.transform);
 
+        UStageAudio.Mood("Comfortable Mystery");UStageAudio.Cue("boss-recede",.65f);
         ShowSubtitle("大煙怪 BOSS", _bossLastWords);
 
         // BOSS 抖動並說完遺言
@@ -130,6 +131,7 @@ public class EndingCutsceneDirector : MonoBehaviour
         }
 
         // 2. BOSS 淨化光芒爆發消散
+        UStageAudio.Mood("Long Road Ahead");UStageAudio.Cue("boss-purify",.75f);
         HideSubtitle();
         SpawnPurificationBurst(bossPos + Vector3.up * 1.8f);
         CameraShake.EnsureOnMainCamera()?.Shake(0.45f, 0.16f);
@@ -331,6 +333,7 @@ public class EndingCutsceneDirector : MonoBehaviour
         _tempVfx.Add(go);
 
         ParticleSystem ps = go.AddComponent<ParticleSystem>();
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear); // 【A 修改，2026-12-17】新加的粒子會自動開始播放，先停下才能設定 duration（否則 Console 報錯）
         var main = ps.main;
         main.loop = false;
         main.duration = 2.5f;
