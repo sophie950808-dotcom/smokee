@@ -51,6 +51,7 @@ public class AmbientNpcWanderAndIdle : MonoBehaviour
 
         // 【A 修改 B 的檔案，2026-12-17】出生點如果放在籬笆、樹叢、長椅上，先貼回下方真正的地面
         SnapToLowestGround();
+        BalanceHeight(); // 【A 新增，2026-12-17】太高、太矮的路人等比例縮放到合理身高
         _homePos = transform.position;
         _homeRot = transform.rotation;
         _baseScale = transform.localScale;
@@ -59,6 +60,21 @@ public class AmbientNpcWanderAndIdle : MonoBehaviour
         walkSpeed = Random.Range(0.95f, 1.3f);
 
         CacheAnimator();
+    }
+
+    /// <summary>【A 新增，2026-12-17】量模型高度，太突兀時等比例縮放（和 AmbientPedestrians 同一套標準）。</summary>
+    private void BalanceHeight()
+    {
+        float bottom = float.MaxValue, top = float.MinValue;
+        foreach (Renderer r in GetComponentsInChildren<Renderer>())
+        {
+            if (r is ParticleSystemRenderer || r.name.Contains("Bubble") || r.name.Contains("Marker")) continue;
+            bottom = Mathf.Min(bottom, r.bounds.min.y);
+            top = Mathf.Max(top, r.bounds.max.y);
+        }
+        if (top <= bottom) return;
+        float factor = AmbientPedestrians.PedestrianHeightFactor(top - Mathf.Min(bottom, transform.position.y));
+        if (Mathf.Abs(factor - 1f) > 0.01f) transform.localScale *= factor;
     }
 
     /// <summary>【A 新增，2026-12-17】從腳底往下找最低的平面（2.5 公尺內），把 NPC 放到上面。</summary>
@@ -269,6 +285,7 @@ public class AmbientNpcWanderAndIdle : MonoBehaviour
                     Vector3 dir = point - transform.position;
                     dir.y = 0f;
                     if (dir.magnitude < 1.5f) continue;
+                    if (StoryLocationController.IsInsideActiveStoryArea(point)) continue; // 【A 修改，2026-12-17】
                     if (IsPathBlocked(dir.normalized, 1.2f)) continue;
                     _targetPos = point;
                     _isWalking = true;
@@ -349,7 +366,10 @@ public class AmbientNpcWanderAndIdle : MonoBehaviour
 
         Vector3 dir = to.normalized;
         // 前方臨時遇障礙（牆、車、長椅、玩家或其他路人）就立刻停下防穿模
-        if (IsPathBlocked(dir, 0.9f))
+        // 【A 修改，2026-12-17】故事進行中的地點也當成障礙，路人不會走進去
+        bool enteringStory = StoryLocationController.IsInsideActiveStoryArea(transform.position + dir * 0.6f)
+            && !StoryLocationController.IsInsideActiveStoryArea(transform.position);
+        if (enteringStory || IsPathBlocked(dir, 0.9f))
         {
             _isWalking = false;
             _stateTimer = Random.Range(pauseMin, pauseMax);

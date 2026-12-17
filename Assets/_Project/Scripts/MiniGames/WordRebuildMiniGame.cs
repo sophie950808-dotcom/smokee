@@ -28,6 +28,7 @@ public sealed class WordRebuildMiniGame : MiniGameView
     private int _wrongCount;
     private Button _hintButton;
     private bool _hintUsed;
+    private bool _pieceHintUsed; // 【A 新增，2026-12-17】第二次提示：直接放好一塊正確詞片
 
     /// <summary>目前回合，從零開始。</summary>
     public int RoundIndex { get; private set; }
@@ -44,7 +45,7 @@ public sealed class WordRebuildMiniGame : MiniGameView
         var r = Settings.Rounds[RoundIndex];
         _broken = false;
         _checking = false;
-        _wrongCount = 0;_hintUsed=false;
+        _wrongCount = 0;_hintUsed=false;_pieceHintUsed=false;
         _tokens.Clear();
         _tokenImages.Clear();
         _slots.Clear();
@@ -131,7 +132,7 @@ public sealed class WordRebuildMiniGame : MiniGameView
         Button hintBtn = CUIBuilder.Button(_layer, "HintButton", new Vector2(240,80),new Vector2(730,-420), "提示一下", Font);
         _hintButton=hintBtn;hintBtn.onClick.AddListener(ApplyOneHint);
 
-        _hint.text="找回小梅真正想說的話。\n點擊或拖曳詞片；每題可使用一次語意提示。";
+        _hint.text="找回小梅真正想說的話。\n點擊或拖曳詞片；每題可使用兩次提示。";
     }
 
     private bool IsTokenLocked(int tokenIndex)
@@ -172,9 +173,35 @@ public sealed class WordRebuildMiniGame : MiniGameView
 
     private void ApplyOneHint()
     {
-        if (!CanOperate || !_broken || _checking||_hintUsed) return;
-        _hintUsed=true;if(_hintButton){_hintButton.interactable=false;_hintButton.GetComponentInChildren<TMP_Text>().text="提示已使用";}
-        _hint.text="想一想："+Settings.Rounds[RoundIndex].Hint;
+        if (!CanOperate || !_broken || _checking) return;
+        // 【A 修改 C 的檔案，2026-12-17】第一次：語意提示（原本的）；第二次：自動放好一塊正確詞片並鎖成綠色
+        if (!_hintUsed)
+        {
+            _hintUsed=true;if(_hintButton){_hintButton.GetComponentInChildren<TMP_Text>().text="再提示一次";}
+            _hint.text="想一想："+Settings.Rounds[RoundIndex].Hint;
+            return;
+        }
+        if (_pieceHintUsed || !PlaceOneCorrectPiece()) return;
+        _pieceHintUsed=true;
+        if(_hintButton){_hintButton.interactable=false;_hintButton.GetComponentInChildren<TMP_Text>().text="提示已使用";}
+        _hint.text="已幫你放好一塊詞片（綠色）。\n想一想："+Settings.Rounds[RoundIndex].Hint;
+    }
+
+    /// <summary>【A 新增，2026-12-17】找第一個還沒鎖住的空格，把對的詞片放進去並鎖成綠色。</summary>
+    private bool PlaceOneCorrectPiece()
+    {
+        var r = Settings.Rounds[RoundIndex];
+        for (int slot = 0; slot < _placed.Length; slot++)
+        {
+            if (_lockedSlots[slot]) continue;
+            for (int token = 0; token < r.Tokens.Length; token++)
+            {
+                if (IsTokenLocked(token) || !string.Equals(r.Tokens[token], r.Answer[slot], StringComparison.Ordinal)) continue;
+                LockSlotWithToken(slot, token);
+                return true;
+            }
+        }
+        return false;
     }
 
     private void LockSlotWithToken(int slotIndex, int tokenIndex)

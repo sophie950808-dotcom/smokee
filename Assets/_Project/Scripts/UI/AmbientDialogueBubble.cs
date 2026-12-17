@@ -144,8 +144,13 @@ public sealed class AmbientDialogueBubble : MonoBehaviour
         // 對應 1080 高參考解析度，維持文字可讀性；不把近距離氣泡放大成整片畫面。
         float viewHeight = _camera.orthographic ? 2f * _camera.orthographicSize
             : 2f * depth * Mathf.Tan(_camera.fieldOfView * .5f * Mathf.Deg2Rad);
-        float parentScale = Mathf.Max(.0001f, Mathf.Abs(transform.lossyScale.x));
-        canvasTransform.localScale = Vector3.one * (viewHeight / 1080f / parentScale);
+        // 【A 修改 C 的檔案，2026-12-17】NPC 呼吸時會上下拉伸，三個方向分開抵消，氣泡才不會跟著變形
+        Vector3 parentScale = canvasTransform.parent != null ? canvasTransform.parent.lossyScale : Vector3.one;
+        float size = viewHeight / 1080f;
+        canvasTransform.localScale = new Vector3(
+            size / Mathf.Max(.0001f, Mathf.Abs(parentScale.x)),
+            size / Mathf.Max(.0001f, Mathf.Abs(parentScale.y)),
+            size / Mathf.Max(.0001f, Mathf.Abs(parentScale.z)));
     }
 
     private void OnDisable()

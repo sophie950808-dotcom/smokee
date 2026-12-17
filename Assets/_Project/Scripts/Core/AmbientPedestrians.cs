@@ -159,6 +159,15 @@ public class AmbientPedestrians : MonoBehaviour
     }
 
     /// <summary>用路人外觀 Prefab 建立一個路人：原點在腳底；加一個看不見的膠囊碰撞體，讓「被擋住就換方向」照舊有效。</summary>
+    /// <summary>2026-12-17：身高平衡的縮放倍率（大人 1.55～1.85、小孩 1.1～1.35 公尺）。B 的環境 NPC 也共用。</summary>
+    public static float PedestrianHeightFactor(float height)
+    {
+        if (height <= 0.01f) return 1f;
+        bool child = height < 1.3f;
+        float target = child ? Mathf.Clamp(height, 1.1f, 1.35f) : Mathf.Clamp(height, 1.55f, 1.85f);
+        return target / height;
+    }
+
     private Walker CreateModelWalker(int index, GameObject prefab, Vector3 ground)
     {
         GameObject body = Instantiate(prefab, ground, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f), transform);
@@ -176,10 +185,14 @@ public class AmbientPedestrians : MonoBehaviour
             }
             modelHeight = Mathf.Max(0.8f, bounds.max.y - ground.y);
         }
+        // 2026-12-17：身高平衡（大人 1.55～1.85 公尺、小孩 1.1～1.35 公尺），太突兀的等比例縮放
+        float factor = PedestrianHeightFactor(modelHeight);
+        body.transform.localScale *= factor;
+        modelHeight *= factor;
         CapsuleCollider capsule = body.AddComponent<CapsuleCollider>();
-        capsule.radius = 0.25f;
-        capsule.height = modelHeight;
-        capsule.center = new Vector3(0f, modelHeight / 2f, 0f);
+        capsule.radius = 0.25f / factor;
+        capsule.height = modelHeight / factor;
+        capsule.center = new Vector3(0f, modelHeight / factor / 2f, 0f);
 
         Animator animator = body.GetComponentInChildren<Animator>();
         if (animator != null)
@@ -269,6 +282,13 @@ public class AmbientPedestrians : MonoBehaviour
         }
         Vector3 dir = to.normalized;
 
+        // 2026-12-17：下一步會走進故事進行中的地點 → 這段路結束，換目的地（已經在裡面的可以往外走）
+        if (StoryLocationController.IsInsideActiveStoryArea(feet + dir * 0.6f) && !StoryLocationController.IsInsideActiveStoryArea(feet))
+        {
+            FinishLeg(w);
+            return false;
+        }
+
         if (IsBlocked(w.Body, feet, dir))
         {
             w.StuckTimer += dt;
@@ -356,6 +376,10 @@ public class AmbientPedestrians : MonoBehaviour
             if (_player != null && (ground - _player.position).sqrMagnitude < 4f)
             {
                 continue;
+            }
+            if (StoryLocationController.IsInsideActiveStoryArea(ground))
+            {
+                continue; // 2026-12-17：故事進行中的地點不能當目的地
             }
             point = ground;
             return true;

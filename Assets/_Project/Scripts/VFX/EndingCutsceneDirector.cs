@@ -112,7 +112,7 @@ public class EndingCutsceneDirector : MonoBehaviour
         _cameraRig.transform.rotation = Quaternion.LookRotation((bossPos + Vector3.up * 1.6f - bossCamPos).normalized);
         if (player != null) player.SetCameraOverride(_cameraRig.transform);
 
-        UStageAudio.Mood("Comfortable Mystery");UStageAudio.Cue("boss-recede",.65f);
+        UStageAudio.Mood("Comfortable Mystery");UStageAudio.Cue("knockdown",.6f);UStageAudio.Cue("boss-recede",.65f); // 【A 修改，2026-12-17】倒下的重擊聲＋退敗聲
         ShowSubtitle("大煙怪 BOSS", _bossLastWords);
 
         // BOSS 抖動並說完遺言
@@ -148,6 +148,8 @@ public class EndingCutsceneDirector : MonoBehaviour
             yield return null;
         }
         if (boss != null) boss.gameObject.SetActive(false);
+        // 【A 新增，2026-12-17】BOSS 完全消散：清脆的淨化聲
+        UStageAudio.Cue("Sources/glass-cc0", .55f);
 
         // 3. S15：鏡頭平滑拉高至序章同角度全景，城市從黃昏灰霧轉變為藍天翠綠的無煙城市！
         PhaseLighting phaseLighting = FindFirstObjectByType<PhaseLighting>();
