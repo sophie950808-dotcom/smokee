@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Reflection;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -212,23 +211,8 @@ public class EndingCutsceneDirector : MonoBehaviour
             yield return null;
         }
 
-        // 4. 播放結局旁白（優先呼叫 C 的 NarrationUI，並同時緩慢橫移全景鏡頭）
-        bool usedNarrationUi = false;
-        bool narrationDone = false;
-        if (_endingNarrationLines != null && _endingNarrationLines.Length > 0)
-        {
-            usedNarrationUi = TryShowNarrationUI(_endingNarrationLines, () => narrationDone = true);
-        }
-
-        if (usedNarrationUi)
-        {
-            while (!narrationDone)
-            {
-                _cameraRig.transform.position += _cameraRig.transform.right * (0.9f * Time.unscaledDeltaTime);
-                yield return null;
-            }
-        }
-        else if (_endingNarrationLines != null)
+        // 4. 播放結局旁白（自動推進字幕，同時緩慢橫移綠色無煙城市全景，不需玩家手動點擊即可銜接結算畫面）
+        if (_endingNarrationLines != null)
         {
             for (int i = 0; i < _endingNarrationLines.Length; i++)
             {
@@ -244,7 +228,7 @@ public class EndingCutsceneDirector : MonoBehaviour
             HideSubtitle();
         }
 
-        // 5. 收尾並通知 PhaseManager 進入勝利結算畫面
+        // 5. 收尾並通知 PhaseManager 進入組員 C 的勝利結算畫面
         if (player != null)
         {
             player.SetCameraOverride(null);
@@ -261,6 +245,23 @@ public class EndingCutsceneDirector : MonoBehaviour
         {
             PhaseManager.Instance.NotifyEndingFinished();
         }
+
+        // 保底確保組員 C 的成功結算畫面（ResultUI）一定會顯示出來並解鎖滑鼠
+        if (GameManager.Instance != null && GameManager.Instance.State != GameState.Ended)
+        {
+            GameManager.Instance.FinishWithVictory();
+        }
+        ResultUI resultUi = FindFirstObjectByType<ResultUI>(FindObjectsInactive.Include);
+        if (resultUi != null && !resultUi.IsShowing)
+        {
+            resultUi.gameObject.SetActive(true);
+            if (GameManager.Instance != null)
+            {
+                resultUi.ShowResult(GameManager.Instance.LastResult);
+            }
+        }
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
     }
 
     private void ShowSubtitle(string speaker, string line)
@@ -366,6 +367,7 @@ public class EndingCutsceneDirector : MonoBehaviour
         _tempVfx.Add(go);
 
         ParticleSystem ps = go.AddComponent<ParticleSystem>();
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         var main = ps.main;
         main.loop = true;
         main.startLifetime = new ParticleSystem.MinMaxCurve(3.0f, 5.0f);
@@ -414,45 +416,6 @@ public class EndingCutsceneDirector : MonoBehaviour
             return AmbientDialogueManager.Instance.FallbackFont;
         TextMeshProUGUI anyTmp = FindFirstObjectByType<TextMeshProUGUI>(FindObjectsInactive.Include);
         return anyTmp != null ? anyTmp.font : TMP_Settings.defaultFontAsset;
-    }
-
-    private static bool TryShowNarrationUI(IReadOnlyList<string> lines, Action onFinished)
-    {
-        Type uiType = FindTypeByName("NarrationUI");
-        if (uiType == null) return false;
-
-        PropertyInfo instProp = uiType.GetProperty("Instance", BindingFlags.Public | BindingFlags.Static);
-        object inst = instProp?.GetValue(null);
-        if (inst == null) return false;
-
-        MethodInfo showMethod = uiType.GetMethod("Show", BindingFlags.Public | BindingFlags.Instance);
-        if (showMethod == null) return false;
-
-        ParameterInfo[] ps = showMethod.GetParameters();
-        try
-        {
-            if (ps.Length == 2)
-            {
-                object arg0 = ps[0].ParameterType == typeof(string[]) ? (object)new List<string>(lines).ToArray() : lines;
-                showMethod.Invoke(inst, new[] { arg0, onFinished });
-                return true;
-            }
-        }
-        catch (Exception ex)
-        {
-            Debug.LogWarning("[EndingCutsceneDirector] 呼叫 NarrationUI 失敗，改用內建字幕：" + ex.Message);
-        }
-        return false;
-    }
-
-    private static Type FindTypeByName(string typeName)
-    {
-        foreach (Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
-        {
-            Type t = asm.GetType(typeName);
-            if (t != null) return t;
-        }
-        return null;
     }
 
     private void CleanupAll()
