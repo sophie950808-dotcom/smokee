@@ -8,7 +8,7 @@ using UnityEngine.InputSystem;
 /// 和第二階段故事裡的 NPC 是不同物件。
 /// - 第一、二階段藏起來（看不到、碰不到、不冒煙）；進入第三階段時 PhaseManager 呼叫 Appear() 出現在 StreetPoint；
 ///   BOSS 戰正式開始時 PhaseManager 呼叫 BeginSmoking() 開始抽菸（冒煙、可以捏熄、算進 BOSS 回血）。
-/// - 捏熄：面向 NPC（前方 90 度）、2 公尺內按 E 開始 QTE，2 秒內連打 E 5 次（第一下算 1 下）。
+/// - 捏熄：面向 NPC（前方 90 度）、2 公尺內按 E 開始 QTE，12 秒內依序拼出 CLEAN、FRESH、CLEAR 或 HEALTH（開始的 E 不計入）。
 ///   QTE 期間不能移動、可以轉視角；被打不中斷；超時、離開範圍、BOSS 戰結束 → 失敗、進度歸零、可以馬上重試。
 ///   暫停中、「暫停計時」中 QTE 倒數停住。成功 → 永遠不再抽菸。
 /// - E 鍵由 PlayerInteractor 讀，再交給 ActiveQte；C 的 QteBarUI 只負責顯示。
@@ -27,7 +27,7 @@ public class SmokerNPC : MonoBehaviour, IQteInteractable, IInteractCondition
     [SerializeField] private string _displayName = "吸菸者";
 
     [Tooltip("HUD 互動提示")]
-    [SerializeField] private string _prompt = "按 E 捏熄菸蒂";
+    [SerializeField] private string _prompt = "按「E」熄菸";
 
     [Tooltip("計算互動距離的位置。留空用 NPC 本身")]
     [SerializeField] private Transform _interactPoint;
@@ -85,11 +85,13 @@ public class SmokerNPC : MonoBehaviour, IQteInteractable, IInteractCondition
     private int _qtePresses;
     private float _qteTimeRemaining;
 
-    // 隨機 3 鍵連招 QTE（從 W/A/S/D/E 抽 3 鍵）
-    private static readonly Key[] ComboPool = { Key.W, Key.A, Key.S, Key.D, Key.E };
-    private const int ComboLength = 3;
+    // 四個健康單字；相鄰兩次不抽到同一個，所有單字固定 12 秒。
+    private static readonly string[] QteWords = { "CLEAN", "FRESH", "CLEAR", "HEALTH" };
+    private static int _lastWordIndex = -1;
+    private const int ComboLength = 6;
     private readonly List<Key> _qteComboKeys = new List<Key>(ComboLength);
     private readonly List<string> _qteComboLabels = new List<string>(ComboLength);
+    private int _qteLastInputFrame = -1;
     private int _qteStartFrame = -1;
     private float _qteMissFlashUntil = -1f;
 
@@ -125,7 +127,7 @@ public class SmokerNPC : MonoBehaviour, IQteInteractable, IInteractCondition
     /// <summary>QTE 開始時觸發。C 的 QteBarUI 顯示。</summary>
     public static event Action<SmokerNPC> OnQteStarted;
 
-    /// <summary>QTE 每按一下 E（包含開始的第一下）觸發。參數：NPC、已按幾下、總共要幾下。C 的 QteBarUI 更新進度。</summary>
+    /// <summary>QTE 字母進度或按錯提示更新時觸發。參數：NPC、已按幾下、總共要幾下。C 的 QteBarUI 更新進度。</summary>
     public static event Action<SmokerNPC, int, int> OnQteProgress;
 
     /// <summary>QTE 結束時觸發。參數：NPC、是否成功。C 的 QteBarUI 隱藏。</summary>
@@ -158,23 +160,23 @@ public class SmokerNPC : MonoBehaviour, IQteInteractable, IInteractCondition
     /// <summary>QTE 已按對幾鍵。</summary>
     public int QtePresses => _qtePresses;
 
-    /// <summary>QTE 需要按幾鍵（連招模式固定 3 鍵）。</summary>
+    /// <summary>QTE 單字的字母數（5 或 6）。</summary>
     public int QteRequired => _qteComboKeys.Count > 0 ? _qteComboKeys.Count : ComboLength;
 
     /// <summary>QTE 還剩幾秒。</summary>
     public float QteTimeRemaining => _qteTimeRemaining;
 
     /// <summary>QTE 總秒數。</summary>
-    public float QteDuration => Mathf.Max(_qteDuration, 4.5f);
+    public float QteDuration => 12f;
 
-    /// <summary>目前連招 QTE 的 3 個按鍵文字（例如 W、D、E）。</summary>
+    /// <summary>目前單字的各字母（例如 C、L、E、A、N）。</summary>
     public IReadOnlyList<string> QteComboLabels => _qteComboLabels;
 
     /// <summary>剛剛是否按錯鍵（給 UI 閃紅提示用）。</summary>
     public bool QteJustMissed => Time.unscaledTime < _qteMissFlashUntil;
 
     /// <summary>HUD 顯示的提示。</summary>
-    public string InteractPrompt => _prompt;
+    public string InteractPrompt => "按「E」熄菸";
 
     /// <summary>正在抽菸、看得到、BOSS 戰進行中（地面或天上）時才能互動。距離與面向另外由 CanInteractFrom 判斷。</summary>
     public bool CanInteract => _isSmoking && _isVisible && IsBossFightActive();
@@ -284,23 +286,32 @@ public class SmokerNPC : MonoBehaviour, IQteInteractable, IInteractCondition
         Keyboard kb = Keyboard.current;
         if (kb == null || _qteComboKeys.Count == 0 || _qtePresses >= _qteComboKeys.Count) return;
 
-        Key expected = _qteComboKeys[_qtePresses];
-        if (kb[expected].wasPressedThisFrame)
+        // E 一律由 PlayerInteractor 的 RegisterQtePress 轉交，避免重複讀取。
+        foreach (var control in kb.allKeys)
         {
-            CountPress();
-            return;
-        }
-
-        for (int i = 0; i < ComboPool.Length; i++)
-        {
-            Key k = ComboPool[i];
-            if (k != expected && kb[k].wasPressedThisFrame)
+            if (control.keyCode == Key.E || !control.wasPressedThisFrame) continue;
+            string label = control.keyCode.ToString();
+            if (label.Length == 1 && label[0] >= 'A' && label[0] <= 'Z')
             {
-                _qtePresses = 0;
-                _qteMissFlashUntil = Time.unscaledTime + 0.35f;
-                OnQteProgress?.Invoke(this, _qtePresses, QteRequired);
+                RegisterComboKey(control.keyCode);
                 return;
             }
+        }
+    }
+
+    private void RegisterComboKey(Key key)
+    {
+        if (_activeQte != this || Time.frameCount == _qteStartFrame || Time.frameCount == _qteLastInputFrame) return;
+        if (_qtePresses >= _qteComboKeys.Count || _qteTimeRemaining <= 0f) return;
+        var manager = GameManager.Instance;
+        if (manager && (manager.State != GameState.Playing || manager.IsTimerPaused)) return;
+        _qteLastInputFrame = Time.frameCount;
+        if (key == _qteComboKeys[_qtePresses]) CountPress();
+        else
+        {
+            // 按錯只提示，已拼出的字母與剩餘時間保持不變。
+            _qteMissFlashUntil = Time.unscaledTime + 0.35f;
+            OnQteProgress?.Invoke(this, _qtePresses, QteRequired);
         }
     }
 
@@ -324,7 +335,7 @@ public class SmokerNPC : MonoBehaviour, IQteInteractable, IInteractCondition
         return Vector3.Angle(forward, toNpc) <= _snuffAngle * 0.5f;
     }
 
-    /// <summary>玩家按 E 時呼叫（只有 PlayerInteractor 會呼叫）→ 開始隨機 3 鍵連招 QTE。</summary>
+    /// <summary>玩家按 E 時呼叫（只有 PlayerInteractor 會呼叫）→ 開始隨機單字拼寫 QTE。</summary>
     public void Interact()
     {
         if (!CanInteract || _activeQte != null)
@@ -335,10 +346,11 @@ public class SmokerNPC : MonoBehaviour, IQteInteractable, IInteractCondition
         _activeQte = this;
         _qtePresses = 0;
         _qteStartFrame = Time.frameCount;
+        _qteLastInputFrame = -1;
         _qteMissFlashUntil = -1f;
         _qteTimeRemaining = QteDuration;
         GenerateRandomCombo();
-        Debug.Log("[SmokerNPC] " + _displayName + "：連招 QTE 開始！" + string.Join(" → ", _qteComboLabels), this);
+        Debug.Log("[SmokerNPC] " + _displayName + "：單字 QTE 開始！" + string.Join(" → ", _qteComboLabels), this);
         OnQteStarted?.Invoke(this);
     }
 
@@ -346,24 +358,21 @@ public class SmokerNPC : MonoBehaviour, IQteInteractable, IInteractCondition
     {
         _qteComboKeys.Clear();
         _qteComboLabels.Clear();
-        Key prev = Key.None;
-        for (int i = 0; i < ComboLength; i++)
+        int index = _lastWordIndex < 0
+            ? UnityEngine.Random.Range(0, QteWords.Length)
+            : (UnityEngine.Random.Range(1, QteWords.Length) + _lastWordIndex) % QteWords.Length;
+        _lastWordIndex = index;
+        foreach (char letter in QteWords[index])
         {
-            Key chosen;
-            do
-            {
-                chosen = ComboPool[UnityEngine.Random.Range(0, ComboPool.Length)];
-            } while (chosen == prev);
-
-            prev = chosen;
-            _qteComboKeys.Add(chosen);
-            _qteComboLabels.Add(chosen.ToString().ToUpperInvariant());
+            _qteComboKeys.Add((Key)System.Enum.Parse(typeof(Key), letter.ToString()));
+            _qteComboLabels.Add(letter.ToString());
         }
     }
 
-    /// <summary>【只給 PlayerInteractor】連招模式下由 UpdateComboInput 統一讀取 W/A/S/D/E，這裡保留介面相容不重複計次。</summary>
+    /// <summary>只由 PlayerInteractor 轉交 E；開始 QTE 的那一幀不計入拼字。</summary>
     public void RegisterQtePress()
     {
+        RegisterComboKey(Key.E);
     }
 
     /// <summary>【只給 PhaseManager】進入第三階段：出現在 StreetPoint（還不抽菸、不冒煙）。B16 的登場演出之後可以再移動它。</summary>
@@ -426,7 +435,7 @@ public class SmokerNPC : MonoBehaviour, IQteInteractable, IInteractCondition
 
         if (_qtePresses >= required)
         {
-            EndQte(true, "連招完成");
+            EndQte(true, "單字完成");
         }
     }
 
