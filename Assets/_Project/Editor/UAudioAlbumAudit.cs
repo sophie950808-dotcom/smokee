@@ -37,13 +37,18 @@ public static class UAudioAlbumAudit
     [MenuItem("Smokee/U 美術/12 故事音效相簿檢查與預覽")]
     public static void Run()
     {
+        if(EditorApplication.isPlayingOrWillChangePlaymode)throw new InvalidOperationException("請先停止 Play，再執行編輯模式檢查。");
         Directory.CreateDirectory(Output+"/Previews");Report.Clear();Report.AppendLine("編輯模式檢查，尚未進入 Play；世界底圖為正式場景靜態預覽。");
         typeof(EditorWindow).Assembly.GetType("UnityEditor.LogEntries")?.GetMethod("Clear",BindingFlags.Public|BindingFlags.Static)?.Invoke(null,null);
         int errors=0;void Record(string message,string trace,LogType type){if(type==LogType.Error||type==LogType.Exception){errors++;Report.AppendLine("ERROR "+message);}}
         Application.logMessageReceived+=Record;
         try
         {
-            CheckWordQte();
+            Report.AppendLine("【QTE：每位 NPC 的完整拼字與獨立進度】");CheckWordQte();
+            Report.AppendLine("【背包：切換、數量、冷卻與前後欄位顯示】");
+            Capture("Boss背包實際資料檢查",CheckBattleInventory,true);
+            Capture("Boss開戰小面板",root=>{var host=new GameObject("BriefingPreview");host.transform.SetParent(root.transform,false);var intro=host.AddComponent<BossIntroDirector>();Call(intro,"ShowBossBriefingCard");var cardRoot=(GameObject)Get(intro,"_introCanvasObj");cardRoot.transform.SetParent(root.transform,false);UArtTheme.Apply(cardRoot);var backdrop=cardRoot.transform.Find("Backdrop").GetComponent<Image>();var card=backdrop.transform.Find("BriefingCard").GetComponent<RectTransform>();Check(!backdrop.sprite&&backdrop.color.a<=.15f,"開戰遮罩不再被共用美術換成全螢幕背景");Check(card.sizeDelta.x<=800&&card.sizeDelta.y<=430,"開戰介紹縮為中央小卡片");},true);
+            Capture("Boss無面板紫色血條",root=>{var obj=Load("BossHealthBar",root.transform);var ui=obj.GetComponentInChildren<BossHealthBar>(true);ui.ApplyLightLayout();var panel=(GameObject)Get(ui,"_panel");panel.SetActive(true);Call(ui,"SetHealth",650f,1000f);((TMP_Text)Get(ui,"_regenText")).text="剩餘菸源 3 位｜回血 6 HP／秒";Check(!panel.GetComponent<Image>().enabled,"Boss 血條無大面板");var fill=(Image)Get(ui,"_fill");Check(fill.color.b>fill.color.r&&fill.fillAmount>.64f&&fill.fillAmount<.66f,"Boss 紫色血條仍反映實際血量比例");},true);
             Check(Resources.Load<GameObject>("UArtAmbientBubble"),"正式環境對話備援已接半透明氣泡範本");
             var mix=Resources.Load<UAudioMixProfile>("UAudioMixProfile");Check(mix&&mix.Tracks.Count>=7,"音量補償資料存在");
             foreach(string name in new[]{"grandma-cough","phone-drama","victory","failure","boss-crash","boss-recede","boss-purify","knockdown"}){var clip=Resources.Load<AudioClip>("UAudio/"+name);Check(clip&&clip.length>.03f,"劇情音效存在："+name);}
@@ -54,7 +59,8 @@ public static class UAudioAlbumAudit
             Check(Resources.Load<AudioClip>("UAudio/ui-click-cc0"),"按鈕音效存在");
             Check(Resources.Load<UWorldMapData>("UWorldMapData"),"道路底圖資料存在");
             Check(Resources.Load<AudioClip>("UAudio/punch-0")&&Resources.Load<AudioClip>("UAudio/punch-1"),"小煙怪命中音效兩種變化存在");
-            Capture("Boss背包與重點提示",root=>{var obj=Load("C1826/Interfaces",root.transform);var ui=obj.GetComponentInChildren<HotbarUI>(true);Call(ui,"Awake");Call(ui,"Show");((RectTransform)Get(ui,"_bar")).anchoredPosition=new Vector2(0,-430);var icons=(Image[])Get(ui,"_icons");var crosses=(TMP_Text[])Get(ui,"_cross");for(int i=0;i<icons.Length;i++){icons[i].sprite=UArtTheme.Art(new[]{"patch","gum","spray"}[i]);icons[i].color=Color.white;crosses[i].gameObject.SetActive(false);}var counts=(TMP_Text[])Get(ui,"_counts");for(int i=0;i<counts.Length;i++)counts[i].text=i==2?"∞":"3";var labels=(TMP_Text[])Get(ui,"_badges");for(int i=0;i<labels.Length;i++)labels[i].text="["+(i+1)+"]";var guide=(TMP_Text)Get(ui,"_bossGuideText");guide.richText=true;guide.text=UImportantCopy.Mark("生命值偏低！按 [1] 使用貼片回復生命值！");},true);
+            Capture("前階段統一背包",root=>{var obj=Load("InventoryUI",root.transform);var ui=obj.GetComponentInChildren<InventoryUI>(true);ui.ApplyUnifiedLayout();var slots=(Array)Get(ui,"_slots");for(int i=0;i<slots.Length;i++){var slot=slots.GetValue(i);var icon=(Image)Get(slot,"Icon");icon.sprite=UArtTheme.Art(new[]{"patch","gum","spray"}[i]);icon.enabled=true;icon.color=Color.white;((TMP_Text)Get(slot,"Count")).text=i<2?"3":"";var frame=(Image)Get(slot,"Background");frame.color=i==0?UArtTheme.Orange:UArtTheme.Paper;Check(frame.rectTransform.sizeDelta==new Vector2(120,120),"前階段三格統一 120×120");Check(icon.preserveAspect&&icon.rectTransform.sizeDelta==new Vector2(76,76),"前階段道具等比例且保留框內空間");}var name=(TMP_Text)Get(ui,"_selectedName");if(name){name.text="尼古丁貼片";name.color=Color.white;}},true);
+            Capture("Boss背包與重點提示",root=>{var obj=Load("C1826/Interfaces",root.transform);var ui=obj.GetComponentInChildren<HotbarUI>(true);Call(ui,"Awake");Call(ui,"Show");((RectTransform)Get(ui,"_bar")).anchoredPosition=new Vector2(0,84);var icons=(Image[])Get(ui,"_icons");var crosses=(TMP_Text[])Get(ui,"_cross");for(int i=0;i<icons.Length;i++){icons[i].sprite=UArtTheme.Art(new[]{"patch","gum","spray"}[i]);icons[i].color=Color.white;crosses[i].gameObject.SetActive(false);}var counts=(TMP_Text[])Get(ui,"_counts");for(int i=0;i<counts.Length;i++)counts[i].text=i==2?"":"3";var labels=(TMP_Text[])Get(ui,"_badges");for(int i=0;i<labels.Length;i++)labels[i].text="";var frames=(Image[])Get(ui,"_frames");for(int i=0;i<frames.Length;i++){Check(frames[i].rectTransform.sizeDelta==new Vector2(120,120),"Boss 三格同為 120×120");Check(icons[i].preserveAspect&&icons[i].rectTransform.sizeDelta==new Vector2(76,76),"Boss 圖示與前階段等大且不變形");UArtTheme.InventorySlot(frames[i],icons[i],counts[i]);Check(frames[i].sprite==UArtTheme.Art("panel"),"Boss 使用前階段同一張方格美術");}frames[0].color=UArtTheme.Orange;var selectedName=(TMP_Text)Get(ui,"_selectedName");selectedName.text="尼古丁貼片";selectedName.color=Color.white;var guide=(TMP_Text)Get(ui,"_bossGuideText");guide.richText=true;guide.text=UImportantCopy.Mark("生命值偏低！按 [1] 使用貼片回復生命值！");},true);
             Capture("QTE大型字母",root=>{var obj=Load("QteBarUI",root.transform);var ui=obj.GetComponentInChildren<QteBarUI>(true);ui.ApplyKeyStyle();((GameObject)Get(ui,"_panel")).SetActive(true);((TMP_Text)Get(ui,"_title")).text="依序拼出 HEALTH 熄菸";((TMP_Text)Get(ui,"_timeText")).text="剩餘 12.0 秒";((TMP_Text)Get(ui,"_pressText")).gameObject.SetActive(false);var tiles=(Image[])Get(ui,"_comboTiles");var labels=(TMP_Text[])Get(ui,"_comboLabels");for(int i=0;i<tiles.Length;i++){tiles[i].gameObject.SetActive(true);labels[i].text="HEALTH"[i].ToString();}Check(!((GameObject)Get(ui,"_panel")).GetComponent<Image>().enabled,"QTE 無大面板");},true);
             Capture("相簿書頁",root=>{var obj=Load("C1826/AlbumFlip",root.transform);var game=obj.GetComponentInChildren<AlbumFlipMiniGame>(true);game.Begin(()=>{});},true);
             Capture("相簿最後一頁",root=>{var obj=Load("C1826/AlbumFlip",root.transform);var game=obj.GetComponentInChildren<AlbumFlipMiniGame>(true);game.Begin(()=>{});Call(game,"SetPage",2,(Image)Get(game,"_leftPhoto"),(TMP_Text)Get(game,"_leftCaption"));Call(game,"SetPage",3,(Image)Get(game,"_rightPhoto"),(TMP_Text)Get(game,"_rightCaption"));Check(!((Image)Get(game,"_rightPhoto")).enabled,"2026 等你一起拍的頁面保留空白");Check(game.Settings.Photos[2].Caption.Contains("剛出生"),"2005 抱剛出生孫子的原文未變");},true);
@@ -89,29 +95,67 @@ public static class UAudioAlbumAudit
         finally{Application.logMessageReceived-=Record;File.WriteAllText(Output+"/檢查結果.txt",Report+"\n本輪錯誤數："+errors);}
         Debug.Log("UI_V4_AUDIT: "+errors+" errors; "+Output);
     }
+    private static void Set(object target,string field,object value){for(var type=target.GetType();type!=null;type=type.BaseType){var info=type.GetField(field,BindingFlags.NonPublic|BindingFlags.Public|BindingFlags.Instance);if(info!=null){info.SetValue(target,value);return;}}throw new MissingFieldException(field);}
+    private static void CheckBattleInventory(GameObject root)
+    {
+        var invStatic=typeof(Inventory).GetField("<Instance>k__BackingField",BindingFlags.NonPublic|BindingFlags.Static);var previous=invStatic.GetValue(null);
+        var phaseStatic=typeof(PhaseManager).GetField("<Instance>k__BackingField",BindingFlags.NonPublic|BindingFlags.Static);var oldPhase=phaseStatic.GetValue(null);
+        var front=Load("InventoryUI",root.transform);var view=front.GetComponent<InventoryUI>();view.ApplyUnifiedLayout();var inv=front.GetComponent<Inventory>();
+        var fxObj=new GameObject("PreviewEffects");fxObj.SetActive(false);fxObj.transform.SetParent(root.transform,false);var effects=fxObj.AddComponent<PlayerEffects>();Set(inv,"_effects",effects);
+        var phase=fxObj.AddComponent<PhaseManager>();Set(phase,"_currentPhase",GamePhase.Phase3);phaseStatic.SetValue(null,phase);
+        var health=fxObj.AddComponent<PlayerHealth>();Set(health,"_currentHp",75f);Set(effects,"_playerHealth",health);
+        invStatic.SetValue(null,inv);
+        try
+        {
+            inv.SetCount(ItemType.NicotinePatch,3);inv.SetCount(ItemType.NicotineGum,2);inv.SetCount(ItemType.NicotineSpray,1);
+            var bundle=Load("C1826/Interfaces",root.transform);var ui=bundle.GetComponentInChildren<HotbarUI>(true);ui.LegacyView=view;Call(ui,"Awake");Call(ui,"Show");Call(ui,"Update");
+            var group=view.GetComponent<CanvasGroup>();Check(group&&group.alpha==0&&!group.blocksRaycasts&&!group.interactable,"Boss 欄顯示時前階段背包完全隱藏且不攔截點擊");
+            var counts=(TMP_Text[])Get(ui,"_counts");var frames=(Image[])Get(ui,"_frames");var icons=(Image[])Get(ui,"_icons");
+            Check(counts[0].text=="3"&&counts[1].text=="2"&&counts[2].text=="","Boss 數量讀取真實 Inventory；噴霧不顯示有限數量");
+            Set(inv,"_selected",1);Call(ui,"Update");Check(frames[1].color==UArtTheme.InventoryTint(UArtTheme.Orange),"切換背包選取後 Boss 第二格同步亮起");
+            Set(inv,"_selected",2);Call(ui,"Update");Check(frames[2].color==UArtTheme.InventoryTint(UArtTheme.Orange),"切換至噴霧後第三格同步亮起");
+            inv.SetCount(ItemType.NicotineGum,0);Call(ui,"Update");Check(counts[1].text==""&&!icons[1].enabled,"道具數量歸零後數字與圖示均清除");
+            Set(effects,"_sprayCooldown",1.5f);Set(effects,"_nextSprayTime",Time.time+.75f);Call(ui,"Update");var cooldown=(Image)Get(ui,"_cooldown");Check(cooldown.enabled&&Mathf.Abs(cooldown.fillAmount-.5f)<.08f,"噴霧半程冷卻顯示約一半，直接讀 PlayerEffects");
+            Set(effects,"_nextSprayTime",Time.time);Call(ui,"Update");Check(!cooldown.enabled&&cooldown.fillAmount==0,"冷卻完成後遮色消失");
+            inv.SetCount(ItemType.NicotineSpray,0);Set(effects,"_nextSprayTime",Time.time+.75f);Call(ui,"Update");Check(!cooldown.enabled&&cooldown.fillAmount==0,"未持有噴霧時不殘留冷卻圖");
+            Call(ui,"Hide");Check(group.alpha==1&&!((RectTransform)Get(ui,"_bar")).gameObject.activeSelf,"離開戰鬥欄位時前階段背包可恢復");Call(ui,"Show");Check(group.alpha==0,"再次進入 Boss 欄不會恢復成兩組重疊");
+            inv.SetCount(ItemType.NicotineGum,2);inv.SetCount(ItemType.NicotineSpray,1);Set(inv,"_selected",0);Set(effects,"_nextSprayTime",Time.time+.75f);Call(ui,"Update");((RectTransform)Get(ui,"_bar")).anchoredPosition=new Vector2(0,84);
+            Check(frames[0].rectTransform.sizeDelta.x==120&&frames[0].color.a<.7f,"背包縮為 120 方格且只有底板半透明");
+            var hudRoot=Load("HUD",root.transform);var hud=hudRoot.GetComponent<HUD>();hud.ApplyLightLayout();Call(hud,"ShowHealth",75f,100f);Call(hud,"ShowProgress",60f);Call(hud,"ShowTask","熄滅煙蒂，打倒大煙怪！");
+            var healthRoot=Load("BossHealthBar",root.transform);var bossBar=healthRoot.GetComponent<BossHealthBar>();bossBar.ApplyLightLayout();((GameObject)Get(bossBar,"_panel")).SetActive(true);Call(bossBar,"SetHealth",650f,1000f);((TMP_Text)Get(bossBar,"_regenText")).text="剩餘菸源 3 位｜回血 6 HP／秒";
+            var guide=(RectTransform)Get(ui,"_bossGuide");guide.gameObject.SetActive(true);((TMP_Text)Get(ui,"_bossGuideText")).text="先熄滅吸菸者的煙蒂，阻止大煙怪回血\n空中用噴霧；降落後靠近按左鍵攻擊";
+        }
+        finally{invStatic.SetValue(null,previous);phaseStatic.SetValue(null,oldPhase);}
+    }
     private static void CheckWordQte()
     {
         var type=typeof(SmokerNPC);const BindingFlags flags=BindingFlags.NonPublic|BindingFlags.Instance|BindingFlags.Static;
-        var active=type.GetField("_activeQte",flags);var last=type.GetField("_lastWordIndex",flags);
-        var oldActive=active.GetValue(null);var oldLast=last.GetValue(null);var random=UnityEngine.Random.state;
-        var go=new GameObject("WordQteEditorCheck");go.SetActive(false);var npc=go.AddComponent<SmokerNPC>();
-        void Set(string name,object value)=>type.GetField(name,flags).SetValue(npc,value);
-        void Press(UnityEngine.InputSystem.Key key){Set("_qteLastInputFrame",-1);type.GetMethod("RegisterComboKey",flags).Invoke(npc,new object[]{key});}
+        var active=type.GetField("_activeQte",flags);var last=type.GetField("_lastWordIndex",flags);var oldActive=active.GetValue(null);var oldLast=last.GetValue(null);var random=UnityEngine.Random.state;
+        var go=new GameObject("WordQteEditorCheck");go.SetActive(false);var npc=go.AddComponent<SmokerNPC>();var secondGo=new GameObject("SecondNpcQteCheck");secondGo.SetActive(false);var second=secondGo.AddComponent<SmokerNPC>();
+        void Press(SmokerNPC target,char letter){Set(target,"_qteLastInputFrame",-1);if(letter=='E')target.RegisterQtePress();else type.GetMethod("RegisterComboKey",flags).Invoke(target,new object[]{(UnityEngine.InputSystem.Key)Enum.Parse(typeof(UnityEngine.InputSystem.Key),letter.ToString())});}
         try
         {
-            var words=new System.Collections.Generic.HashSet<string>();string previous=null;bool noRepeat=true,valid=true;
-            for(int i=0;i<100;i++){Call(npc,"GenerateRandomCombo");string word=string.Join("",npc.QteComboLabels);words.Add(word);noRepeat&=word!=previous;valid&=word=="CLEAN"||word=="FRESH"||word=="CLEAR"||word=="HEALTH";previous=word;}
-            Check(valid&&words.Count==4&&noRepeat,"四種完整單字均可抽中且不連續重複");
-            Check(npc.QteDuration==12f,"所有單字固定 12 秒，不受舊場景數值影響");
-            Call(npc,"GenerateRandomCombo");active.SetValue(null,npc);Set("_qteStartFrame",-1);Set("_qteTimeRemaining",12f);Set("_qtePresses",0);
-            string selected=string.Join("",npc.QteComboLabels);var key=(UnityEngine.InputSystem.Key)Enum.Parse(typeof(UnityEngine.InputSystem.Key),selected[0].ToString());Press(key);
-            Check(npc.QtePresses==1&&SmokerNPC.ActiveQte==npc,"按對第一個字母僅推進一格，尚未完成");
-            Press(UnityEngine.InputSystem.Key.Z);Check(npc.QtePresses==1&&npc.QteTimeRemaining==12f,"按錯保留字母進度與剩餘時間");
-            for(int i=1;i<selected.Length;i++)Press((UnityEngine.InputSystem.Key)Enum.Parse(typeof(UnityEngine.InputSystem.Key),selected[i].ToString()));
-            Check(SmokerNPC.ActiveQte==null&&npc.IsSnuffed,"完整依序拼字才熄滅煙蒂");
-            Check(npc.InteractPrompt=="按「E」熄菸","靠近 NPC 提示為按「E」熄菸");
+            var words=new System.Collections.Generic.HashSet<string>();string previous=null;bool noRepeat=true;
+            for(int i=0;i<100;i++){Call(npc,"GenerateRandomCombo");string word=string.Join("",npc.QteComboLabels);words.Add(word);noRepeat&=word!=previous;previous=word;}
+            Check(words.SetEquals(new[]{"CLEAN","FRESH","CLEAR","HEALTH"})&&noRepeat,"四種單字均可抽中且不連續重複");
+            foreach(string desired in new[]{"CLEAN","FRESH","CLEAR","HEALTH"})
+            {
+                for(int i=0;i<100;i++){Call(npc,"BeginWordQte");if(string.Join("",npc.QteComboLabels)==desired)break;}
+                Set(npc,"_isSnuffed",false);Set(npc,"_isSmoking",true);Set(npc,"_qteStartFrame",-1);
+                bool exact=string.Join("",npc.QteComboLabels)==desired&&npc.QteDuration==12f&&npc.QteTimeRemaining==12f&&npc.QtePresses==0;
+                for(int i=0;i<desired.Length-1;i++){Press(npc,desired[i]);exact&=npc.QtePresses==i+1&&!npc.IsSnuffed&&SmokerNPC.ActiveQte==npc;}
+                int progress=npc.QtePresses;Press(npc,'Z');exact&=npc.QtePresses==progress;
+                Press(npc,desired[desired.Length-1]);exact&=npc.IsSnuffed&&SmokerNPC.ActiveQte==null;
+                Check(exact,desired+" 必須按完全部 "+desired.Length+" 字母才成功，按錯不歸零，限時 12 秒");
+            }
+            Set(npc,"_isSnuffed",false);Call(npc,"BeginWordQte");Set(npc,"_qteStartFrame",-1);Press(npc,string.Join("",npc.QteComboLabels)[0]);
+            Call(second,"GenerateRandomCombo");Set(second,"_qteStartFrame",-1);Set(second,"_qteTimeRemaining",12f);Press(second,string.Join("",second.QteComboLabels)[0]);
+            Check(npc.QtePresses==1&&second.QtePresses==0,"操作第一位 NPC 不會推進第二位的 QTE");
+            Call(npc,"EndQte",false,"編輯模式驗證取消");Call(second,"BeginWordQte");Set(second,"_qteStartFrame",-1);string other=string.Join("",second.QteComboLabels);bool fresh=second.QtePresses==0&&second.QteTimeRemaining==12f;
+            foreach(char letter in other)Press(second,letter);
+            Check(fresh&&second.IsSnuffed&&!npc.IsSnuffed,"第二位獨立從 0 字母與 12 秒開始，只熄滅自己的煙蒂");
         }
-        finally{active.SetValue(null,oldActive);last.SetValue(null,oldLast);UnityEngine.Random.state=random;UnityEngine.Object.DestroyImmediate(go);}
+        finally{active.SetValue(null,oldActive);last.SetValue(null,oldLast);UnityEngine.Random.state=random;UnityEngine.Object.DestroyImmediate(go);UnityEngine.Object.DestroyImmediate(secondGo);}
     }
     private static void CheckPaint(ColoringMiniGame game)
     {

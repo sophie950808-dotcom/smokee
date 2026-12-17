@@ -57,6 +57,7 @@ public sealed class InventoryUI : MonoBehaviour
 
     private void OnEnable()
     {
+        ApplyUnifiedLayout();
         if (_inventory) _inventory.OnInventoryChanged += Refresh;
         Refresh();
     }
@@ -70,6 +71,23 @@ public sealed class InventoryUI : MonoBehaviour
         UpdateSelectedName();
     }
 
+    /// <summary>與 Boss 道具欄共用方格、圖示與數量尺寸；不變更背包資料。</summary>
+    public void ApplyUnifiedLayout()
+    {
+        _selectedColor=UArtTheme.InventoryTint(UArtTheme.Orange);_normalColor=UArtTheme.InventoryTint(UArtTheme.Paper);
+        if(_slots==null)return;
+        for(int i=0;i<_slots.Length;i++)
+        {
+            var slot=_slots[i];if(slot==null||!slot.Background)continue;
+            var r=slot.Background.rectTransform;var bar=r.parent as RectTransform;if(bar&&bar!=transform)UArtTheme.InventoryBar(bar);
+            r.anchorMin=r.anchorMax=r.pivot=new Vector2(.5f,.5f);r.anchoredPosition=new Vector2((i-1)*UArtTheme.InventorySlotSpacing,0);
+            UArtTheme.InventorySlot(slot.Background,slot.Icon,slot.Count);
+        }
+        // 格子中心位於底端 98，圖示與數量各自保留空間。
+        if(_slots.Length>0&&_slots[0]?.Background){var bar=_slots[0].Background.transform.parent as RectTransform;if(bar)bar.pivot=new Vector2(.5f,.5f);if(bar)bar.anchoredPosition=new Vector2(0,84);}
+        if(_selectedName){var r=_selectedName.rectTransform;r.anchorMin=r.anchorMax=new Vector2(.5f,0);r.pivot=new Vector2(.5f,0);r.anchoredPosition=new Vector2(0,164);r.sizeDelta=new Vector2(650,56);_selectedName.fontSize=28;_selectedName.alignment=TextAlignmentOptions.Center;}
+        if(_cooldownFill){var r=_cooldownFill.rectTransform;r.anchorMin=r.anchorMax=r.pivot=new Vector2(.5f,.5f);r.sizeDelta=new Vector2(76,76);r.anchoredPosition=new Vector2(0,14);_cooldownFill.color=new Color(0,0,0,.35f);_cooldownFill.type=Image.Type.Filled;_cooldownFill.fillMethod=Image.FillMethod.Vertical;_cooldownFill.fillOrigin=0;if(_slots.Length>2&&_slots[2]?.Data)_cooldownFill.sprite=_slots[2].Data.Icon;}
+    }
     private void Refresh()
     {
         if (!_inventory || _slots == null) return;
@@ -91,7 +109,7 @@ public sealed class InventoryUI : MonoBehaviour
                 Color baseColor = slot.Data.Icon ? Color.white : slot.PlaceholderColor;
                 slot.Icon.color = available ? baseColor : new Color(baseColor.r * 0.4f, baseColor.g * 0.4f, baseColor.b * 0.4f, baseColor.a);
             }
-            if (slot.Background) slot.Background.color = chosen ? _selectedColor : _normalColor;
+            if (slot.Background){slot.Background.color = chosen ? _selectedColor : _normalColor;slot.Background.rectTransform.localScale=Vector3.one*(chosen?1.05f:1f);}
             if (chosen) selected = slot.Data;
         }
         if (_description) _description.text = selected ? selected.InfoText : "背包目前沒有道具";

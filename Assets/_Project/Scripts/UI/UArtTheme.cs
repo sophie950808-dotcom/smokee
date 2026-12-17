@@ -33,14 +33,37 @@ public static class UArtTheme
         foreach(TMP_Text text in root.GetComponentsInChildren<TMP_Text>(true))StyleText(text);
         foreach(Text text in root.GetComponentsInChildren<Text>(true)){text.color=Ink;if(CubicFontThemeRuntime.Theme)text.font=CubicFontThemeRuntime.Theme.LegacyFont;}
     }
+    public const float InventorySlotSize=120f, InventorySlotSpacing=140f;
+    /// <summary>格子底色保留透明度，圖示與文字不跟著變透明。</summary>
+    public static Color InventoryTint(Color color){color.a=.62f;return color;}
+    /// <summary>各階段共用的方形道具格、等比例圖示與右下數量文字。</summary>
+    public static void InventorySlot(Image frame,Image icon,TMP_Text count)
+    {
+        if(frame){frame.rectTransform.sizeDelta=new Vector2(InventorySlotSize,InventorySlotSize);frame.sprite=Art("panel");frame.type=Image.Type.Sliced;frame.raycastTarget=false;frame.color=InventoryTint(frame.color);}
+        if(icon){var r=icon.rectTransform;r.anchorMin=r.anchorMax=r.pivot=new Vector2(.5f,.5f);r.sizeDelta=new Vector2(76,76);r.anchoredPosition=new Vector2(0,14);icon.preserveAspect=true;icon.raycastTarget=false;}
+        InventoryCount(count);
+    }
+    private static void InventoryCount(TMP_Text count)
+    {
+        if(!count)return;var r=count.rectTransform;r.anchorMin=r.anchorMax=r.pivot=new Vector2(.5f,.5f);r.sizeDelta=new Vector2(58,28);r.anchoredPosition=new Vector2(9,-31);count.font=CubicFontThemeRuntime.Resolve(count.font);count.fontSize=26;count.enableAutoSizing=true;count.fontSizeMax=26;count.fontSizeMin=24;count.fontStyle=FontStyles.Bold;count.alignment=TextAlignmentOptions.Right;count.textWrappingMode=TextWrappingModes.NoWrap;count.color=Ink;count.margin=Vector4.zero;count.raycastTarget=false;
+    }
+    /// <summary>共用背包底部位置，保留畫面下緣安全距離。</summary>
+    public static void InventoryBar(RectTransform bar)
+    {
+        bar.anchorMin=bar.anchorMax=new Vector2(.5f,0);bar.pivot=new Vector2(.5f,0);bar.sizeDelta=new Vector2(InventorySlotSpacing*2+InventorySlotSize,InventorySlotSize);bar.anchoredPosition=new Vector2(0,24);
+    }
     private static void StyleImage(Image i)
     {
+        var ownerCanvas=i.GetComponentInParent<Canvas>(true);
+        if(ownerCanvas&&ownerCanvas.name=="B16_BossBriefingCanvas")
+        {if(i.name=="Backdrop"){i.sprite=null;i.color=new Color(0,0,0,.12f);return;}if(i.name=="BriefingCard"){i.sprite=Art("flat-panel");i.type=Image.Type.Sliced;i.color=new Color(1,1,1,.86f);return;}}
+        if(i.GetComponentInParent<BossHealthBar>(true)){if(i.name=="Panel")i.enabled=false;return;}
         if(i.GetComponentInParent<QteBarUI>(true)&&!i.name.StartsWith("ComboTile_")){i.enabled=false;return;}
         if((Under<WordRebuildMiniGame>(i)||Under<AlbumFlipMiniGame>(i))&&i.rectTransform.rect.width>=1800){i.sprite=null;i.color=Color.clear;return;}
         if(i.name=="PausePanel"&&i.GetComponentInParent<PauseMenuUI>(true)){i.sprite=Art("flat-panel");i.type=Image.Type.Sliced;i.color=new Color(1,1,1,.86f);return;}
         if(i.GetComponentInParent<PauseMenuUI>(true)&&i.name=="UArtReadingSurface"){i.gameObject.SetActive(false);return;}
         if(i.GetComponentInParent<AmbientDialogueBubble>(true)&&(i.name=="Panel"||i.name=="Tail")){i.color=new Color(1,1,1,.58f);return;}
-        if(i.GetComponentInParent<HotbarUI>(true)&&i.name.StartsWith("Slot")){i.sprite=Art("flat-panel");i.type=Image.Type.Sliced;return;}
+        if((i.GetComponentInParent<HotbarUI>(true)||i.GetComponentInParent<InventoryUI>(true))&&i.name.StartsWith("Slot")){i.sprite=Art("panel");i.type=Image.Type.Sliced;i.color=InventoryTint(i.color);return;}
         if(i.GetComponentInParent<HotbarUI>(true)&&i.name=="BossGuideBanner"){i.enabled=false;return;}
         if(i.name.StartsWith("UArtHUD"))return;
         if(i.rectTransform.rect.width>=1800&&i.rectTransform.rect.height>=1000&&(i.GetComponentInParent<HUD>(true)||i.GetComponentInParent<DialogueUI>(true)))
@@ -108,6 +131,10 @@ public static class UArtTheme
     public static void StyleText(TMP_Text t)
     {
         if(!t||t.name.StartsWith("UArt"))return;
+        var briefing=t.GetComponentInParent<Canvas>(true);if(briefing&&briefing.name=="B16_BossBriefingCanvas"){t.font=CubicFontThemeRuntime.Resolve(t.font);return;}
+        if(t.GetComponentInParent<BossHealthBar>(true)){t.font=CubicFontThemeRuntime.Resolve(t.font);if(t.name!="UArtBossHealthValue")Plain(t);return;}
+        if(t.name=="SelectedName"&&(t.GetComponentInParent<InventoryUI>(true)||Under<HotbarUI>(t))){t.font=CubicFontThemeRuntime.Resolve(t.font);t.fontSize=28;t.enableAutoSizing=false;Plain(t);return;}
+        if(t.name=="Count"&&(t.GetComponentInParent<InventoryUI>(true)||Under<HotbarUI>(t))){InventoryCount(t);return;}
         t.font=CubicFontThemeRuntime.Resolve(t.font);if(!Under<CreditUI>(t))t.fontStyle=FontStyles.Normal;
         var r=t.rectTransform;bool bubble=Under<AmbientDialogueBubble>(t), floating=Under<CombatTextUI>(t);
         if(Under<CreditUI>(t)||Under<HealthInfoUI>(t))return;
