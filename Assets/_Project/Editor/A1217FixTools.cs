@@ -36,6 +36,34 @@ public static partial class NpcAnimationTools
         ("NPC_Grandpa", "阿公"),
     };
 
+    [MenuItem("Tools/Smokee/A - 12-17 第二批：故事三台詞拿掉「騎樓」")]
+    private static void RemoveArcadeWord()
+    {
+        const string path = "Assets/_Project/ScriptableObjects/Story3_GrandmaAndGrandpa.asset";
+        ScriptableObject data = AssetDatabase.LoadAssetAtPath<ScriptableObject>(path);
+        if (data == null)
+        {
+            Debug.LogError("[12-17] 找不到 " + path);
+            return;
+        }
+        SerializedObject so = new SerializedObject(data);
+        int changed = 0;
+        SerializedProperty it = so.GetIterator();
+        while (it.Next(true))
+        {
+            if (it.propertyType == SerializedPropertyType.String && it.stringValue.Contains("騎樓"))
+            {
+                // 「坐在騎樓一邊…」→「坐著一邊…」；其他地方直接拿掉兩個字
+                it.stringValue = it.stringValue.Replace("坐在騎樓", "坐著").Replace("騎樓", "");
+                changed++;
+            }
+        }
+        so.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(data);
+        AssetDatabase.SaveAssets();
+        Debug.Log("[12-17] 故事三拿掉「騎樓」：改了 " + changed + " 句。");
+    }
+
     [MenuItem("Tools/Smokee/A - 12-17 一鍵設定（講話動畫、老奶奶走路、故事二縮短）")]
     public static void Run1217Setup()
     {

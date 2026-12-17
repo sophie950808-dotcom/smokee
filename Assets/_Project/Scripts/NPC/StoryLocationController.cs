@@ -690,6 +690,35 @@ public class StoryLocationController : MonoBehaviour, IInteractable
     private string HelperLabel => storyIndex == 1 ? "小男孩" : (storyIndex == 2 ? "女孩" : "老奶奶");
     private string ItemName => storyIndex == 1 ? "尼古丁貼片" : (storyIndex == 2 ? "尼古丁口嚼錠" : "家傳藏寶圖");
 
+    // 【A 新增，2026-12-17】故事進行中（玩家在這個地點、範圍鎖住時）路人不能走進來
+    private static readonly List<StoryLocationController> AllLocations = new List<StoryLocationController>();
+    private void OnEnable() { if (!AllLocations.Contains(this)) AllLocations.Add(this); }
+    private void OnDisable() { AllLocations.Remove(this); }
+
+    /// <summary>【A 新增】位置是否在「正在進行中的故事地點」範圍內（多算 margin 公尺）。路人用來避開。</summary>
+    public static bool IsInsideActiveStoryArea(Vector3 position, float margin = 1.5f)
+    {
+        foreach (StoryLocationController loc in AllLocations)
+        {
+            if (loc == null || !loc.isConfining) continue;
+            if (loc.eventArea != null)
+            {
+                Vector3 local = loc.eventArea.InverseTransformPoint(position);
+                Vector3 s = loc.eventArea.lossyScale;
+                float mx = 0.5f + margin / Mathf.Max(0.01f, Mathf.Abs(s.x));
+                float mz = 0.5f + margin / Mathf.Max(0.01f, Mathf.Abs(s.z));
+                if (Mathf.Abs(local.x) <= mx && Mathf.Abs(local.z) <= mz) return true;
+            }
+            else
+            {
+                Vector3 offset = position - loc.centerPoint;
+                offset.y = 0f;
+                if (offset.magnitude <= loc.maxAllowedRadius + margin) return true;
+            }
+        }
+        return false;
+    }
+
     private void Start()
     {
         mainCamera = Camera.main;

@@ -244,7 +244,7 @@ MonoBehaviour:
     InlineDialogue: []
     Narration: {fileID: 0}
     InlineNarrationLines:
-    - "\u963F\u516C\u6B63\u5750\u5728\u9A0E\u6A13\u4E00\u908A\u62BD\u83F8\uFF0C\u4E00\u908A\u770B
+    - "\u963F\u516C\u6B63\u5750\u8457\u4E00\u908A\u62BD\u83F8\uFF0C\u4E00\u908A\u770B
       AI \u77ED\u5287\u3002"
     Prompt: 
     Options: []

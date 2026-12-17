@@ -209,6 +209,7 @@ public class BossIntroDirector : MonoBehaviour
         // 第 1 段（0 ~ 1.3s）：正面特寫吸菸室濃煙爆發＋震動
         SpawnSmokingRoomBurst(srPos + Vector3.up * 2.0f);
         CameraShake.EnsureOnMainCamera()?.Shake(0.65f, 0.24f);
+        UStageAudio.Cue("knockdown", .45f); // 【A 新增，2026-12-17】濃煙爆發前的悶響
 
         float t = 0f;
         while (t < 1.3f)
@@ -330,6 +331,9 @@ public class BossIntroDirector : MonoBehaviour
         }
 
         SnapActorsToEndPositions();
+        // 【A 新增，2026-12-17】BOSS 落地：重擊聲＋鏡頭震動
+        UStageAudio.Cue("knockdown", .8f);
+        CameraShake.EnsureOnMainCamera()?.Shake(0.5f, 0.2f);
 
         // 第 4 段：鏡頭切回玩家視角，跳出關卡介紹頁面，等玩家按下「開始挑戰」
         if (player != null) player.SetCameraOverride(null);
