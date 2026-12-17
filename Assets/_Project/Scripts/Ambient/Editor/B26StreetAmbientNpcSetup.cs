@@ -264,6 +264,203 @@ public static class B26StreetAmbientNpcSetup
         EditorUtility.DisplayDialog("自動生成路人替換完成", msg, "太棒了");
     }
 
+    [MenuItem("Smokee/B - 街道與環境 NPC/B26：一鍵拉開路上 NPC 站位（彼此間隔 12m+、避開故事區）")]
+    public static void SpreadOutStreetNpcsMenu()
+    {
+        GameObject root = FindSceneObjectIncludingInactive("AmbientNPCs_B26");
+        if (root == null)
+        {
+            EditorUtility.DisplayDialog("找不到 AmbientNPCs_B26", "請先確認目前開啟的是 GameScene 且場景內有 AmbientNPCs_B26。", "知道了");
+            return;
+        }
+
+        GameObject smokingRoom = FindSceneObjectIncludingInactive("SmokingRoom");
+        float baseY = smokingRoom != null ? smokingRoom.transform.position.y : 0.35f;
+
+        // 10 組橫跨整條街（包含馬路中央與南北兩側）、彼此間隔 12.5～15 公尺的均勻站位
+        var slots = new System.Collections.Generic.Dictionary<string, (Vector3 pos, float yaw)>
+        {
+            ["Ambient_Hint_1_Entrance"] = (new Vector3(10f, baseY, -5.5f), 170f),
+            ["Ambient_Smoker_1"]        = (new Vector3(16f, baseY,  5.5f), 180f),
+            ["Ambient_Passerby_1"]      = (new Vector3(28f, baseY, -0.5f),  20f),
+            ["Ambient_Smoker_2"]        = (new Vector3(40f, baseY, -6.0f),   0f),
+            ["Ambient_Smoker_3"]        = (new Vector3(48f, baseY,  6.2f), 175f),
+            ["Ambient_Quitter_1"]       = (new Vector3(60f, baseY, -0.8f), -15f),
+            ["Ambient_Hint_2_Chest"]    = (new Vector3(72f, baseY, -6.5f),  10f),
+            ["Ambient_Passerby_2"]      = (new Vector3(78f, baseY,  6.0f), 195f),
+            ["Ambient_Smoker_4"]        = (new Vector3(90f, baseY, -1.0f), 160f),
+            ["Ambient_Quitter_2"]       = (new Vector3(102f, baseY, 5.5f), 200f),
+        };
+
+        StoryLocationController[] storyLocs = Object.FindObjectsByType<StoryLocationController>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+
+        int moved = 0;
+        foreach (Transform child in root.transform)
+        {
+            if (child == null) continue;
+            if (!slots.TryGetValue(child.name, out var slot)) continue;
+
+            Vector3 pos = slot.pos;
+            // 若該位置剛好落在任一個小故事場景範圍內，自動往馬路中央微調直到完全在故事區外
+            for (int tries = 0; tries < 8 && IsInsideAnyStoryEditor(pos, storyLocs, 2.5f); tries++)
+            {
+                pos.z = Mathf.MoveTowards(pos.z, 0f, 2.0f);
+            }
+
+            // 貼齊地面（避開屋頂或樹頂）
+            if (Physics.Raycast(pos + Vector3.up * 3f, Vector3.down, out RaycastHit hit, 10f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (Mathf.Abs(hit.point.y - baseY) < 1.2f) pos.y = hit.point.y;
+            }
+
+            Undo.RecordObject(child, "Spread Out Street NPC");
+            child.position = pos;
+            child.rotation = Quaternion.Euler(0f, slot.yaw, 0f);
+            EditorUtility.SetDirty(child);
+            moved++;
+        }
+
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        string msg =
+            $"✔ 已把 {moved} 位街道環境 NPC 均勻拉開到整條街（包含馬路中央與兩側人行道，彼此間隔 12.5～15 公尺）！\n\n" +
+            "• 每個站位都已自動避開所有小故事場景。\n" +
+            "• 遊戲執行時，所有一般與隨機 NPC 也都會維持 2.5～4 公尺間距，且禁止走進任何小故事場景。\n\n" +
+            "記得按 Ctrl + S 儲存 GameScene 喔！";
+        Debug.Log("[B26] " + msg);
+        EditorUtility.DisplayDialog("路上 NPC 站位拉開完成", msg, "太棒了");
+    }
+
+    private static bool IsInsideAnyStoryEditor(Vector3 position, StoryLocationController[] locs, float margin)
+    {
+        if (locs == null) return false;
+        for (int i = 0; i < locs.Length; i++)
+        {
+            StoryLocationController loc = locs[i];
+            if (loc == null) continue;
+            if (loc.eventArea != null)
+            {
+                Vector3 local = loc.eventArea.InverseTransformPoint(position);
+                Vector3 s = loc.eventArea.lossyScale;
+                float mx = 0.5f + margin / Mathf.Max(0.01f, Mathf.Abs(s.x));
+                float mz = 0.5f + margin / Mathf.Max(0.01f, Mathf.Abs(s.z));
+                if (Mathf.Abs(local.x) <= mx && Mathf.Abs(local.z) <= mz) return true;
+            }
+            else
+            {
+                Vector3 offset = position - loc.transform.position;
+                offset.y = 0f;
+                if (offset.magnitude <= loc.maxAllowedRadius + margin) return true;
+            }
+        }
+        return false;
+    }
+
+    [MenuItem("Smokee/B - 街道與環境 NPC/B26：將 9 位隨機路人轉為場景固定站位（可自由手動拉位置）")]
+    public static void ConvertRandomPedestriansToFixedMenu()
+    {
+        // 1. 先將原本隨機生成器 AmbientPedestrians 的人數改為 0，避免遊戲開始時多生出隨機路人
+        AmbientPedestrians spawner = Object.FindFirstObjectByType<AmbientPedestrians>(FindObjectsInactive.Include);
+        if (spawner != null)
+        {
+            SerializedObject so = new SerializedObject(spawner);
+            SerializedProperty countProp = so.FindProperty("_count");
+            if (countProp != null)
+            {
+                countProp.intValue = 0;
+                so.ApplyModifiedProperties();
+                EditorUtility.SetDirty(spawner);
+            }
+        }
+
+        // 2. 移除舊的 FixedPedestrians_B26 避免重複（完全不動 AmbientNPCs_B26 你原本調好的位置！）
+        GameObject oldFixed = FindSceneObjectIncludingInactive("FixedPedestrians_B26");
+        if (oldFixed != null) Undo.DestroyObjectImmediate(oldFixed);
+
+        GameObject root = new GameObject("FixedPedestrians_B26");
+        Undo.RegisterCreatedObjectUndo(root, "Create FixedPedestrians_B26");
+
+        GameObject smokingRoom = FindSceneObjectIncludingInactive("SmokingRoom");
+        float baseY = smokingRoom != null ? smokingRoom.transform.position.y : 0.35f;
+        StoryLocationController[] storyLocs = Object.FindObjectsByType<StoryLocationController>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+
+        // 預設先沿主街整齊排開，之後你在 Scene 視窗隨時都能單獨拖拉每一隻的位置！
+        Vector3[] defaultPositions =
+        {
+            new Vector3(14f,  baseY,  2.5f),
+            new Vector3(24f,  baseY, -3.5f),
+            new Vector3(34f,  baseY,  3.2f),
+            new Vector3(44f,  baseY, -2.5f),
+            new Vector3(54f,  baseY,  3.5f),
+            new Vector3(64f,  baseY, -3.2f),
+            new Vector3(74f,  baseY,  2.8f),
+            new Vector3(84f,  baseY, -3.0f),
+            new Vector3(94f,  baseY,  2.5f),
+        };
+
+        AmbientNpcType[] typeCycle =
+        {
+            AmbientNpcType.Passerby,
+            AmbientNpcType.Quitter,
+            AmbientNpcType.Hint,
+            AmbientNpcType.Passerby
+        };
+
+        const string passerbyFolder = "Assets/_Project/Prefabs/Characters/Passersby";
+        int created = 0;
+
+        for (int i = 0; i < 9; i++)
+        {
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{passerbyFolder}/CharacterVisual_Passerby{i + 1:00}.prefab");
+            if (prefab == null)
+            {
+                prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{HodaartPrefabFolder}/Character {i + 1:00}.prefab");
+            }
+
+            GameObject npcGo = prefab != null
+                ? (GameObject)PrefabUtility.InstantiatePrefab(prefab, root.transform)
+                : GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            if (prefab == null) npcGo.transform.SetParent(root.transform, false);
+
+            npcGo.name = $"FixedPedestrian_{i + 1:00}";
+
+            Vector3 pos = defaultPositions[i];
+            for (int tries = 0; tries < 8 && IsInsideAnyStoryEditor(pos, storyLocs, 2.5f); tries++)
+            {
+                pos.z = Mathf.MoveTowards(pos.z, 0f, 2.0f);
+            }
+            if (Physics.Raycast(pos + Vector3.up * 3f, Vector3.down, out RaycastHit hit, 10f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (Mathf.Abs(hit.point.y - baseY) < 1.2f) pos.y = hit.point.y;
+            }
+
+            npcGo.transform.position = pos;
+            npcGo.transform.rotation = Quaternion.Euler(0f, (i % 2 == 0) ? 180f : 0f, 0f);
+
+            AmbientDialogue dlg = npcGo.GetComponent<AmbientDialogue>();
+            if (dlg == null) dlg = npcGo.AddComponent<AmbientDialogue>();
+            dlg.NpcType = typeCycle[i % typeCycle.Length];
+            dlg.BubbleOffset = new Vector3(0f, 2.2f, 0f);
+
+            AmbientNpcWanderAndIdle mover = npcGo.GetComponent<AmbientNpcWanderAndIdle>();
+            if (mover == null) mover = npcGo.AddComponent<AmbientNpcWanderAndIdle>();
+            mover.canWander = true;
+            mover.roamWholeStreet = false;
+            mover.wanderRadius = 2.5f;
+            mover.EnsureSolidPhysics();
+
+            created++;
+        }
+
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        string msg =
+            $"✔ 已將原本的隨機路人關閉（AmbientPedestrians 數量改為 0），並在場景建立 {created} 位固定站位路人（打包在 FixedPedestrians_B26 底下）！\n\n" +
+            "• 每一隻你現在都能在 Hierarchy 點開 FixedPedestrians_B26，用 W 鍵直接拉到你要的位置。\n" +
+            "• 遊戲時他們會在你拉好的站點附近 2.5 公尺內自然散步、出現對話氣泡，且禁止走進小故事場景。\n" +
+            "• 完全保留你原本手動拉好的 AmbientNPCs_B26 位置！\n\n記得按 Ctrl + S 儲存 GameScene 喔！";
+        Debug.Log("[B26] " + msg);
+        EditorUtility.DisplayDialog("隨機路人已轉為固定站位", msg, "太棒了");
+    }
+
     private static bool WireAmbientPedestriansVisualsInternal(out int wiredCount)
     {
         wiredCount = 0;

@@ -282,8 +282,8 @@ public class AmbientPedestrians : MonoBehaviour
         }
         Vector3 dir = to.normalized;
 
-        // 2026-12-17：下一步會走進故事進行中的地點 → 這段路結束，換目的地（已經在裡面的可以往外走）
-        if (StoryLocationController.IsInsideActiveStoryArea(feet + dir * 0.6f) && !StoryLocationController.IsInsideActiveStoryArea(feet))
+        // 任何小故事場景都禁止隨機路人進入（已經在裡面的可以往外走）
+        if (StoryLocationController.IsInsideAnyStoryArea(feet + dir * 0.7f, 1.8f) && !StoryLocationController.IsInsideAnyStoryArea(feet, 1.8f))
         {
             FinishLeg(w);
             return false;
@@ -377,9 +377,25 @@ public class AmbientPedestrians : MonoBehaviour
             {
                 continue;
             }
-            if (StoryLocationController.IsInsideActiveStoryArea(ground))
+            if (StoryLocationController.IsInsideAnyStoryArea(ground, 2.0f))
             {
-                continue; // 2026-12-17：故事進行中的地點不能當目的地
+                continue; // 不可生成或走到任何小故事場景裡面
+            }
+            bool tooCloseToOther = false;
+            for (int j = 0; j < _walkers.Count; j++)
+            {
+                if (_walkers[j].Body == null) continue;
+                Vector3 diff = _walkers[j].Body.position - ground;
+                diff.y = 0f;
+                if (diff.sqrMagnitude < 16f) // 至少間隔 4 公尺，避免路人擠在一起
+                {
+                    tooCloseToOther = true;
+                    break;
+                }
+            }
+            if (tooCloseToOther)
+            {
+                continue;
             }
             point = ground;
             return true;

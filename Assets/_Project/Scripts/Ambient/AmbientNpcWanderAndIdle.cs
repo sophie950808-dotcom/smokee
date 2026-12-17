@@ -285,7 +285,7 @@ public class AmbientNpcWanderAndIdle : MonoBehaviour
                     Vector3 dir = point - transform.position;
                     dir.y = 0f;
                     if (dir.magnitude < 1.5f) continue;
-                    if (StoryLocationController.IsInsideActiveStoryArea(point)) continue; // 【A 修改，2026-12-17】
+                    if (StoryLocationController.IsInsideAnyStoryArea(point, 2.0f)) continue;
                     if (IsPathBlocked(dir.normalized, 1.2f)) continue;
                     _targetPos = point;
                     _isWalking = true;
@@ -305,6 +305,7 @@ public class AmbientNpcWanderAndIdle : MonoBehaviour
             Vector3 dir = candidate - transform.position;
             dir.y = 0f;
             if (dir.magnitude < 0.75f) continue;
+            if (StoryLocationController.IsInsideAnyStoryArea(candidate, 2.0f)) continue;
 
             if (!IsPathBlocked(dir.normalized, dir.magnitude + 0.35f))
             {
@@ -331,16 +332,25 @@ public class AmbientNpcWanderAndIdle : MonoBehaviour
             return true;
         }
 
-        // 個人防穿模空間檢查：偵測前方 0.9 公尺內是否有其他 NPC 或玩家，避免 NPC 彼此穿模
-        Collider[] nearby = Physics.OverlapSphere(origin + dir * 0.45f, 0.48f, ~0, QueryTriggerInteraction.Ignore);
+        // 個人防穿模與間距檢查：其他 NPC 維持 2.5 公尺安全間距避免擠成一團，玩家維持 0.9 公尺防穿模
+        Collider[] nearby = Physics.OverlapSphere(origin + dir * 1.15f, 1.45f, ~0, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < nearby.Length; i++)
         {
             Transform nt = nearby[i].transform;
             if (nt == transform || nt.IsChildOf(transform)) continue;
-            if (nt.GetComponentInParent<AmbientNpcWanderAndIdle>() != null
+
+            bool isPlayer = nt.GetComponentInParent<PlayerController>() != null;
+            bool isOtherNpc = nt.GetComponentInParent<AmbientNpcWanderAndIdle>() != null
                 || nt.GetComponentInParent<SmokerWalkToRoomAgent>() != null
                 || nt.GetComponentInParent<SmokerNPC>() != null
-                || nt.GetComponentInParent<PlayerController>() != null)
+                || (nt.parent != null && nt.parent.GetComponent<AmbientPedestrians>() != null);
+
+            if (!isPlayer && !isOtherNpc) continue;
+
+            Vector3 toOther = nt.position - transform.position;
+            toOther.y = 0f;
+            float limit = isPlayer ? 0.95f : 2.5f;
+            if (toOther.magnitude < limit && Vector3.Dot(toOther.normalized, dir) > -0.1f)
             {
                 return true;
             }
@@ -366,9 +376,9 @@ public class AmbientNpcWanderAndIdle : MonoBehaviour
 
         Vector3 dir = to.normalized;
         // 前方臨時遇障礙（牆、車、長椅、玩家或其他路人）就立刻停下防穿模
-        // 【A 修改，2026-12-17】故事進行中的地點也當成障礙，路人不會走進去
-        bool enteringStory = StoryLocationController.IsInsideActiveStoryArea(transform.position + dir * 0.6f)
-            && !StoryLocationController.IsInsideActiveStoryArea(transform.position);
+        // 任何小故事場景（無論是否進行中）都禁止一般／隨機 NPC 進入
+        bool enteringStory = StoryLocationController.IsInsideAnyStoryArea(transform.position + dir * 0.7f, 1.8f)
+            && !StoryLocationController.IsInsideAnyStoryArea(transform.position, 1.8f);
         if (enteringStory || IsPathBlocked(dir, 0.9f))
         {
             _isWalking = false;

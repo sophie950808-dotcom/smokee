@@ -155,6 +155,24 @@ public sealed class HotbarUI : MonoBehaviour
     private void Update()
     {
         Bind();
+
+        // BOSS 被打倒或進入結局過場時，立刻隱藏道具欄位、上方攻擊提示、操作提示與舊版背包列！
+        bool bossDefeatedOrEnding = (_phase && _phase.CurrentPhase == GamePhase.Ending)
+            || (BossController.Instance != null && BossController.Instance.State == BossState.Defeated);
+        if (bossDefeatedOrEnding)
+        {
+            _visible = false;
+            if (_bar && _bar.gameObject.activeSelf) _bar.gameObject.SetActive(false);
+            if (_bossGuide && _bossGuide.gameObject.activeSelf) _bossGuide.gameObject.SetActive(false);
+            if (_controlTip && _controlTip.gameObject.activeSelf) _controlTip.gameObject.SetActive(false);
+            if (_legacy)
+            {
+                _legacy.alpha = 0f;
+                _legacy.blocksRaycasts = false;
+            }
+            return;
+        }
+
         if(_controlTip){if(_visible&&Time.timeScale>0&&!(_manager&&_manager.IsInterrupted))_tipRemaining=Mathf.Max(0,_tipRemaining-Time.unscaledDeltaTime);_controlTip.gameObject.SetActive(_visible&&_tipRemaining>0);if(_tipRemaining>0)_controlTip.color=new Color(1,1,1,Mathf.Min(1,_tipRemaining));}
         if (!_visible) return;
 
