@@ -193,6 +193,7 @@ public class SmokerNPC : MonoBehaviour, IQteInteractable, IInteractCondition
     {
         _all.Clear();
         _activeQte = null;
+        _lastWordIndex = -1;
         OnSmokingCountChanged = null;
         OnAnySnuffed = null;
         OnQteStarted = null;
@@ -343,6 +344,11 @@ public class SmokerNPC : MonoBehaviour, IQteInteractable, IInteractCondition
             return;
         }
 
+        BeginWordQte();
+    }
+
+    private void BeginWordQte()
+    {
         _activeQte = this;
         _qtePresses = 0;
         _qteStartFrame = Time.frameCount;

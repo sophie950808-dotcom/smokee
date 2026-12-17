@@ -20,12 +20,16 @@ public sealed class HotbarUI : MonoBehaviour
     private Image _cooldown;
     private PhaseManager _phase;
     private GameManager _manager;
-    private CanvasGroup _legacy;
-    private float _legacyAlpha;
-    private bool _legacyBlocks, _legacyInteract, _visible;
+    private sealed class LegacyState{public InventoryUI View;public CanvasGroup Group;public float Alpha;public bool Blocks,Interact;}
+    private readonly System.Collections.Generic.List<LegacyState> _legacyViews=new System.Collections.Generic.List<LegacyState>();
+    private float _nextLegacyScan;
+    private bool _visible;
     private float _slide;
     private float _tipRemaining;
     private TMP_Text _controlTip;
+    private TMP_Text _selectedName;
+    private ItemType? _lastSelected;
+    private float _nameTimer;
 
     /// <summary>場景快捷欄。</summary>
     public static HotbarUI Instance { get; private set; }
@@ -39,11 +43,11 @@ public sealed class HotbarUI : MonoBehaviour
 
         // 1. 下方道具列（僅滾輪切換＋右鍵使用，顯示明顯選中亮框）
         _bar = CUIBuilder.Rect(canvas, "Hotbar", new Vector2(680, 180), new Vector2(0, -650));
-        string[] labels = { "回血 30", "清煙霧區", "遠程攻擊" };
+        UArtTheme.InventoryBar(_bar);_bar.pivot=new Vector2(.5f,.5f);_bar.anchoredPosition=new Vector2(0,-200);
         for (int i = 0; i < 3; i++)
         {
-            float x = (i - 1) * 224f;
-            var border = CUIBuilder.Image(_bar, "SelectBorder" + (i + 1), new Vector2(204, 174), new Vector2(x, 12), new Color(1f, 0.85f, 0.25f, 0f));
+            float x = (i - 1) * UArtTheme.InventorySlotSpacing;
+            var border = CUIBuilder.Image(_bar, "SelectBorder" + (i + 1), new Vector2(120, 120), new Vector2(x, 0), new Color(1f, 0.85f, 0.25f, 0f));
             _selectBorders[i] = border;
 
             var frame = CUIBuilder.Image(border.transform, "Slot" + (i + 1), new Vector2(190, 160), Vector2.zero, UArtTheme.Paper);
@@ -51,15 +55,20 @@ public sealed class HotbarUI : MonoBehaviour
             _icons[i] = CUIBuilder.Image(frame.transform, "Icon", new Vector2(78, 78), new Vector2(0, 10), Color.white);
             _badges[i] = CUIBuilder.Text(frame.transform, "SelectedBadge", new Vector2(80, 30), new Vector2(-48, 64), "", 20, Font);
             _badges[i].color = new Color(1f, 0.9f, 0.35f, 1f);
-            CUIBuilder.Text(frame.transform, "Label", new Vector2(190, 38), new Vector2(0, -42), labels[i], 26, Font);
+
             _counts[i] = CUIBuilder.Text(frame.transform, "Count", new Vector2(48, 34), new Vector2(64, 56), "", 25, Font);
             _cross[i] = CUIBuilder.Text(frame.transform, "Cross", new Vector2(80, 80), new Vector2(0, 14), "×", 56, Font);
             _cross[i].color = new Color(.95f, .35f, .35f, .9f);
+            UArtTheme.InventorySlot(frame,_icons[i],_counts[i]);
+            _badges[i].gameObject.SetActive(false);
         }
 
-        _cooldown = CUIBuilder.Image(_frames[2].transform, "Cooldown", new Vector2(190, 160), Vector2.zero, new Color(0, 0, 0, .58f));
+        _selectedName=CUIBuilder.Text(canvas,"SelectedName",new Vector2(650,56),Vector2.zero,"",28,Font);
+        var nameRect=_selectedName.rectTransform;nameRect.anchorMin=nameRect.anchorMax=new Vector2(.5f,0);nameRect.pivot=new Vector2(.5f,0);nameRect.anchoredPosition=new Vector2(0,164);
+
+        _cooldown = CUIBuilder.Image(_frames[2].transform, "Cooldown", new Vector2(76, 76), new Vector2(0,14), new Color(0, 0, 0, .35f));
         _cooldown.type = Image.Type.Filled;
-        _cooldown.fillMethod = Image.FillMethod.Radial360;
+        _cooldown.fillMethod = Image.FillMethod.Vertical;
         _cooldown.sprite=UArtTheme.Art("ring");
         _cooldown.fillOrigin = 0;
         _cooldown.fillAmount = 0;
@@ -69,20 +78,13 @@ public sealed class HotbarUI : MonoBehaviour
         tipText.color = new Color(0.92f, 0.95f, 1f, 0.92f);
 
         // 2. 上方 BOSS 血條正下方常駐即時戰況指引
-        var guideBg = CUIBuilder.Image(canvas, "BossGuideBanner", new Vector2(960, 82), new Vector2(0, 355), new Color(0.05f, 0.09f, 0.14f, 0.84f));
+        var guideBg = CUIBuilder.Image(canvas, "BossGuideBanner", new Vector2(960, 82), new Vector2(0, 165), new Color(0.05f, 0.09f, 0.14f, 0.84f));
         _bossGuide = guideBg.rectTransform;
         _bossGuideText = CUIBuilder.Text(guideBg.transform, "BossGuideText", new Vector2(920, 74), Vector2.zero, "", 23, Font);
         _bossGuideText.color = new Color(0.98f, 0.96f, 0.85f, 1f);
         _bossGuide.gameObject.SetActive(false);
 
-        if (LegacyView)
-        {
-            _legacy = LegacyView.GetComponent<CanvasGroup>();
-            if (!_legacy) _legacy = LegacyView.gameObject.AddComponent<CanvasGroup>();
-            _legacyAlpha = _legacy.alpha;
-            _legacyBlocks = _legacy.blocksRaycasts;
-            _legacyInteract = _legacy.interactable;
-        }
+        BindLegacyViews(true);
         _bar.gameObject.SetActive(false);
     }
 
@@ -115,36 +117,45 @@ public sealed class HotbarUI : MonoBehaviour
     private void Show()
     {
         _visible = true;_tipRemaining=5f;
+        if(_selectedName)_selectedName.gameObject.SetActive(true);
         _slide = 0;
         _bar.gameObject.SetActive(true);
         if (_bossGuide) _bossGuide.gameObject.SetActive(true);
-        if (_legacy)
-        {
-            _legacy.alpha = 0;
-            _legacy.blocksRaycasts = false;
-            _legacy.interactable = false;
-        }
+        SuppressLegacyViews();
     }
 
     private void Hide()
     {
         _visible = false;
+        if(_selectedName)_selectedName.gameObject.SetActive(false);
+        if(_controlTip)_controlTip.gameObject.SetActive(false);
         if (_bar) _bar.gameObject.SetActive(false);
         if (_bossGuide) _bossGuide.gameObject.SetActive(false);
-        RestoreLegacy();
+        if((_manager&&_manager.State==GameState.Ended)||(_phase&&_phase.CurrentPhase==GamePhase.Ending))SuppressLegacyViews();else RestoreLegacy();
     }
 
     private void Ended(ScoreResult result) { Hide(); }
 
+    private void BindLegacyViews(bool force=false)
+    {
+        if(!force&&Time.unscaledTime<_nextLegacyScan)return;_nextLegacyScan=Time.unscaledTime+.5f;
+        void Add(InventoryUI view)
+        {
+            if(!view||view.gameObject.scene!=gameObject.scene||_legacyViews.Exists(x=>x.View==view))return;
+            var group=view.GetComponent<CanvasGroup>();if(!group)group=view.gameObject.AddComponent<CanvasGroup>();
+            _legacyViews.Add(new LegacyState{View=view,Group=group,Alpha=group.alpha,Blocks=group.blocksRaycasts,Interact=group.interactable});
+        }
+        Add(LegacyView);foreach(var view in FindObjectsByType<InventoryUI>(FindObjectsInactive.Include,FindObjectsSortMode.None))Add(view);
+    }
+    private void SuppressLegacyViews()
+    {
+        BindLegacyViews();foreach(var entry in _legacyViews)if(entry.Group){entry.Group.alpha=0;entry.Group.blocksRaycasts=false;entry.Group.interactable=false;}
+    }
     private void RestoreLegacy()
     {
-        if (_legacy)
-        {
-            _legacy.alpha = _legacyAlpha;
-            _legacy.blocksRaycasts = _legacyBlocks;
-            _legacy.interactable = _legacyInteract;
-        }
+        foreach(var entry in _legacyViews)if(entry.Group){entry.Group.alpha=entry.Alpha;entry.Group.blocksRaycasts=entry.Blocks;entry.Group.interactable=entry.Interact;}
     }
+    private void LateUpdate(){if(_visible)SuppressLegacyViews();}
 
     /// <summary>由動態提示要求格子短暫閃光。</summary>
     public void FlashSlot(int oneBased)
@@ -155,6 +166,8 @@ public sealed class HotbarUI : MonoBehaviour
     private void Update()
     {
         Bind();
+        var activeBoss=BossController.Instance;
+        if(!_visible&&_phase&&_phase.CurrentPhase==GamePhase.Phase3&&activeBoss&&(activeBoss.State==BossState.Ground||activeBoss.State==BossState.Sky||activeBoss.State==BossState.Final))Show();
 
         // BOSS 被打倒或進入結局過場時，立刻隱藏道具欄位、上方攻擊提示、操作提示與舊版背包列！
         bool bossDefeatedOrEnding = (_phase && _phase.CurrentPhase == GamePhase.Ending)
@@ -165,11 +178,8 @@ public sealed class HotbarUI : MonoBehaviour
             if (_bar && _bar.gameObject.activeSelf) _bar.gameObject.SetActive(false);
             if (_bossGuide && _bossGuide.gameObject.activeSelf) _bossGuide.gameObject.SetActive(false);
             if (_controlTip && _controlTip.gameObject.activeSelf) _controlTip.gameObject.SetActive(false);
-            if (_legacy)
-            {
-                _legacy.alpha = 0f;
-                _legacy.blocksRaycasts = false;
-            }
+            if(_selectedName)_selectedName.gameObject.SetActive(false);
+            SuppressLegacyViews();
             return;
         }
 
@@ -177,7 +187,7 @@ public sealed class HotbarUI : MonoBehaviour
         if (!_visible) return;
 
         _slide = Mathf.Min(1, _slide + Time.unscaledDeltaTime * 2.5f);
-        _bar.anchoredPosition = new Vector2(0, Mathf.Lerp(-650, -430, 1 - Mathf.Pow(1 - _slide, 3)));
+        _bar.anchoredPosition = new Vector2(0, Mathf.Lerp(-200, 84, 1 - Mathf.Pow(1 - _slide, 3)));
 
         Inventory inv = Inventory.Instance;
         PlayerEffects effects = inv ? inv.Effects : null;
@@ -199,28 +209,35 @@ public sealed class HotbarUI : MonoBehaviour
                 _icons[i].color = effects && effects.IsItemUsable(types[i]) ? placeholder[i] : placeholder[i] * .5f;
             }
 
-            _cross[i].gameObject.SetActive(count == 0);
-            _counts[i].text = i == 2 && count > 0 ? "∞" : count.ToString();
+            _icons[i].enabled=count>0;
+            _cross[i].gameObject.SetActive(false);
+            _counts[i].text = count>0 && i!=2 ? count.ToString() : "";
             _flash[i] = Mathf.Max(0, _flash[i] - Time.unscaledDeltaTime);
 
             bool glow = count > 0 && ((i == 0 && hp && hp.MaxHp > 0 && hp.CurrentHp / hp.MaxHp < LowHpRatio)
                 || (i == 1 && effects && effects.NearbySmokeZoneCount > 0) || _flash[i] > 0);
-            _frames[i].color = glow
+            _frames[i].color = UArtTheme.InventoryTint(glow
                 ? Color.Lerp(UArtTheme.Paper, UArtTheme.Olive, .5f + .5f * Mathf.Sin(Time.unscaledTime * 6))
                 : isSelected
                     ? UArtTheme.Orange
-                    : UArtTheme.Paper;
+                    : UArtTheme.Paper);
 
             // 明顯選中亮框與微微放大
-            _selectBorders[i].color = isSelected ? UArtTheme.Orange : Color.clear;
-            _selectBorders[i].rectTransform.localScale = isSelected ? Vector3.one * 1.08f : Vector3.one;
+            _selectBorders[i].color = Color.clear;
+            _selectBorders[i].rectTransform.localScale = isSelected ? Vector3.one * 1.05f : Vector3.one;
             _badges[i].text = isSelected ? "▶ 選中" : "";
         }
 
-        _cooldown.fillAmount = effects && effects.SprayCooldown > 0
+        _cooldown.sprite=_icons[2].sprite;
+        bool ownsSpray=inv&&inv.GetCount(ItemType.NicotineSpray)>0;
+        _cooldown.enabled=ownsSpray&&effects&&effects.SprayCooldownRemaining>0;
+        _cooldown.preserveAspect=true;
+        _cooldown.fillAmount = ownsSpray && effects && effects.SprayCooldown > 0
             ? Mathf.Clamp01(effects.SprayCooldownRemaining / effects.SprayCooldown)
             : 0;
 
+        if(selected!=_lastSelected){_lastSelected=selected;var item=System.Array.Find(Items??System.Array.Empty<HealthItemData>(),x=>x&&selected.HasValue&&x.Type==selected.Value);_selectedName.text=item?item.DisplayName:"";_nameTimer=item?2.5f:0;}
+        _nameTimer=Mathf.Max(0,_nameTimer-Time.unscaledDeltaTime);_selectedName.color=new Color(1,1,1,Mathf.Clamp01(_nameTimer/.5f));
         UpdateBossGuide();
     }
 
@@ -229,7 +246,7 @@ public sealed class HotbarUI : MonoBehaviour
         if (!_bossGuide || !_bossGuideText) return;
 
         BossController boss = BossController.Instance;
-        if (!boss || boss.State == BossState.Inactive || boss.State == BossState.Defeated)
+        if (SmokerNPC.ActiveQte != null || !boss || boss.State == BossState.Inactive || boss.State == BossState.Defeated)
         {
             _bossGuide.gameObject.SetActive(false);
             return;

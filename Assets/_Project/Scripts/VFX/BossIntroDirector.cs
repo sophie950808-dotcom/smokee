@@ -426,7 +426,7 @@ public class BossIntroDirector : MonoBehaviour
         GameObject dim = new GameObject("Backdrop");
         dim.transform.SetParent(_introCanvasObj.transform, false);
         Image dimImg = dim.AddComponent<Image>();
-        dimImg.color = new Color(0.04f, 0.06f, 0.09f, 0.68f);
+        dimImg.color = new Color(0.04f, 0.06f, 0.09f, 0.12f);
         RectTransform dimRt = dim.GetComponent<RectTransform>();
         dimRt.anchorMin = Vector2.zero;
         dimRt.anchorMax = Vector2.one;
@@ -437,28 +437,26 @@ public class BossIntroDirector : MonoBehaviour
         GameObject card = new GameObject("BriefingCard");
         card.transform.SetParent(dim.transform, false);
         Image cardImg = card.AddComponent<Image>();
-        cardImg.color = new Color(0.11f, 0.14f, 0.19f, 0.96f);
+        cardImg.color = new Color(1f, 1f, 1f, .86f);
+        cardImg.sprite=UArtTheme.Art("flat-panel");cardImg.type=Image.Type.Sliced;
         RectTransform cardRt = card.GetComponent<RectTransform>();
         cardRt.anchorMin = new Vector2(0.5f, 0.5f);
         cardRt.anchorMax = new Vector2(0.5f, 0.5f);
-        cardRt.sizeDelta = new Vector2(820f, 470f);
+        cardRt.sizeDelta = new Vector2(760f, 400f);
         Outline cardOutline = card.AddComponent<Outline>();
         cardOutline.effectColor = new Color(0.96f, 0.72f, 0.25f, 0.85f);
         cardOutline.effectDistance = new Vector2(3f, -3f);
 
         // 標題
-        CreateText(card.transform, "Title", "【最終決戰：大煙怪 BOSS】", 40, new Color(1f, 0.84f, 0.36f),
-            new Vector2(0f, 155f), new Vector2(740f, 64f), TextAlignmentOptions.Center, font);
+        CreateText(card.transform, "Title", "最終決戰：大煙怪 BOSS", 34, new Color32(184,47,48,255),
+            new Vector2(0f, 135f), new Vector2(690f, 56f), TextAlignmentOptions.Center, font);
 
         // 說明內文
-        string body =
-            "大煙怪衝出吸菸室了！快用蒐集到的道具淨化這座城市：\n\n" +
-            "• <b>阻止回血</b>：先靠近街上 4 位吸菸者按 <b>E</b> 完成熄菸 QTE\n" +
-            "• <b>道具操作</b>：用<b>滑鼠滾輪</b>切換道具、<b>滑鼠右鍵</b>使用（貼片／口嚼錠／噴霧）\n" +
-            "• <b>擊敗 BOSS</b>：BOSS 飛在空中時用<b>噴霧</b>攻擊，降落地面時用<b>左鍵近戰</b>攻擊！";
-
-        CreateText(card.transform, "Body", body, 25, new Color(0.93f, 0.95f, 0.98f),
-            new Vector2(0f, 5f), new Vector2(720f, 220f), TextAlignmentOptions.Left, font);
+        string body = "先熄菸，<b><color=#B82F30>阻止大煙怪回血</color></b>。\n\n" +
+            "靠近吸菸者按「E」，依序拼完整個單字。\n" +
+            "滑鼠滾輪切換道具，滑鼠右鍵使用。\n" +
+            "空中用<b><color=#B82F30>噴霧</color></b>攻擊；降落後靠近按<b>左鍵</b>。";
+        CreateText(card.transform,"Body",body,26,UArtTheme.Ink,new Vector2(0,5),new Vector2(680,190),TextAlignmentOptions.Left,font);
 
         // 「開始挑戰」按鈕
         GameObject btnObj = new GameObject("StartChallengeButton");
@@ -468,8 +466,8 @@ public class BossIntroDirector : MonoBehaviour
         RectTransform btnRt = btnObj.GetComponent<RectTransform>();
         btnRt.anchorMin = new Vector2(0.5f, 0.5f);
         btnRt.anchorMax = new Vector2(0.5f, 0.5f);
-        btnRt.anchoredPosition = new Vector2(0f, -155f);
-        btnRt.sizeDelta = new Vector2(280f, 68f);
+        btnRt.anchoredPosition = new Vector2(0f, -140f);
+        btnRt.sizeDelta = new Vector2(260f, 62f);
 
         Button btn = btnObj.AddComponent<Button>();
         ColorBlock cb = btn.colors;
@@ -489,7 +487,7 @@ public class BossIntroDirector : MonoBehaviour
         GameObject go = new GameObject(name);
         go.transform.SetParent(parent, false);
         TextMeshProUGUI tmp = go.AddComponent<TextMeshProUGUI>();
-        if (font != null) tmp.font = font;
+        tmp.font = CubicFontThemeRuntime.Resolve(font);
         tmp.text = content;
         tmp.fontSize = fontSize;
         tmp.color = color;
