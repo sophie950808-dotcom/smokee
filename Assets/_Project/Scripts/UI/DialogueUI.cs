@@ -85,6 +85,9 @@ public sealed class DialogueUI : MonoBehaviour
             onFinished?.Invoke();
             return;
         }
+        // 右鍵回看：距離上一段對話結束太久就清掉紀錄
+        if (Time.unscaledTime - _lastHiddenTime > HistoryResetSeconds) _history.Clear();
+        _reviewOffset = 0;
         _lines = new DialogueLine[lines.Count];
         for (int i = 0; i < lines.Count; i++) _lines[i] = lines[i];
         _onFinished = onFinished;
@@ -113,18 +116,44 @@ public sealed class DialogueUI : MonoBehaviour
             || Time.frameCount == _advancedFrame) return;
         // 唯一的輸入入口：不再同時訂閱 Button.onClick。（I3：只用滑鼠左鍵，空白鍵不翻頁）
         bool click = Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
-        if (click) { Advance(); return; }
-        // 2026-12-17（A 修改）：滑鼠右鍵回到上一句（只在同一段對話內；對話中道具操作已鎖住，不會衝突）
+        if (click)
+        {
+            // 正在回看上一句時，左鍵先往回走到目前這句，不會跳過
+            if (_reviewOffset > 0) { _advancedFrame = Time.frameCount; _reviewOffset--; ShowHistoryLine(); return; }
+            Advance();
+            return;
+        }
+        // 2026-12-17（A 修改）：滑鼠右鍵回到上一句。
+        // 改成「回看紀錄」：故事常把一段對話拆成好幾次 Show（每段、甚至每句分開送），原本只能在同一次 Show 裡回上一句，
+        // 所以開場、故事很多地方按右鍵沒反應。現在記住最近顯示過的台詞，右鍵一路往回看（只是顯示，不會重播流程），左鍵再走回來。
         bool back = Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame;
-        if (back) GoBack();
+        if (back && _reviewOffset < _history.Count - 1)
+        {
+            _advancedFrame = Time.frameCount;
+            _reviewOffset++;
+            ShowHistoryLine();
+        }
     }
 
-    private void GoBack()
+    // ───── 2026-12-17（A 新增）：右鍵回看紀錄 ─────
+    private const int HistoryMax = 40;
+    private const float HistoryResetSeconds = 8f; // 兩段對話中間隔太久（換了別的劇情）就不接著回看
+    private readonly System.Collections.Generic.List<DialogueLine> _history = new System.Collections.Generic.List<DialogueLine>();
+    private int _reviewOffset;
+    private float _lastHiddenTime = -999f;
+
+    private void PushHistory(DialogueLine line)
     {
-        if (_lines == null || _index <= 0) return;
-        _advancedFrame = Time.frameCount;
-        _index--;
-        DisplayLine();
+        _history.Add(line);
+        if (_history.Count > HistoryMax) _history.RemoveAt(0);
+    }
+
+    /// <summary>顯示紀錄裡的某一句（_reviewOffset = 0 是目前這句）。只換畫面上的字與頭像，不觸發音效或流程。</summary>
+    private void ShowHistoryLine()
+    {
+        int i = _history.Count - 1 - _reviewOffset;
+        if (i < 0 || i >= _history.Count) return;
+        ApplyLineVisual(_history[i]);
     }
 
     private void Advance()
@@ -139,6 +168,8 @@ public sealed class DialogueUI : MonoBehaviour
         _onFinished = null;
         _lines = null;
         IsShowing = false;
+        _lastHiddenTime = Time.unscaledTime;
+        _reviewOffset = 0;
         _dialoguePanel.SetActive(false);
         _releasePending = true;
         // 先清理再通知，讓回呼可安全地 Show 下一組。
@@ -149,8 +180,17 @@ public sealed class DialogueUI : MonoBehaviour
     private void DisplayLine()
     {
         DialogueLine line = _lines[_index];
+        PushHistory(line);
+        _reviewOffset = 0;
         _speakerText.text = UStoryNames.Display(line.Speaker);
         if((_speakerText.text=="胡奶奶"||line.Speaker=="老奶奶")&&!string.IsNullOrEmpty(line.Text)&&line.Text.Contains("咳"))StoryAudioPlayer.Instance?.PlayCough();
+        ApplyLineVisual(line);
+    }
+
+    /// <summary>（2026-12-17 A 拆出）把一句台詞畫到對話框上（名字、內容、頭像、版面）。</summary>
+    private void ApplyLineVisual(DialogueLine line)
+    {
+        _speakerText.text = UStoryNames.Display(line.Speaker);
         _speakerText.gameObject.SetActive(!string.IsNullOrEmpty(line.Speaker));
         _dialogueText.text = line.Text ?? string.Empty;
 
