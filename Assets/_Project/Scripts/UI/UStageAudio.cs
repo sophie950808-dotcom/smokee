@@ -40,7 +40,10 @@ public sealed class UStageAudio:MonoBehaviour
         if(_manager&&_manager.State==GameState.Ended&&!_ended)Ended(_manager.LastResult);
     }
     private void Ended(ScoreResult result){if(_ended)return;_ended=true;_mood=null;Cue(result.IsWin?"victory":"failure",.75f);}
-    private void Hit(HitInfo hit){if(!hit.Blocked&&hit.Source==DamageSource.PlayerMelee&&hit.Target is SmokeMonster)Cue("punch-"+(_punchIndex++%2),.6f);}
+    private void Hit(HitInfo hit){if(!hit.Blocked&&hit.Source==DamageSource.PlayerMelee&&hit.Target is SmokeMonster)Cue("punch-"+(_punchIndex++%2),.6f);BossHit(hit);}
+    // 【A 新增，2026-12-17】BOSS 打擊音效：拳頭打中播 punch（比菸怪大聲），噴霧打中播輕一點的 punch；被擋下不播
+    private float _bossSprayCooldown;
+    private void BossHit(HitInfo hit){if(hit.Blocked||hit.TargetComponent==null||hit.TargetComponent.GetComponentInParent<BossHealth>()==null)return;if(hit.Source==DamageSource.PlayerMelee)Cue("punch-"+(_punchIndex++%2),.85f);else if(hit.Source==DamageSource.Spray&&Time.unscaledTime>=_bossSprayCooldown){_bossSprayCooldown=Time.unscaledTime+.25f;Cue("punch-"+(_punchIndex++%2),.4f);}}
     private void OnDestroy(){if(_attack)_attack.OnHitResolved-=Hit;if(_manager)_manager.OnGameEnded-=Ended;if(_instance==this)_instance=null;}
     /// <summary>配樂暫時換成指定情緒；傳空字串恢復階段音樂。</summary>
     public static void Mood(string track){if(!Application.isPlaying)return;if(!_instance)Install();_instance._scene=SceneManager.GetActiveScene().handle;_instance._mood=track;_instance._check=0;}

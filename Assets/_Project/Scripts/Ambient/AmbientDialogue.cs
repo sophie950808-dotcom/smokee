@@ -150,7 +150,24 @@ public class AmbientDialogue : MonoBehaviour
         {
             UpdateFallbackScreenPosition();
         }
+        // 【A 修改 B 的檔案，2026-12-17】氣泡跑掉：原本固定在 NPC 底下 (0, 2.3, 0)，會跟著 NPC 的縮放（身高平衡、
+        // 呼吸起伏）和轉身一起動，矮的人氣泡太高、高的人插進頭裡。改成每幀放在頭頂骨頭上方固定距離（世界座標）
+        if (_externalBubbleGo != null && _externalBubbleGo.activeInHierarchy)
+        {
+            if (!_headSearched)
+            {
+                _headSearched = true;
+                _headBone = TargetMarker.FindHeadBone(transform);
+            }
+            Vector3 top = _headBone != null
+                ? TargetMarker.HeadTop(_headBone) + Vector3.up * 0.25f
+                : transform.position + Vector3.up * _bubbleOffset.y;
+            _externalBubbleGo.transform.position = top;
+        }
     }
+
+    private Transform _headBone;
+    private bool _headSearched;
 
     /// <summary>由 AmbientDialogueManager 在中斷／劇情／小互動開始時強制隱藏氣泡。</summary>
     public void ForceHide()

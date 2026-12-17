@@ -214,7 +214,7 @@ public static class B23Story3Setup
                 Type = StoryStepType.Narration,
                 InlineNarrationLines = new List<string>
                 {
-                    "阿公正坐在騎樓一邊抽菸，一邊看 AI 短劇。"
+                    "阿公正坐著一邊抽菸，一邊看 AI 短劇。" // 【A 修改，2026-12-17】拿掉「騎樓」
                 }
             },
 
