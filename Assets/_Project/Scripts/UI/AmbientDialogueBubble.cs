@@ -37,6 +37,28 @@ public sealed class AmbientDialogueBubble : MonoBehaviour
     /// <summary>包含淡入、停留及淡出期間的顯示狀態。</summary>
     public bool IsShowing => _state != DisplayState.Hidden;
 
+    // 【A 修改 C 的檔案，2026-12-20】記住場上所有氣泡，頭上的箭頭看到旁邊有氣泡就先藏起來，不會疊在一起
+    private static readonly System.Collections.Generic.List<AmbientDialogueBubble> _all = new System.Collections.Generic.List<AmbientDialogueBubble>();
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics() => _all.Clear();
+
+    private void OnEnable() { if (!_all.Contains(this)) _all.Add(this); }
+
+    /// <summary>（A 新增）這個位置附近有沒有正在顯示的氣泡（水平 radius 公尺、上下 1.5 公尺內）。</summary>
+    public static bool IsAnyShowingNear(Vector3 position, float radius = .7f)
+    {
+        foreach (AmbientDialogueBubble bubble in _all)
+        {
+            if (!bubble || !bubble.IsShowing || !bubble._canvas || !bubble._canvas.enabled) continue;
+            Vector3 offset = bubble._canvas.transform.position - position;
+            if (Mathf.Abs(offset.y) > 1.5f) continue;
+            offset.y = 0f;
+            if (offset.sqrMagnitude <= radius * radius) return true;
+        }
+        return false;
+    }
+
     private void Awake()
     {
         if (_group)
@@ -155,6 +177,7 @@ public sealed class AmbientDialogueBubble : MonoBehaviour
 
     private void OnDisable()
     {
+        _all.Remove(this);
         ++_requestVersion;
         Complete();
     }

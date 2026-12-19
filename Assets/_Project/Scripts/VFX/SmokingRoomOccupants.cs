@@ -409,6 +409,12 @@ public class SmokerWalkToRoomAgent : MonoBehaviour
                 nextPos.y = ground.point.y;
             }
         }
+        // 【A 修改 B 的檔案，2026-12-20】不要陷進路面下的草皮：看得到的路面比較高就用路面
+        if (AmbientPedestrians.TryStreetSurface(nextPos + Vector3.up * 1.4f, 4f, transform, out Vector3 street)
+            && street.y > nextPos.y && street.y <= transform.position.y + 0.3f)
+        {
+            nextPos.y = street.y;
+        }
         transform.position = nextPos;
 
         if (moveDir.sqrMagnitude > 0.001f)

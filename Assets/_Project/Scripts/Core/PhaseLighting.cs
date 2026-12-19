@@ -45,6 +45,13 @@ public class PhaseLighting : MonoBehaviour
     [Tooltip("勾選 = 整個遊戲（開場～BOSS 戰）皆維持與 BOSS 戰相同的黃昏燈光；淨化成功後由 EndingCutsceneDirector 轉為白天")]
     [SerializeField] private bool _useDuskForAllPhases = true;
 
+    [Tooltip("（2026-12-20）遊戲中的霧濃度，所有時段共用，取代下面各時段的 Fog Density。越大越近就看不清楚：0.03 = 約 40 公尺外剩兩三成。設 0 = 改用各時段自己的")]
+    [SerializeField] private float _playFogDensity = 0.03f;
+    [Tooltip("（2026-12-20）BOSS 戰期間的霧濃度：比平常淡，BOSS 飛遠才看得清楚")]
+    [SerializeField] private float _bossFightFogDensity = 0.015f;
+    [Tooltip("（2026-12-20）勾選 = 使用卡通風天空（StylizedSky）；取消 = Unity 預設天空")]
+    [SerializeField] private bool _useStylizedSky = true;
+
     [Header("時段設定")]
     [SerializeField] private TimeOfDay _morning = new TimeOfDay
     {
@@ -74,6 +81,7 @@ public class PhaseLighting : MonoBehaviour
     private TimeOfDay _from;
     private TimeOfDay _to;
     private float _t = 1f;
+    private float _bossFogBlend; // 0 = 平常的霧、1 = BOSS 戰的霧
 
     private void Start()
     {
@@ -105,6 +113,14 @@ public class PhaseLighting : MonoBehaviour
         {
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
+        }
+
+        ApplyPlayFogDensity();
+        if (_useStylizedSky)
+        {
+            StylizedSky sky = GetComponent<StylizedSky>();
+            if (sky == null) sky = gameObject.AddComponent<StylizedSky>();
+            sky.SetSun(_sun);
         }
 
         _phaseManager = PhaseManager.Instance;
@@ -145,6 +161,26 @@ public class PhaseLighting : MonoBehaviour
         Debug.Log("[PhaseLighting] 階段 " + phase + "：光線開始轉換", this);
     }
 
+    private void LateUpdate()
+    {
+        if (!_enableFog || _playFogDensity <= 0f || _from == null || _to == null)
+        {
+            return;
+        }
+
+        // BOSS 戰（天上、地面、最終局面）霧慢慢變淡；其他時候慢慢變回來
+        BossController boss = BossController.Instance;
+        bool fighting = boss != null
+                        && (boss.State == BossState.Sky || boss.State == BossState.Ground || boss.State == BossState.Final);
+        float target = fighting ? 1f : 0f;
+        if (_bossFogBlend <= 0f && !fighting)
+        {
+            return;
+        }
+        _bossFogBlend = Mathf.MoveTowards(_bossFogBlend, target, Time.deltaTime / 3f);
+        RenderSettings.fogDensity = Mathf.Lerp(_playFogDensity, _bossFightFogDensity, _bossFogBlend);
+    }
+
     private void Update()
     {
         if (_from == null || _to == null)
@@ -155,6 +191,7 @@ public class PhaseLighting : MonoBehaviour
         {
 #if UNITY_EDITOR
             // 只在編輯器：Play 中改 Inspector 的數值可以馬上看到（正式版不會每幀套用）
+            ApplyPlayFogDensity();
             Apply(_to, _to, 1f);
 #endif
             return;
@@ -162,6 +199,18 @@ public class PhaseLighting : MonoBehaviour
         // 暫停時也繼續變（用 unscaledDeltaTime），避免停在一半
         _t = Mathf.Min(1f, _t + Time.unscaledDeltaTime / Mathf.Max(0.01f, _transitionSeconds));
         Apply(_from, _to, Mathf.SmoothStep(0f, 1f, _t));
+    }
+
+    /// <summary>所有時段改用同一個霧濃度（顏色照舊）。</summary>
+    private void ApplyPlayFogDensity()
+    {
+        if (_playFogDensity <= 0f)
+        {
+            return;
+        }
+        _morning.FogDensity = _playFogDensity;
+        _afternoon.FogDensity = _playFogDensity;
+        _dusk.FogDensity = _playFogDensity;
     }
 
     private TimeOfDay ForPhase(GamePhase phase)

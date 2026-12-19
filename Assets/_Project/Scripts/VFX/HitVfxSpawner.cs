@@ -118,7 +118,17 @@ public class HitVfxSpawner : MonoBehaviour
         shape.angle = 38f;
         shape.radius = isBoss ? 0.35f : 0.18f;
 
-        ApplyFadeOutAndShrink(smokePs, growFactor: 1.45f);
+        if (isBoss)
+        {
+            ApplyFadeOutAndShrink(smokePs, growFactor: 1.45f);
+        }
+        else
+        {
+            // 【A 修改，2026-12-20】打中菸怪的煙改成和 NPC 吐煙一樣柔（BOSS 維持原樣）
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.45f, 0.85f);
+            main.startColor = new Color(0.76f, 0.78f, 0.82f, 0.62f);
+            ApplySmokeFade(smokePs, 2.0f);
+        }
         ConfigureRenderer(smokePs);
         smokePs.Play();
 
@@ -132,7 +142,7 @@ public class HitVfxSpawner : MonoBehaviour
     }
 
     /// <summary>擊敗菸怪時噴出「灰白煙霧散開＋淡綠／白色淨化微光」消散特效。</summary>
-    public static void SpawnDefeatBurst(Vector3 position)
+    public static void SpawnDefeatBurst(Vector3 position, bool softSmoke = false)
     {
         GameObject root = new GameObject("MonsterDefeatPurifyVFX");
         root.transform.position = position + Vector3.up * 0.45f;
@@ -163,7 +173,20 @@ public class HitVfxSpawner : MonoBehaviour
         shape.shapeType = ParticleSystemShapeType.Sphere;
         shape.radius = 0.4f;
 
-        ApplyFadeOutAndShrink(smokePs, growFactor: 1.7f);
+        if (softSmoke)
+        {
+            // 【A 修改，2026-12-20】菸怪消散改成和 NPC 吐煙一樣的柔煙，散得慢一點（BOSS 倒下維持原樣）
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.8f, 1.45f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.8f, 2.4f);
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(0.70f, 0.72f, 0.76f, 0.60f),
+                new Color(0.86f, 0.88f, 0.92f, 0.55f));
+            ApplySmokeFade(smokePs, 2.1f);
+        }
+        else
+        {
+            ApplyFadeOutAndShrink(smokePs, growFactor: 1.7f);
+        }
         ConfigureRenderer(smokePs);
         smokePs.Play();
 
@@ -237,6 +260,48 @@ public class HitVfxSpawner : MonoBehaviour
         pr.sharedMaterial = GetOrCreateParticleMaterial();
         pr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         pr.receiveShadows = false;
+    }
+
+    /// <summary>
+    /// 【A 新增，2026-12-20】把持續冒煙的粒子（菸怪、開場朋友）改成和 NPC 吐煙一樣的柔邊煙霧：
+    /// 柔邊圓形、灰白半透明、淡入淡出、邊飄邊變大。sizeScale 依物件大小調整。
+    /// </summary>
+    public static void ApplySoftSmokeStyle(ParticleSystem ps, float sizeScale, float ratePerSecond)
+    {
+        if (ps == null) return;
+
+        var main = ps.main;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(1.2f, 2.1f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(0.3f, 0.75f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.28f * sizeScale, 0.55f * sizeScale);
+        main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+        main.startColor = new ParticleSystem.MinMaxGradient(
+            new Color(0.60f, 0.62f, 0.66f, 0.50f),
+            new Color(0.80f, 0.82f, 0.86f, 0.62f));
+        main.simulationSpace = ParticleSystemSimulationSpace.World; // 走動時煙會留在後面
+        main.gravityModifier = -0.06f;
+
+        var emission = ps.emission;
+        emission.rateOverTime = ratePerSecond;
+
+        ApplySmokeFade(ps, 2.0f);
+        ConfigureRenderer(ps);
+    }
+
+    /// <summary>和 NPC 吐煙相同的淡入淡出與變大。</summary>
+    private static void ApplySmokeFade(ParticleSystem ps, float growEnd)
+    {
+        var col = ps.colorOverLifetime;
+        col.enabled = true;
+        Gradient g = new Gradient();
+        g.SetKeys(
+            new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+            new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.85f, 0.15f), new GradientAlphaKey(0f, 1f) });
+        col.color = g;
+
+        var size = ps.sizeOverLifetime;
+        size.enabled = true;
+        size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.5f), new Keyframe(1f, growEnd)));
     }
 
     public static Material GetSharedParticleMaterial()

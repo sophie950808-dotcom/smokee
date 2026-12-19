@@ -68,7 +68,8 @@ public class StoryActorMarker : MonoBehaviour, IInteractable
         if (_cachedInteractor == null) _cachedInteractor = FindFirstObjectByType<PlayerInteractor>();
         bool isCurrentFocus = _cachedInteractor != null && ReferenceEquals(_cachedInteractor.CurrentTarget, this);
         if (_extraArrow == null) _extraArrow = CreateExtraArrow();
-        _extraArrow.SetActive(!isCurrentFocus);
+        // 【A 修改 B 的檔案，2026-12-20】頭上有對話氣泡時先不顯示箭頭
+        _extraArrow.SetActive(!isCurrentFocus && !AmbientDialogueBubble.IsAnyShowingNear(transform.position + Vector3.up * 1.8f));
         if (!isCurrentFocus)
         {
             float topY = GetTopHeight();

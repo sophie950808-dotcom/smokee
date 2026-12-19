@@ -302,7 +302,7 @@ public class AmbientPedestrians : MonoBehaviour
         Vector3 nextFeet = feet + dir * Mathf.Min(w.Speed * dt, to.magnitude);
         // 2026-12-17：參考高度改用範圍物件（街道）的高度，不用自己腳底，避免一旦踩上籬笆、樹叢就一直浮在上面
         float streetY = _area != null ? _area.position.y : feet.y;
-        if (TryGround(nextFeet + Vector3.up * 1.2f, w.Body, streetY, out Vector3 ground) && Mathf.Abs(ground.y - streetY) < 0.35f)
+        if (TryStreetSurface(nextFeet + Vector3.up * 1.2f, 6f, w.Body, out Vector3 ground) && Mathf.Abs(ground.y - streetY) < 0.8f)
         {
             nextFeet.y = ground.y;
         }
@@ -333,6 +333,10 @@ public class AmbientPedestrians : MonoBehaviour
                 {
                     continue; // 地面、坡道不算
                 }
+                if (hit.distance > 0f && hit.point.y < feet.y + 0.2f)
+                {
+                    continue; // 2026-12-20：人行道邊緣的小高低差可以直接走上去
+                }
                 return true;
             }
         }
@@ -361,7 +365,7 @@ public class AmbientPedestrians : MonoBehaviour
             Vector3 local = new Vector3(Random.Range(-0.5f, 0.5f), 0f, Random.Range(-0.5f, 0.5f));
             Vector3 world = _area.TransformPoint(local);
             world.y = _area.position.y + 2.5f;
-            if (!TryGround(world, null, _area.position.y, out Vector3 ground))
+            if (!TryStreetSurface(world, 6f, null, out Vector3 ground))
             {
                 continue;
             }
@@ -404,31 +408,37 @@ public class AmbientPedestrians : MonoBehaviour
         return false;
     }
 
-    /// <summary>往下找平地，挑高度最接近 referenceY 的那個（避免站到樹叢、車頂上）。</summary>
-    private static bool TryGround(Vector3 from, Transform ignore, float referenceY, out Vector3 ground)
+    /// <summary>
+    /// （2026-12-20 新增，B 的環境 NPC 也共用）從 above 往下找「看得到的路面」。
+    /// 馬路、人行道下面還鋪著一層外圍草皮：最低的那層是草皮，比它高不到 0.3 公尺的平面裡最高的才是路面
+    /// （人行道高約 0.25 公尺）；籬笆、樹叢、車頂更高，不會被選到。
+    /// </summary>
+    public static bool TryStreetSurface(Vector3 above, float distance, Transform ignore, out Vector3 ground)
     {
-        float best = float.MaxValue;
-        ground = Vector3.zero;
-        bool found = false;
-        foreach (RaycastHit hit in Physics.RaycastAll(from, Vector3.down, 6f, ~0, QueryTriggerInteraction.Ignore))
+        const float surfaceBand = 0.3f;
+        RaycastHit[] hits = Physics.RaycastAll(above, Vector3.down, distance, ~0, QueryTriggerInteraction.Ignore);
+        float lowest = float.MaxValue;
+        foreach (RaycastHit hit in hits)
         {
-            if (ignore != null && hit.transform.IsChildOf(ignore))
+            if (IsFloor(hit, ignore)) lowest = Mathf.Min(lowest, hit.point.y);
+        }
+
+        ground = above;
+        float best = float.MinValue;
+        foreach (RaycastHit hit in hits)
+        {
+            if (IsFloor(hit, ignore) && hit.point.y <= lowest + surfaceBand && hit.point.y > best)
             {
-                continue;
-            }
-            if (hit.normal.y < 0.7f)
-            {
-                continue;
-            }
-            float diff = Mathf.Abs(hit.point.y - referenceY);
-            if (diff < best)
-            {
-                best = diff;
+                best = hit.point.y;
                 ground = hit.point;
-                found = true;
             }
         }
-        return found;
+        return best > float.MinValue;
+    }
+
+    private static bool IsFloor(RaycastHit hit, Transform ignore)
+    {
+        return hit.normal.y >= 0.7f && (ignore == null || !hit.transform.IsChildOf(ignore));
     }
 
     private void OnDrawGizmos()

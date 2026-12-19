@@ -80,6 +80,12 @@ public class PlayerAttack : MonoBehaviour
         {
             gameObject.AddComponent<HitReaction>();
         }
+
+        // 2026-12-20：揍 NPC 的小彩蛋（純外觀）；同樣沒掛時自動加上
+        if (GetComponent<NpcPunchReaction>() == null)
+        {
+            gameObject.AddComponent<NpcPunchReaction>();
+        }
     }
 
     /// <summary>

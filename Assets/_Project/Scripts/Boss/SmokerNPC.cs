@@ -8,7 +8,7 @@ using UnityEngine.InputSystem;
 /// 和第二階段故事裡的 NPC 是不同物件。
 /// - 第一、二階段藏起來（看不到、碰不到、不冒煙）；進入第三階段時 PhaseManager 呼叫 Appear() 出現在 StreetPoint；
 ///   BOSS 戰正式開始時 PhaseManager 呼叫 BeginSmoking() 開始抽菸（冒煙、可以捏熄、算進 BOSS 回血）。
-/// - 捏熄：面向 NPC（前方 90 度）、2 公尺內按 E 開始 QTE，12 秒內依序拼出 CLEAN、FRESH、CLEAR 或 HEALTH（開始的 E 不計入）。
+/// - 捏熄：面向 NPC（前方 90 度）、2 公尺內按 E 開始 QTE，10 秒內依序拼出 CLEAN、FRESH、CLEAR 或 HEALTH（開始的 E 不計入）。
 ///   QTE 期間不能移動、可以轉視角；被打不中斷；超時、離開範圍、BOSS 戰結束 → 失敗、進度歸零、可以馬上重試。
 ///   暫停中、「暫停計時」中 QTE 倒數停住。成功 → 永遠不再抽菸。
 /// - E 鍵由 PlayerInteractor 讀，再交給 ActiveQte；C 的 QteBarUI 只負責顯示。
@@ -85,7 +85,7 @@ public class SmokerNPC : MonoBehaviour, IQteInteractable, IInteractCondition
     private int _qtePresses;
     private float _qteTimeRemaining;
 
-    // 四個健康單字；相鄰兩次不抽到同一個，所有單字固定 12 秒。
+    // 四個健康單字；相鄰兩次不抽到同一個，所有單字固定 10 秒（2026-12-20 難度調整，原本 12）。
     private static readonly string[] QteWords = { "CLEAN", "FRESH", "CLEAR", "HEALTH" };
     private static int _lastWordIndex = -1;
     private const int ComboLength = 6;
@@ -167,7 +167,7 @@ public class SmokerNPC : MonoBehaviour, IQteInteractable, IInteractCondition
     public float QteTimeRemaining => _qteTimeRemaining;
 
     /// <summary>QTE 總秒數。</summary>
-    public float QteDuration => 12f;
+    public float QteDuration => 10f;
 
     /// <summary>目前單字的各字母（例如 C、L、E、A、N）。</summary>
     public IReadOnlyList<string> QteComboLabels => _qteComboLabels;

@@ -59,8 +59,30 @@ public sealed class Inventory : MonoBehaviour
         float scroll = Mouse.current.scroll.ReadValue().y;
         // 2026-12-17（A 修改）：第一、二階段滾輪改成縮放鏡頭，只有第三階段滾輪切換道具
         bool phase3 = PhaseManager.Instance == null || PhaseManager.Instance.CurrentPhase == GamePhase.Phase3;
-        if (scroll != 0 && phase3) SelectNext(scroll > 0 ? 1 : -1);
+        if (scroll != 0 && phase3) HandleScroll(scroll > 0 ? 1 : -1);
         if (Mouse.current.rightButton.wasPressedThisFrame) TryUseSelected();
+    }
+
+    // 【A 修改 C 的檔案，2026-12-20】「滾一下」只切換一格：
+    // 觸控板和平滑滾輪滑一下會連續送出快一秒的訊號，舊滾輪偶爾還會多送一次反方向，都會剛好跳過中間的口嚼錠。
+    // 訊號連續不斷算同一下；中間停頓過，或連續滾超過 0.45 秒，才切下一格。
+    private const float ScrollGapSeconds = 0.08f;
+    private const float ScrollMinStepSeconds = 0.12f;
+    private const float ScrollRepeatSeconds = 0.45f;
+    private float _lastScrollSignalTime = -10f;
+    private float _lastScrollStepTime = -10f;
+
+    private void HandleScroll(int direction)
+    {
+        float now = Time.unscaledTime;
+        bool newGesture = now - _lastScrollSignalTime > ScrollGapSeconds;
+        _lastScrollSignalTime = now;
+        float sinceStep = now - _lastScrollStepTime;
+        if (!(newGesture && sinceStep >= ScrollMinStepSeconds) && sinceStep < ScrollRepeatSeconds) return;
+        _lastScrollStepTime = now;
+        SelectNext(direction);
+        Debug.Log("[Inventory] 滾輪切換道具 → " + (SelectedItem.HasValue ? SelectedItem.Value.ToString() : "沒有道具")
+            + "（貼片×" + _counts[0] + "、口嚼錠×" + _counts[1] + "、噴霧×" + _counts[2] + "）", this);
     }
 
     /// <summary>取得指定道具數量；已取消或未知的類型回傳 0。</summary>

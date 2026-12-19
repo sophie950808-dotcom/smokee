@@ -46,6 +46,9 @@ public class CigaretteAndExhaleVfx : MonoBehaviour
     private bool _cigaretteGone;            // A 代改：香菸已經掉落，永遠熄滅
     private bool _permanentlyExtinguished;  // B 修正：綁定的菸怪被打倒後永久熄菸不再重燃
 
+    /// <summary>（2026-12-20 A 新增）香菸現在是不是點著的（A 的 NpcPunchReaction 判斷台詞用）。</summary>
+    public bool IsLit => _isLit;
+
     private void Awake()
     {
         _smokerNpc = GetComponent<SmokerNPC>();

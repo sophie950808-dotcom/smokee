@@ -177,6 +177,12 @@ public class StoryTeleporter : MonoBehaviour
             float diff = Mathf.Abs(h.point.y - fallbackY); // 選最接近玩家落地高度的地面，避免抓到屋頂或地下室
             if (diff < bestDiff) { bestDiff = diff; best = h.point.y; }
         }
+        // 【A 修改 B 的檔案，2026-12-20】不要陷進路面下的草皮：看得到的路面比較高就用路面
+        if (AmbientPedestrians.TryStreetSurface(pos + Vector3.up * 3f, 8f, npc, out Vector3 street)
+            && street.y > best && street.y - fallbackY < 0.5f)
+        {
+            best = street.y;
+        }
         return best;
     }
 }

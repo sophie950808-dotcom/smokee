@@ -1055,6 +1055,13 @@ public class StoryEventDirector : MonoBehaviour
                 float diff = Mathf.Abs(h.point.y - footY);
                 if (diff < bestDiff) { bestDiff = diff; bestY = h.point.y; }
             }
+            // 【A 修改 B 的檔案，2026-12-20】不要陷進路面下的草皮：看得到的路面比較高就用路面
+            if (AmbientPedestrians.TryStreetSurface(next + Vector3.up * 3f, 8f, npc, out Vector3 street)
+                && street.y > bestY && street.y - footY < 0.5f)
+            {
+                bestY = street.y;
+                bestDiff = Mathf.Abs(bestY - footY);
+            }
             if (bestDiff < 0.5f) next.y = bestY + footOffset;
             npc.position = next;
             npc.rotation = Quaternion.Slerp(npc.rotation, Quaternion.LookRotation(to), Time.deltaTime * 10f);

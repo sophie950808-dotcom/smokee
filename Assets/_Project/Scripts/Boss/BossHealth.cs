@@ -20,6 +20,12 @@ public class BossHealth : MonoBehaviour, IHittable, IBossDamageable
     [Tooltip("BOSS 最大血量")]
     [SerializeField] private float _maxHp = 150f;
 
+    [Tooltip("（2026-12-20）每次「從第三階段重新挑戰」，BOSS 最大血量減少幾成（0.1 = 10%）")]
+    [SerializeField] private float _retryHpReduction = 0.1f;
+
+    [Tooltip("（2026-12-20）重新挑戰最多減少幾成血量（0.3 = 30%）")]
+    [SerializeField] private float _retryHpReductionMax = 0.3f;
+
     [Tooltip("玩家近戰每下造成的傷害（BOSS 在天上時打不到）")]
     [SerializeField] private float _meleeDamage = 6f;
 
@@ -121,6 +127,13 @@ public class BossHealth : MonoBehaviour, IHittable, IBossDamageable
             Debug.LogWarning("[BossHealth] 同一個物件上找不到 BossController，BOSS 永遠不會受傷。", this);
         }
 
+        // 重試保護：重新挑戰越多次，BOSS 血量越少（執行時才改，不會動到 Prefab）
+        float reduction = Mathf.Min(_retryHpReductionMax, Phase3Checkpoint.RetryCount * _retryHpReduction);
+        if (reduction > 0f)
+        {
+            _maxHp = Mathf.Max(1f, Mathf.Round(_maxHp * (1f - reduction)));
+            Debug.Log("[BossHealth] 第 " + Phase3Checkpoint.RetryCount + " 次重新挑戰，BOSS 血量降為 " + _maxHp, this);
+        }
         _currentHp = _maxHp;
 
         if (Instance != null && Instance != this)
@@ -263,6 +276,8 @@ public class BossHealth : MonoBehaviour, IHittable, IBossDamageable
     {
         _maxHp = Mathf.Max(1f, _maxHp);
         _meleeDamage = Mathf.Max(0f, _meleeDamage);
+        _retryHpReduction = Mathf.Clamp(_retryHpReduction, 0f, 0.9f);
+        _retryHpReductionMax = Mathf.Clamp(_retryHpReductionMax, 0f, 0.9f);
         _groundRegenPerSmoker = Mathf.Max(0f, _groundRegenPerSmoker);
         _skyRegenBase = Mathf.Max(0f, _skyRegenBase);
         _skyRegenPerSmoker = Mathf.Max(0f, _skyRegenPerSmoker);

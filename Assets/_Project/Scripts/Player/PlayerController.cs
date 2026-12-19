@@ -29,6 +29,10 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private Vector3 _firstPersonArmsOffset = new Vector3(0f, 0.05f, -0.15f);
     [Tooltip("待機、走路時右手拳頭相對鏡頭的位置（x 右、y 上、z 前，公尺）；左手自動左右對稱。拳頭看不到就把 y 調大或 z 調大")]
     [SerializeField] private Vector3 _guardFistOffset = new Vector3(0.24f, -0.22f, 0.45f);
+    [Tooltip("（2026-12-20）第一人稱拿貼片：貼片中心比指尖再往前多少公尺（越大越前面）")]
+    [SerializeField] private float _patchForward = 0.02f;
+    [Tooltip("（2026-12-20）第一人稱拿貼片：貼片離手指表面多少公尺，往鏡頭方向（太小會穿進手指）")]
+    [SerializeField] private float _patchLift = 0.02f;
     [Tooltip("待機時呼吸起伏的幅度（公尺）")]
     [SerializeField] private float _guardBreathAmount = 0.012f;
     [Tooltip("走路、跑步時拳頭上下晃動的幅度（公尺）")]
@@ -297,12 +301,38 @@ public class PlayerController : MonoBehaviour
         Vector3 anchor = _camera.transform.position + camRot * _firstPersonArmsOffset;
         _armsModel.SetPositionAndRotation(anchor + delta * (model.position - headPos), delta * model.rotation);
         _armsModel.localScale = model.lossyScale;
+        ApplyPunchBody(anchor, camRot);
 
         // 3. 手上道具（選中的道具、香菸）
         SyncArmsProps();
 
         // 4. 手臂：待機握拳 + 程式做的出拳、噴霧、使用道具、捏菸動作
         ApplyArmsPose(camRot);
+        PlaceFirstPersonPatch();
+    }
+
+    /// <summary>
+    /// 2026-12-20：第一人稱的貼片直接放在指尖上、正面朝向鏡頭。
+    /// 原本的位置是配合第三人稱的手勢調的，第一人稱手腕角度不同，會跑到手腕。第三人稱不受影響。
+    /// </summary>
+    private void PlaceFirstPersonPatch()
+    {
+        if (_armsPatch == null || !_armsPatch.activeSelf || _handPropsForArms == null) return;
+        bool left = _handPropsForArms.ItemsInLeftHand;
+        Transform hand = CloneBone(left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
+        Transform finger = CloneBone(left ? HumanBodyBones.LeftIndexDistal : HumanBodyBones.RightIndexDistal);
+        if (finger == null) finger = CloneBone(left ? HumanBodyBones.LeftIndexProximal : HumanBodyBones.RightIndexProximal);
+        if (hand == null || finger == null) return;
+
+        Vector3 forward = (finger.position - hand.position).normalized;
+        Vector3 toCamera = (_camera.transform.position - finger.position).normalized + _camera.transform.up;
+        Vector3 normal = Vector3.ProjectOnPlane(toCamera, forward);
+        if (forward.sqrMagnitude < 0.5f || normal.sqrMagnitude < 0.0001f) return;
+        normal.Normalize();
+        // 貼片模型平放，+Y 是正面，中心點在背面
+        _armsPatch.transform.SetPositionAndRotation(
+            finger.position + forward * _patchForward + normal * _patchLift,
+            Quaternion.LookRotation(forward, normal));
     }
 
     /// <summary>演出、對話、暫停時不顯示手；捏菸（QTE、故事捏熄）時照常顯示。</summary>
@@ -335,7 +365,7 @@ public class PlayerController : MonoBehaviour
     private float _storySnuffUntil = -10f;
     private float _snuffBlend;
 
-    private const float PunchSeconds = 0.32f;
+    private const float PunchSeconds = 0.42f;
     private const float SpraySeconds = 0.7f;
     private const float UseSeconds = 0.9f;
 
@@ -400,6 +430,29 @@ public class PlayerController : MonoBehaviour
         SetPropActive(_armsPatch, held == ItemType.NicotinePatch);
         SetPropActive(_armsGum, held == ItemType.NicotineGum);
         SetPropActive(_armsSpray, held == ItemType.NicotineSpray);
+
+        // 2026-12-20：一開場就是第一人稱時，手臂複製得比 PlayerHandProps 擺道具還早，道具會停在錯的位置。
+        // 改成每幀照抄原本道具的位置與角度（Play 中調 PlayerHandProps 也會馬上看到）
+        CopyPropPose(_handPropsForArms.CigaretteObject, _armsCigarette);
+        CopyPropPose(_handPropsForArms.PatchObject, _armsPatch);
+        CopyPropPose(_handPropsForArms.GumObject, _armsGum);
+        CopyPropPose(_handPropsForArms.SprayObject, _armsSpray);
+    }
+
+    /// <summary>道具和它的插座（PropSocket_L／R）都照抄。</summary>
+    private static void CopyPropPose(GameObject source, GameObject clone)
+    {
+        if (source == null || clone == null) return;
+        CopyLocalPose(source.transform, clone.transform);
+        CopyLocalPose(source.transform.parent, clone.transform.parent);
+    }
+
+    private static void CopyLocalPose(Transform source, Transform clone)
+    {
+        if (source == null || clone == null) return;
+        clone.localPosition = source.localPosition;
+        clone.localRotation = source.localRotation;
+        clone.localScale = source.localScale;
     }
 
     private static void SetPropActive(GameObject go, bool active)
@@ -420,6 +473,68 @@ public class PlayerController : MonoBehaviour
         return 1f - b * b * (3f - 2f * b);
     }
 
+    private Vector3 GuardFistFor(float side)
+    {
+        return new Vector3(_guardFistOffset.x * side, _guardFistOffset.y, _guardFistOffset.z);
+    }
+
+    /// <summary>出拳的兩段動作（都是 0–1）：windup = 往後收、punch = 手臂往前打直。</summary>
+    private void EvaluatePunch(out float windup, out float punch)
+    {
+        windup = 0f;
+        punch = 0f;
+        float t = (Time.time - _punchStart) / PunchSeconds;
+        if (t < 0f || t >= 1f) return;
+        if (t < 0.18f)
+        {
+            windup = Mathf.SmoothStep(0f, 1f, t / 0.18f);
+        }
+        else if (t < 0.38f)
+        {
+            float a = (t - 0.18f) / 0.2f;
+            windup = 1f - a;
+            punch = 1f - (1f - a) * (1f - a) * (1f - a); // 一開始最快，打到底才停
+        }
+        else if (t < 0.52f)
+        {
+            punch = 1f; // 打直停一下，看得清楚
+        }
+        else
+        {
+            punch = 1f - Mathf.SmoothStep(0f, 1f, (t - 0.52f) / 0.48f);
+        }
+    }
+
+    /// <summary>
+    /// 出拳時身體跟著轉、肩膀往前送。手臂長度固定，只移動拳頭會很快就伸到底（看起來像沒動），
+    /// 肩膀往前手臂才伸得出去。肩膀位置每幀先還原成原本模型的，不會越送越遠。
+    /// </summary>
+    private void ApplyPunchBody(Vector3 neck, Quaternion camRot)
+    {
+        RestoreArmRoot(HumanBodyBones.LeftUpperArm);
+        RestoreArmRoot(HumanBodyBones.RightUpperArm);
+
+        EvaluatePunch(out float windup, out float punch);
+        if (windup <= 0f && punch <= 0f) return;
+
+        float side = _punchLeft ? -1f : 1f;
+        float twist = (windup * 12f - punch * 32f) * side; // 打右拳時身體往左轉
+        _armsModel.RotateAround(neck, camRot * Vector3.up, twist);
+
+        Transform shoulder = CloneBone(_punchLeft ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
+        if (shoulder != null)
+        {
+            shoulder.position += camRot * new Vector3(-0.03f * side, 0.02f, 0.16f) * punch;
+        }
+    }
+
+    private void RestoreArmRoot(HumanBodyBones bone)
+    {
+        Transform src = _modelAnimator.GetBoneTransform(bone);
+        Transform dst = CloneBone(bone);
+        if (src != null && dst != null) dst.localPosition = src.localPosition;
+    }
+
     private void ApplyArmsPose(Quaternion camRot)
     {
         float now = Time.time;
@@ -437,12 +552,17 @@ public class PlayerController : MonoBehaviour
         Vector3 right = new Vector3(_guardFistOffset.x + sway, _guardFistOffset.y + breath + bobR, _guardFistOffset.z);
         Vector3 left = new Vector3(-_guardFistOffset.x + sway, _guardFistOffset.y + breath + bobL, _guardFistOffset.z);
 
-        // 出拳：往畫面中間前方打出去
-        float punch = Bell((now - _punchStart) / PunchSeconds);
-        if (punch > 0f)
+        // 出拳（2026-12-20 改）：從走路時手的位置 → 往後收 → 快速往畫面中間打直 → 收回；另一隻手稍微往後拉
+        EvaluatePunch(out float windup, out float punch);
+        if (windup > 0f || punch > 0f)
         {
-            if (_punchLeft) left = Vector3.Lerp(left, new Vector3(-0.06f, -0.08f, 0.8f), punch);
-            else right = Vector3.Lerp(right, new Vector3(0.06f, -0.08f, 0.8f), punch);
+            float side = _punchLeft ? -1f : 1f;
+            Vector3 fist = _punchLeft ? left : right;
+            fist = Vector3.Lerp(fist, GuardFistFor(side) + new Vector3(0.05f * side, -0.03f, -0.16f), windup);
+            fist = Vector3.Lerp(fist, new Vector3(0.04f * side, -0.07f, 0.85f), punch);
+            Vector3 pullBack = new Vector3(0f, -0.02f, -0.08f) * punch;
+            if (_punchLeft) { left = fist; right += pullBack; }
+            else { right = fist; left += pullBack; }
         }
 
         // 噴霧：拿道具的手舉到畫面中間前方

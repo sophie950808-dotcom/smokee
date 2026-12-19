@@ -117,6 +117,8 @@ public class OpeningSequence : MonoBehaviour
         // 朋友初始先不冒煙
         if (npcSmokeParticles != null)
         {
+            // 【A 修改 B 的檔案，2026-12-20】朋友身上的煙也換成柔邊煙霧
+            HitVfxSpawner.ApplySoftSmokeStyle(npcSmokeParticles, 0.8f, 8f);
             npcSmokeParticles.Stop();
         }
         SetFriendSmokeEmitting(false);

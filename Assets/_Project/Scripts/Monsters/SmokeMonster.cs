@@ -118,6 +118,8 @@ public class SmokeMonster : MonoBehaviour, IHittable
     {
         if (smokeParticles == null) smokeParticles = GetComponentInChildren<ParticleSystem>();
         if (smokeParticles == null) return;
+        // 【A 修改 B 的檔案，2026-12-20】身上的煙從 Unity 預設粒子改成和 NPC 吐煙一樣的柔邊煙霧
+        HitVfxSpawner.ApplySoftSmokeStyle(smokeParticles, 1.35f, 16f);
         baseSmokeRadius = Mathf.Max(0.25f, smokeParticles.shape.radius);
         baseSmokeRate = Mathf.Max(4f, smokeParticles.emission.rateOverTime.constant);
     }
@@ -440,7 +442,7 @@ public class SmokeMonster : MonoBehaviour, IHittable
         }
         else
         {
-            HitVfxSpawner.SpawnDefeatBurst(transform.position);
+            HitVfxSpawner.SpawnDefeatBurst(transform.position, softSmoke: true);
         }
 
         if (smokeParticles != null) smokeParticles.Stop();

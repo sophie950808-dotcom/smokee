@@ -298,6 +298,13 @@ public class TargetMarker : MonoBehaviour
 
             Vector3 top = GetTopCenter();
             _object.transform.SetPositionAndRotation(top + Vector3.up * heightAboveTop, rotation);
+
+            // 2026-12-20：頭上有對話氣泡時先藏起來，氣泡消失再出現
+            bool visible = !AmbientDialogueBubble.IsAnyShowingNear(top);
+            if (_object.activeSelf != visible)
+            {
+                _object.SetActive(visible);
+            }
         }
 
         public void DestroyObject()

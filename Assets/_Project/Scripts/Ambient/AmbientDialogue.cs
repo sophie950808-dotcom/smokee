@@ -88,6 +88,8 @@ public class AmbientDialogue : MonoBehaviour
         float leaveRadius = Mathf.Max(triggerRadius + 0.5f, manager.LeaveRadius);
         float renderDist = manager.RenderDistance;
 
+        if (Time.time < _suppressedUntil) return;
+
         switch (_state)
         {
             case BubbleState.WaitingForLeave:
@@ -164,6 +166,16 @@ public class AmbientDialogue : MonoBehaviour
                 : transform.position + Vector3.up * _bubbleOffset.y;
             _externalBubbleGo.transform.position = top;
         }
+    }
+
+    private float _suppressedUntil = -1f;
+
+    /// <summary>【A 新增，2026-12-20】被玩家打到、正在喊痛時：立刻收起環境台詞，seconds 秒內不說話，兩個氣泡才不會疊在一起。</summary>
+    public void SuppressFor(float seconds)
+    {
+        ForceHide();
+        if (_externalBubbleGo != null) _externalBubbleGo.SetActive(false); // 不等淡出
+        _suppressedUntil = Time.time + seconds;
     }
 
     private Transform _headBone;

@@ -178,6 +178,19 @@ MonoBehaviour:
   _fightHint: "\u634F\u7184\u5438\u83F8\u8005\u7684\u83F8\uFF0C\u6253\u5012\u5927\u7159\u602A\uFF01"
   _finalHint: "\u6253\u5012\u5927\u7159\u602A\uFF01"
   _turnSpeed: 360
+  _moveAreaRoot: {fileID: 0}
+  _moveAreaMargin: 5
+  _fallbackAreaRadius: 12
+  _skyMoveSpeed: 4
+  _skyTargetRadiusAroundPlayer: 25
+  _skyTargetMinDistance: 5
+  _skyRetargetSeconds: 8
+  _faceBeforeFireSeconds: 0.8
+  _returnSpeed: 8
+  _obstacleMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  _obstacleIgnoreBelow: 1
 --- !u!114 &8827939658298098276
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -190,11 +203,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 368733d5ccc62ee48972f7d63f389e89, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _maxHp: 150
+  _maxHp: 220
+  _retryHpReduction: 0.1
+  _retryHpReductionMax: 0.3
   _meleeDamage: 6
-  _groundRegenPerSmoker: 0.5
+  _groundRegenPerSmoker: 1
   _skyRegenBase: 0.5
-  _skyRegenPerSmoker: 0.5
+  _skyRegenPerSmoker: 1
 --- !u!114 &1653369885093249352
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -213,8 +228,9 @@ MonoBehaviour:
   _ringObstacleMask:
     serializedVersion: 2
     m_Bits: 4294967295
-  _smokeRingInterval: 2.6
-  _smokeRingDamage: 6
+  _smokeRingInterval: 2.2
+  _skyRingInterval: 3
+  _smokeRingDamage: 8
   _smokeRingSpeed: 6
   _smokeRingLifetime: 10
   _smokeRingHitRadius: 0.8
@@ -224,8 +240,8 @@ MonoBehaviour:
   _meleeRange: 3
   _meleeInterval: 3
   _meleeDamage: 10
-  _meleeWindup: 1.5
-  _showSimpleFist: 1
+  _meleeWindup: 1.2
+  _showSimpleFistV2: 0
   _fistSize: 0.8
   _fistHeight: 1.6
   _fistRestDistance: 1.3

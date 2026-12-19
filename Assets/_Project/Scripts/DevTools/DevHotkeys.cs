@@ -93,6 +93,7 @@ public class DevHotkeys : MonoBehaviour
     private const string DevInterruptKeyA = "DevTestA";
     private const string DevInterruptKeyB = "DevTestB";
 
+    private float _hotkeysBlockedUntil = -1f; // QTE 中與剛結束時不讀快捷鍵
     private PlayerHealth _playerHealth;
     private PlayerEffects _playerEffects;
     private PlayerController _playerController;
@@ -276,6 +277,17 @@ public class DevHotkeys : MonoBehaviour
             {
                 gameManager.DevUnlock();
             }
+            return;
+        }
+
+        // 2026-12-20：捏熄菸蒂的拼字 QTE 會用到 L、N、H、R 等字母，和開發者快捷鍵撞鍵
+        // （拼 CLEAN 按到 L 會變成「捏熄全部」，QTE 直接結束）。QTE 中與結束後 0.5 秒內暫停所有開發者快捷鍵。
+        if (SmokerNPC.ActiveQte != null)
+        {
+            _hotkeysBlockedUntil = Time.unscaledTime + 0.5f;
+        }
+        if (Time.unscaledTime < _hotkeysBlockedUntil)
+        {
             return;
         }
 
