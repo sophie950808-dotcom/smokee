@@ -1,0 +1,38 @@
+{
+    "name": "Babble.Samples",
+    "rootNamespace": "Babble.Samples",
+    "references": [
+        "Babble.Runtime",
+        "Babble.TMP",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "BABBLE_TMP",
+        "BABBLE_UGUI"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.textmeshpro",
+            "expression": "0.0.1",
+            "define": "BABBLE_TMP"
+        },
+        {
+            "name": "com.unity.ugui",
+            "expression": "2.0.0",
+            "define": "BABBLE_TMP"
+        },
+        {
+            "name": "com.unity.ugui",
+            "expression": "0.0.1",
+            "define": "BABBLE_UGUI"
+        }
+    ],
+    "noEngineReferences": false
+}

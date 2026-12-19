@@ -322,10 +322,13 @@ public class EndingCutsceneDirector : MonoBehaviour
         _subtitleText.text = line;
         _subtitleGroup.alpha = 1f;
         _subtitleCanvasObj.SetActive(true);
+        if (speaker == "大煙怪 BOSS") UDialogueBabble.Attach(gameObject).Play(speaker, line);
+        else if (TryGetComponent<UDialogueBabble>(out var babble)) babble.Stop();
     }
 
     private void HideSubtitle()
     {
+        if (TryGetComponent<UDialogueBabble>(out var babble)) babble.Stop();
         if (_subtitleCanvasObj != null) _subtitleCanvasObj.SetActive(false);
     }
 
@@ -422,6 +425,7 @@ public class EndingCutsceneDirector : MonoBehaviour
 
     private void CleanupAll()
     {
+        if (TryGetComponent<UDialogueBabble>(out var babble)) babble.Stop();
         if (_subtitleCanvasObj != null)
         {
             Destroy(_subtitleCanvasObj);

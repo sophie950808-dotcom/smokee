@@ -55,6 +55,9 @@ public static class UArtTheme
     private static void StyleImage(Image i)
     {
         var ownerCanvas=i.GetComponentInParent<Canvas>(true);
+        if(ownerCanvas&&(ownerCanvas.name=="SettingsCanvas"||ownerCanvas.name=="HealthInfoCanvas"||ownerCanvas.name=="CreditCanvas")&&(i.name=="SettingsPanel"||i.name=="HealthInfoPanel"||i.name=="CreditPanel"||i.name=="Viewport"||i.name=="UArtReadingSurface"))
+        {i.sprite=null;i.color=Color.clear;if(i.name=="UArtReadingSurface")i.gameObject.SetActive(false);return;}
+
         if(ownerCanvas&&ownerCanvas.name=="B16_BossBriefingCanvas")
         {if(i.name=="Backdrop"){i.sprite=null;i.color=new Color(0,0,0,.12f);return;}if(i.name=="BriefingCard"){i.sprite=Art("flat-panel");i.type=Image.Type.Sliced;i.color=new Color(1,1,1,.86f);return;}}
         if(i.GetComponentInParent<BossHealthBar>(true)){if(i.name=="Panel")i.enabled=false;return;}
@@ -131,6 +134,10 @@ public static class UArtTheme
     public static void StyleText(TMP_Text t)
     {
         if(!t||t.name.StartsWith("UArt"))return;
+        var pageCanvas=t.GetComponentInParent<Canvas>(true);
+        if(pageCanvas&&(pageCanvas.name=="SettingsCanvas"||pageCanvas.name=="HealthInfoCanvas"||pageCanvas.name=="CreditCanvas"))
+        {t.font=CubicFontThemeRuntime.Resolve(t.font);if(!t.GetComponentInParent<Button>(true)){Plain(t);if(t.name=="Title"||t.name=="GameTitle")t.color=new Color(1,.84f,.5f,1);}return;}
+
         var briefing=t.GetComponentInParent<Canvas>(true);if(briefing&&briefing.name=="B16_BossBriefingCanvas"){t.font=CubicFontThemeRuntime.Resolve(t.font);return;}
         if(t.GetComponentInParent<BossHealthBar>(true)){t.font=CubicFontThemeRuntime.Resolve(t.font);if(t.name!="UArtBossHealthValue")Plain(t);return;}
         if(t.name=="SelectedName"&&(t.GetComponentInParent<InventoryUI>(true)||Under<HotbarUI>(t))){t.font=CubicFontThemeRuntime.Resolve(t.font);t.fontSize=28;t.enableAutoSizing=false;Plain(t);return;}

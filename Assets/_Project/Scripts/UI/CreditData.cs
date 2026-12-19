@@ -15,6 +15,7 @@ public sealed class CreditData : ScriptableObject
     [Tooltip("遊戲標題。")] public string GameTitle = "菸菸一熄";
     [Tooltip("正式製作名單，不用代號推測姓名。")] public List<Member> Members = new List<Member>();
     [Tooltip("指導老師姓名。")] public string Instructor;
+    [Tooltip("助教姓名，與指導老師分開標示；未提供時不顯示。")] public string TeachingAssistant;
     [Header("來源與致謝")]
     [TextArea(6, 18), Tooltip("依團隊素材清單整理的來源及授權說明。")] public string Assets;
     [TextArea(4, 12), Tooltip("衛教資料來源與致謝。")] public string Education;
@@ -32,9 +33,11 @@ public sealed class CreditData : ScriptableObject
         var lines = new List<string>();
         foreach (Member member in Members)
             if (member != null && !string.IsNullOrWhiteSpace(member.Name))
-                lines.Add("<b><color=#984D29>" + member.Name + "</color></b>\n" + member.Role);
+                lines.Add("<b><color=#F2C77E>" + member.Name + "</color></b>\n" + member.Role);
         if (lines.Count == 0) lines.Add("製作團隊名單待提供");
-        lines.Add("<color=#984D29>指導老師</color>\n<b>" + (string.IsNullOrWhiteSpace(Instructor) ? "待提供" : Instructor) + "</b>");
+        lines.Add("<color=#F2C77E>指導老師</color>\n<b>" + (string.IsNullOrWhiteSpace(Instructor) ? "待提供" : Instructor) + "</b>");
+        if (!string.IsNullOrWhiteSpace(TeachingAssistant))
+            lines.Add("<color=#F2C77E>助教</color>\n<b>" + TeachingAssistant + "</b>");
         return string.Join("\n\n", lines);
     }
 }

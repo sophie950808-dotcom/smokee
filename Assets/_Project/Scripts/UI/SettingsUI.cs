@@ -1,71 +1,66 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-
-/// <summary>C29 設定面板；只透過 GameSettings 讀寫持久設定。</summary>
+/// <summary>可捲動的設定頁；所有音量與震動只透過 GameSettings 保存。</summary>
 public sealed class SettingsUI : MonoBehaviour
 {
-    [SerializeField, Tooltip("Cubic 字型。")] private TMP_FontAsset _font;
-    [SerializeField, Tooltip("面板根物件。")] private GameObject _root;
-    [SerializeField, Tooltip("主音量滑桿。")] private Slider _volume;
-    [SerializeField, Tooltip("鏡頭震動滑桿。")] private Slider _shake;
-    [SerializeField, Tooltip("主音量百分比。")] private TMP_Text _volumeValue;
-    [SerializeField, Tooltip("震動百分比。")] private TMP_Text _shakeValue;
-    [SerializeField, Tooltip("關閉按鈕。")] private Button _close;
+    [SerializeField] private TMP_FontAsset _font;
+    [SerializeField] private GameObject _root;
+    [SerializeField] private Slider _volume,_shake,_music,_effects;
+    [SerializeField] private TMP_Text _volumeValue,_shakeValue,_musicValue,_effectsValue;
+    [SerializeField] private Button _close;
+    [SerializeField] private ScrollRect _scroll;
+    private float _nextFeedback;
     /// <summary>目前是否顯示。</summary>
-    public bool IsShowing => _root && _root.activeSelf;
-    private void Awake() { EnsureView(); Close(); }
-    private void OnEnable() { GameSettings.OnSettingsChanged += Refresh; }
-    private void OnDisable() { GameSettings.OnSettingsChanged -= Refresh; Close(); }
-    /// <summary>顯示時重新讀取設定，保留其他介面或開發者鍵的變動。</summary>
-    public void Show() { EnsureView(); Refresh(); _root.SetActive(true); }
-    /// <summary>返回主選單或原本的暫停面板。</summary>
-    public void Close() { if (_root) _root.SetActive(false); }
-    /// <summary>同步滑桿，不觸發寫入事件。</summary>
+    public bool IsShowing=>_root&&_root.activeSelf;
+    private void Awake(){EnsureView();Close();}
+    private void OnEnable(){GameSettings.OnSettingsChanged+=Refresh;}
+    private void OnDisable(){GameSettings.OnSettingsChanged-=Refresh;Close();}
+    /// <summary>重新載入設定，從頂部開啟。</summary>
+    public void Show(){EnsureView();Refresh();_root.SetActive(true);_scroll.verticalNormalizedPosition=1;if(_scroll.verticalScrollbar)_scroll.verticalScrollbar.value=1;UWorldBlurBackdrop.Ensure(_root).RefreshBackground();}
+    /// <summary>返回原本畫面。</summary>
+    public void Close(){if(_root)_root.SetActive(false);}
+    /// <summary>同步百分比而不重複觸發寫入。</summary>
     public void Refresh()
     {
-        if (!_volume || !_shake) return;
-        _volume.SetValueWithoutNotify(GameSettings.MasterVolume);
-        _shake.SetValueWithoutNotify(GameSettings.CameraShakeIntensity);
-        _volumeValue.text = Mathf.RoundToInt(GameSettings.MasterVolume * 100) + "%";
-        _shakeValue.text = GameSettings.CameraShakeIntensity == 0 ? "關閉" : Mathf.RoundToInt(GameSettings.CameraShakeIntensity * 100) + "%";
+        if(!_volume||!_music||!_effects||!_shake)return;
+        _volume.SetValueWithoutNotify(GameSettings.MasterVolume);_music.SetValueWithoutNotify(GameSettings.MusicVolume);_effects.SetValueWithoutNotify(GameSettings.SoundEffectsVolume);_shake.SetValueWithoutNotify(GameSettings.CameraShakeIntensity);
+        _volumeValue.text=Percent(GameSettings.MasterVolume);_musicValue.text=Percent(GameSettings.MusicVolume);_effectsValue.text=Percent(GameSettings.SoundEffectsVolume);_shakeValue.text=Percent(GameSettings.CameraShakeIntensity);
     }
-    private void VolumeChanged(float value) { if (Application.isPlaying) GameSettings.MasterVolume = value; Refresh(); }
-    private void ShakeChanged(float value) { if (Application.isPlaying) GameSettings.CameraShakeIntensity = value; Refresh(); }
-    /// <summary>建立可儲存的視圖並接線；重複呼叫不會新增面板。</summary>
+    private string Percent(float value)=>Mathf.RoundToInt(value*100)+"%";
+    private void Feedback(){if(Application.isPlaying&&Time.unscaledTime>=_nextFeedback){_nextFeedback=Time.unscaledTime+.18f;UStageAudio.Click();}}
+    private void VolumeChanged(float v){if(Application.isPlaying)GameSettings.MasterVolume=v;Refresh();Feedback();}
+    private void MusicChanged(float v){if(Application.isPlaying)GameSettings.MusicVolume=v;Refresh();}
+    private void EffectsChanged(float v){if(Application.isPlaying)GameSettings.SoundEffectsVolume=v;Refresh();Feedback();}
+    private void ShakeChanged(float v){if(Application.isPlaying)GameSettings.CameraShakeIntensity=v;Refresh();}
+    /// <summary>將舊版兩滑桿升級為可捲動內容，保留外部 SettingsUI 入口。</summary>
     public void EnsureView()
     {
-        if (!_root)
+        if(!_root||!_scroll||!_music||!_effects)
         {
-            var canvas = CUIBuilder.Canvas(transform, "SettingsCanvas", 800);
-            _root = canvas.gameObject;
-            var panel = CUIBuilder.Image(canvas, "SettingsPanel", new Vector2(1920,1080), Vector2.zero, new Color(.035f,.065f,.075f,1));
-            Text(panel.transform,"Title", "遊戲設定", 64, new Vector2(0,400), new Vector2(1500,100));
-            Text(panel.transform,"VolumeLabel", "主音量", 44, new Vector2(-490,190), new Vector2(400,90));
-            Text(panel.transform,"ShakeLabel", "鏡頭震動強度", 44, new Vector2(-490,-20), new Vector2(540,90));
-            _volume = MakeSlider(panel.transform,"Volume",new Vector2(130,190));
-            _shake = MakeSlider(panel.transform,"Shake",new Vector2(130,-20));
-            _volumeValue = Text(panel.transform,"VolumeValue","",40,new Vector2(660,190),new Vector2(240,90));
-            _shakeValue = Text(panel.transform,"ShakeValue","",40,new Vector2(660,-20),new Vector2(240,90));
-            Text(panel.transform,"Explanation","0% 音量為靜音。震動關閉後，命中頓幀仍會保留。\n調整會立即套用並自動儲存。",32,new Vector2(0,-225),new Vector2(1580,140));
-            _close = CUIBuilder.Button(panel.transform,"Close",new Vector2(480,90),new Vector2(0,-410),"返回原畫面",_font);
-            _close.GetComponentInChildren<TMP_Text>().fontSize=36;
+            if(_root){_root.SetActive(false);_root.name="SettingsCanvasLegacy";}
+            var canvas=CUIBuilder.Canvas(transform,"SettingsCanvas",800);_root=canvas.gameObject;
+            var panel=CUIBuilder.Image(canvas,"SettingsPanel",new Vector2(1920,1080),Vector2.zero,Color.clear);panel.raycastTarget=false;
+            var title=CUIBuilder.Text(panel.transform,"Title",new Vector2(1400,90),new Vector2(0,390),"遊戲設定",52,_font);
+            var viewport=CUIBuilder.Rect(panel.transform,"UArtSettingsViewport",new Vector2(1200,610),new Vector2(0,-10));viewport.gameObject.AddComponent<RectMask2D>();var hit=viewport.gameObject.AddComponent<Image>();hit.color=Color.clear;
+            var content=CUIBuilder.Rect(viewport,"UArtSettingsContent",new Vector2(1120,820),Vector2.zero);content.anchorMin=content.anchorMax=content.pivot=new Vector2(.5f,1);
+            _volume=Row(content,"Volume","主音量",55,out _volumeValue);_music=Row(content,"Music","背景音樂",195,out _musicValue);_effects=Row(content,"Effects","音效",335,out _effectsValue);_shake=Row(content,"Shake","鏡頭震動強度",475,out _shakeValue);
+            var explanation=CUIBuilder.Text(content,"Explanation",new Vector2(1000,130),new Vector2(0,-690),"調整會立即套用並自動儲存。\n主音量控制全部聲音；音樂與音效可分別調整。\n震動設為 0% 可關閉鏡頭震動。",28,_font);explanation.alignment=TextAlignmentOptions.Left;explanation.rectTransform.anchorMin=explanation.rectTransform.anchorMax=new Vector2(.5f,1);
+            _scroll=viewport.gameObject.AddComponent<ScrollRect>();_scroll.viewport=viewport;_scroll.content=content;_scroll.horizontal=false;_scroll.movementType=ScrollRect.MovementType.Clamped;_scroll.scrollSensitivity=48;
+            var track=CUIBuilder.Image(panel.transform,"UArtSettingsScrollbar",new Vector2(22,610),new Vector2(640,-10),new Color(0,0,0,.4f));var handle=CUIBuilder.Image(track.transform,"UArtSettingsScrollHandle",new Vector2(22,120),Vector2.zero,UArtTheme.Orange);
+            var scrollbar=track.gameObject.AddComponent<Scrollbar>();handle.rectTransform.sizeDelta=Vector2.zero;scrollbar.handleRect=handle.rectTransform;scrollbar.targetGraphic=handle;scrollbar.direction=Scrollbar.Direction.BottomToTop;_scroll.verticalScrollbar=scrollbar;_scroll.verticalScrollbarVisibility=ScrollRect.ScrollbarVisibility.Permanent;
+            _close=CUIBuilder.Button(panel.transform,"Close",new Vector2(460,82),new Vector2(0,-420),"返回原畫面",_font);
+            UWorldBlurBackdrop.Ensure(_root);
         }
-        _volume.onValueChanged.RemoveListener(VolumeChanged); _volume.onValueChanged.AddListener(VolumeChanged);
-        _shake.onValueChanged.RemoveListener(ShakeChanged); _shake.onValueChanged.AddListener(ShakeChanged);
-        _close.onClick.RemoveListener(Close); _close.onClick.AddListener(Close);
+        _volume.onValueChanged.RemoveListener(VolumeChanged);_volume.onValueChanged.AddListener(VolumeChanged);_music.onValueChanged.RemoveListener(MusicChanged);_music.onValueChanged.AddListener(MusicChanged);_effects.onValueChanged.RemoveListener(EffectsChanged);_effects.onValueChanged.AddListener(EffectsChanged);_shake.onValueChanged.RemoveListener(ShakeChanged);_shake.onValueChanged.AddListener(ShakeChanged);_close.onClick.RemoveListener(Close);_close.onClick.AddListener(Close);
     }
-    private TMP_Text Text(Transform parent,string name,string text,float size,Vector2 pos,Vector2 box)
-        => CUIBuilder.Text(parent,name,box,pos,text,size,_font);
-    private Slider MakeSlider(Transform parent,string name,Vector2 pos)
+    private Slider Row(RectTransform parent,string name,string label,float top,out TMP_Text value)
     {
-        RectTransform root=CUIBuilder.Rect(parent,name,new Vector2(720,90),pos);
-        Image track=CUIBuilder.Image(root,"Track",new Vector2(720,22),Vector2.zero,new Color(.18f,.27f,.30f));
-        var area=CUIBuilder.Rect(root,"HandleArea",new Vector2(672,90),Vector2.zero);
-        Image handle=CUIBuilder.Image(area,"Handle",new Vector2(48,76),Vector2.zero,new Color(.45f,.87f,.70f));
-        Slider slider=root.gameObject.AddComponent<Slider>(); slider.targetGraphic=handle; slider.handleRect=handle.rectTransform;
-        slider.minValue=0;slider.maxValue=1;slider.wholeNumbers=false; slider.direction=Slider.Direction.LeftToRight;
-        slider.navigation=new Navigation{mode=Navigation.Mode.None};
-        return slider;
+        var text=CUIBuilder.Text(parent,name+"Label",new Vector2(1000,50),new Vector2(0,-top),label,34,_font);text.alignment=TextAlignmentOptions.Left;text.rectTransform.anchorMin=text.rectTransform.anchorMax=new Vector2(.5f,1);
+        var row=CUIBuilder.Rect(parent,name,new Vector2(780,60),new Vector2(-80,-top-60));row.anchorMin=row.anchorMax=new Vector2(.5f,1);var track=CUIBuilder.Image(row,"UArtSliderTrack",new Vector2(780,14),Vector2.zero,new Color(.9f,.88f,.82f,.55f));track.raycastTarget=false;
+        var area=CUIBuilder.Rect(row,"HandleArea",new Vector2(744,60),Vector2.zero);var handle=CUIBuilder.Image(area,"UArtSliderHandle",new Vector2(36,44),Vector2.zero,UArtTheme.Orange);
+        var hit=row.gameObject.AddComponent<Image>();hit.color=Color.clear;hit.raycastTarget=true;
+        var slider=row.gameObject.AddComponent<Slider>();slider.targetGraphic=handle;slider.handleRect=handle.rectTransform;slider.minValue=0;slider.maxValue=1;slider.navigation=new Navigation{mode=Navigation.Mode.None};
+        value=CUIBuilder.Text(parent,name+"Value",new Vector2(140,50),new Vector2(455,-top-60),"",30,_font);value.rectTransform.anchorMin=value.rectTransform.anchorMax=new Vector2(.5f,1);return slider;
     }
 }

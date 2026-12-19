@@ -105,6 +105,7 @@ public class OpeningSequence : MonoBehaviour
     private float blackFadeAlpha = 0f;
     private string narrativeSubtitle = "";
     private bool showSubtitle = false;
+    private Sprite _warningPortrait;
 
     private void Start()
     {
@@ -247,7 +248,7 @@ public class OpeningSequence : MonoBehaviour
                 subStyle.normal.textColor = Color.white;
 
                 GUI.Label(new Rect(Screen.width*.08f, Screen.height / 2f - 100, Screen.width*.84f, 170), narrativeSubtitle, subStyle);
-                if(narrativeSubtitle.Contains("重新選擇"))UOpeningWarningArt.Draw();
+                if(narrativeSubtitle.Contains("二手菸"))UOpeningWarningArt.Draw(_warningPortrait);
             }
         }
     }
@@ -516,6 +517,7 @@ public class OpeningSequence : MonoBehaviour
         if (route == OpeningRoute.AcceptSmoke)
         {
             PasserbyProfile selected = _passerbyProfiles[UnityEngine.Random.Range(0, _passerbyProfiles.Length)];
+            _warningPortrait = UOpeningWarningArt.ResolvePortrait(selected.roleName,selected.portrait);
             StartCoroutine(_acceptSmokeShowsResult
                 ? RouteA_PunchAndRestartRoutine(selected)
                 : RouteA_PunishAndDieRoutine(selected));
@@ -651,7 +653,7 @@ public class OpeningSequence : MonoBehaviour
             var lines = new List<DialogueLine>
             {
                 new DialogueLine { Speaker = "", Text = $"{profile.roleName}咳了幾聲大罵：" },
-                new DialogueLine { Speaker = profile.roleName, Text = (profile.line ?? "").Replace("「", "").Replace("」", ""), Portrait = profile.portrait },
+                new DialogueLine { Speaker = profile.roleName, Text = (profile.line ?? "").Replace("「", "").Replace("」", ""), Portrait = UOpeningWarningArt.ResolvePortrait(profile.roleName,profile.portrait) },
                 new DialogueLine { Speaker = "", Text = $"然後{profile.attackMethod}將你擊倒！" },
             };
             bool done = false;

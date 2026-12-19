@@ -2,7 +2,7 @@ using UnityEngine;
 
 /// <summary>
 /// SND02 劇情音效播放器（咳嗽、AI 短劇、老奶奶自製旋律哼歌、車庫門、傳送）。
-/// 使用 Unity AudioSource，自動跟隨 A 的 GameSettings.MasterVolume（AudioListener.volume）。
+/// 使用 Unity AudioSource，主音量由 AudioListener 控制，劇情音效另乘 GameSettings.SoundEffectsVolume。
 /// 支援在 Inspector 直接替換任何 .wav / .ogg / .mp3 音效檔。
 /// </summary>
 public class StoryAudioPlayer : MonoBehaviour
@@ -25,7 +25,7 @@ public class StoryAudioPlayer : MonoBehaviour
     private AudioSource _aiDramaSource;
     private AudioSource _humSource;
     private UAudioMixProfile _mix;
-    private float _phoneLevel,_lastCough=-10;
+    private float _phoneLevel,_phoneMixVolume,_lastCough=-10;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics() => Instance = null;
@@ -44,13 +44,17 @@ public class StoryAudioPlayer : MonoBehaviour
         _oneShotSource = CreateSource("StorySFX_OneShot", loop: false);
         _aiDramaSource = CreateSource("StorySFX_AiDrama", loop: true);
         _humSource = CreateSource("StorySFX_GrandmaHum", loop: false);
+        ApplySoundVolume();
     }
+
+    private void OnEnable(){GameSettings.OnSettingsChanged+=ApplySoundVolume;}
 
     private void OnDestroy()
     {
         if (Instance == this) Instance = null;
     }
 
+    /// <summary>播放咳嗽音效，沿用短暫防重複間隔。</summary>
     public void PlayCough()
     {
         if (_coughClip != null && _oneShotSource != null && Time.unscaledTime-_lastCough>.85f)
@@ -59,6 +63,7 @@ public class StoryAudioPlayer : MonoBehaviour
         }
     }
 
+    /// <summary>播放車庫門音效。</summary>
     public void PlayGarageDoor()
     {
         if (_garageDoorClip != null && _oneShotSource != null)
@@ -67,6 +72,7 @@ public class StoryAudioPlayer : MonoBehaviour
         }
     }
 
+    /// <summary>播放傳送音效。</summary>
     public void PlayTeleport()
     {
         if (_teleportClip != null && _oneShotSource != null)
@@ -75,25 +81,30 @@ public class StoryAudioPlayer : MonoBehaviour
         }
     }
 
+    /// <summary>開始手機音訊；normalizedVolume 仍代表劇情中的手機音量。</summary>
     public void StartAiDrama(float normalizedVolume = 1f)
     {
         if (_aiDramaClip == null || _aiDramaSource == null) return;
         _aiDramaSource.clip = _aiDramaClip;
-        _phoneLevel=Mathf.Clamp01(normalizedVolume);_aiDramaSource.volume = _phoneLevel * _aiDramaMaxVolume * (_mix?_mix.Gain(_aiDramaClip.name):1);
+        _phoneLevel=Mathf.Clamp01(normalizedVolume);_phoneMixVolume = _phoneLevel * _aiDramaMaxVolume * (_mix?_mix.Gain(_aiDramaClip.name):1);
+        ApplySoundVolume();
         if (!_aiDramaSource.isPlaying) _aiDramaSource.Play();
     }
 
+    /// <summary>設定手機自身音量，與玩家的音效設定各自相乘一次。</summary>
     public void SetAiDramaVolume(float normalizedVolume)
     {
         if (_aiDramaSource == null) return;
         float v = Mathf.Clamp01(normalizedVolume);_phoneLevel=v;
-        _aiDramaSource.volume = v * _aiDramaMaxVolume * (_mix&&_aiDramaClip?_mix.Gain(_aiDramaClip.name):1);
+        _phoneMixVolume = v * _aiDramaMaxVolume * (_mix&&_aiDramaClip?_mix.Gain(_aiDramaClip.name):1);
+        ApplySoundVolume();
         if (v <= 0.001f && _aiDramaSource.isPlaying)
         {
             _aiDramaSource.Stop();
         }
     }
 
+    /// <summary>結束手機音訊。</summary>
     public void StopAiDrama()
     {
         _phoneLevel=0;
@@ -103,14 +114,16 @@ public class StoryAudioPlayer : MonoBehaviour
         }
     }
 
+    /// <summary>播放奶奶原本的自製哼唱旋律。</summary>
     public void PlayGrandmaHum()
     {
         if (_grandmaHumClip == null || _humSource == null) return;
         _humSource.clip = _grandmaHumClip;
-        _humSource.volume = _grandmaHumVolume;
+        ApplySoundVolume();
         _humSource.Play();
     }
 
+    /// <summary>結束奶奶哼唱。</summary>
     public void StopGrandmaHum()
     {
         if (_humSource != null && _humSource.isPlaying)
@@ -119,8 +132,25 @@ public class StoryAudioPlayer : MonoBehaviour
         }
     }
 
-    private void Update(){if(_aiDramaSource&&_aiDramaSource.isPlaying){float dialogue=DialogueUI.Instance&&DialogueUI.Instance.IsShowing?.5f:1f;float gain=_mix&&_aiDramaClip?_mix.Gain(_aiDramaClip.name):1;_aiDramaSource.volume=Mathf.MoveTowards(_aiDramaSource.volume,_phoneLevel*_aiDramaMaxVolume*gain*dialogue,Time.unscaledDeltaTime*.8f);}}
-    private void OnDisable(){StopAiDrama();StopGrandmaHum();}
+    private void Update()
+    {
+        if(_aiDramaSource&&_aiDramaSource.isPlaying)
+        {
+            float dialogue=DialogueUI.Instance&&DialogueUI.Instance.IsShowing?.5f:1f;
+            float gain=_mix&&_aiDramaClip?_mix.Gain(_aiDramaClip.name):1;
+            _phoneMixVolume=Mathf.MoveTowards(_phoneMixVolume,_phoneLevel*_aiDramaMaxVolume*gain*dialogue,Time.unscaledDeltaTime*.8f);
+            _aiDramaSource.volume=Mathf.Clamp01(_phoneMixVolume*GameSettings.SoundEffectsVolume);
+        }
+    }
+    // 音效設定只影響輸出，保留手機小遊戲的 normalizedVolume 與對話壓低的基準值。
+    private void ApplySoundVolume()
+    {
+        float level=GameSettings.SoundEffectsVolume;
+        if(_oneShotSource)_oneShotSource.volume=level;
+        if(_aiDramaSource)_aiDramaSource.volume=Mathf.Clamp01(_phoneMixVolume*level);
+        if(_humSource)_humSource.volume=Mathf.Clamp01(_grandmaHumVolume*level);
+    }
+    private void OnDisable(){GameSettings.OnSettingsChanged-=ApplySoundVolume;StopAiDrama();StopGrandmaHum();}
     private AudioSource CreateSource(string childName, bool loop)
     {
         GameObject go = new GameObject(childName);

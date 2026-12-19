@@ -24,14 +24,18 @@ public sealed class UStageAudio:MonoBehaviour
         var p=PhaseManager.Instance;if(!p)return "Carefree";
         switch(p.CurrentPhase){case GamePhase.Phase3:return "Volatile Reaction";case GamePhase.Ending:return "Long Road Ahead";case GamePhase.Phase2:if(!p.IsEventInProgress)return "Local Forecast";return p.CurrentEventIndex==0?"Life of Riley":p.CurrentEventIndex==1?"Comfortable Mystery":"Last Kiss Goodnight";case GamePhase.Phase1:case GamePhase.Tutorial:return "Local Forecast";default:return "Carefree";}
     }
+    private void OnEnable(){GameSettings.OnSettingsChanged+=ApplyChannelVolumes;}
+    private void OnDisable(){GameSettings.OnSettingsChanged-=ApplyChannelVolumes;}
+    private void ApplyChannelVolumes(){if(_effects)_effects.volume=GameSettings.SoundEffectsVolume;if(_music!=null)foreach(var music in _music)if(music&&!music.isPlaying)music.volume=0;}
     private void Update()
     {
+        ApplyChannelVolumes();
         int scene=SceneManager.GetActiveScene().handle;if(_scene!=scene){_scene=scene;_mood=null;_pendingLose=0;}
         _duck=Mathf.Max(0,_duck-Time.unscaledDeltaTime);
         if(_pendingLose>0){_pendingLose-=Time.unscaledDeltaTime;if(_pendingLose<=0)Cue("failure",.7f);}
         _check-=Time.unscaledDeltaTime;if(_check<=0){_check=.2f;Bind();string key=Select();if(key!=_key){var clip=Resources.Load<AudioClip>("UAudio/"+key);if(clip){_key=key;_active=1-_active;_music[_active].clip=clip;_music[_active].volume=0;_music[_active].Play();}}}
         bool quiet=GameManager.Instance&&(GameManager.Instance.IsInterrupted||GameManager.Instance.State==GameState.Paused);float level=_duck>0?.025f:quiet?.09f:.23f;
-        for(int i=0;i<2;i++){float gain=_mix&&_music[i].clip?_mix.Gain(_music[i].clip.name):1;float target=i==_active?Mathf.Clamp01(level*gain):0;_music[i].volume=Mathf.MoveTowards(_music[i].volume,target,Time.unscaledDeltaTime*.28f);if(i!=_active&&_music[i].volume<=0&&_music[i].isPlaying)_music[i].Stop();}
+        for(int i=0;i<2;i++){float gain=_mix&&_music[i].clip?_mix.Gain(_music[i].clip.name):1;float target=i==_active?Mathf.Clamp01(level*gain*GameSettings.MusicVolume):0;_music[i].volume=GameSettings.MusicVolume<=0?0:Mathf.MoveTowards(_music[i].volume,target,Time.unscaledDeltaTime*.28f);if(i!=_active&&_music[i].volume<=0&&_music[i].isPlaying)_music[i].Stop();}
     }
     private void Bind()
     {
@@ -48,7 +52,7 @@ public sealed class UStageAudio:MonoBehaviour
     /// <summary>配樂暫時換成指定情緒；傳空字串恢復階段音樂。</summary>
     public static void Mood(string track){if(!Application.isPlaying)return;if(!_instance)Install();_instance._scene=SceneManager.GetActiveScene().handle;_instance._mood=track;_instance._check=0;}
     /// <summary>播放有實測音量補償的音效，短暫降低配樂。</summary>
-    public static void Cue(string name,float volume=1){if(!Application.isPlaying)return;if(!_instance)Install();var clip=Resources.Load<AudioClip>("UAudio/"+name);if(!clip)return;float gain=_instance._mix?_instance._mix.Gain(name):1;_instance._effects.PlayOneShot(clip,Mathf.Clamp01(volume*gain));if(name=="victory"||name=="failure")_instance._duck=clip.length+.4f;}
+    public static void Cue(string name,float volume=1){if(!Application.isPlaying)return;if(!_instance)Install();var clip=Resources.Load<AudioClip>("UAudio/"+name);if(!clip)return;float gain=_instance._mix?_instance._mix.Gain(name):1;_instance._effects.volume=GameSettings.SoundEffectsVolume;_instance._effects.PlayOneShot(clip,Mathf.Clamp01(volume*gain));if(name=="victory"||name=="failure")_instance._duck=clip.length+.4f;}
     /// <summary>接受香菸路線共用的命中與倒下提示。</summary>
     public static void OpeningDefeat(){Cue("knockdown",.85f);if(_instance)_instance._pendingLose=.35f;}
     /// <summary>按鈕點擊聲。</summary>
