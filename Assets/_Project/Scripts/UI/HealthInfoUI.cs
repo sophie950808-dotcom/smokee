@@ -21,7 +21,7 @@ public sealed class HealthInfoUI : MonoBehaviour
     private void Awake() { EnsureView(); Close(); }
     private void OnDisable() { Close(); }
     /// <summary>從第一頁開啟衛教資訊。</summary>
-    public void Show() { EnsureView(); _root.SetActive(true); ShowPage(0); }
+    public void Show() { EnsureView(); _root.SetActive(true); ShowPage(0); UWorldBlurBackdrop.Ensure(_root).RefreshBackground(); }
     /// <summary>返回原本面板。</summary>
     public void Close() { if(_root) _root.SetActive(false); }
     /// <summary>顯示指定分頁，限制於資料範圍內。</summary>
@@ -59,6 +59,7 @@ public sealed class HealthInfoUI : MonoBehaviour
             _close=Button(panel.transform,"Close","返回原畫面",-230,420);
             _link=Button(panel.transform,"SourceLink","查看官方資料",230,420);
         }
+        UWorldBlurBackdrop.Ensure(_root);
         ApplyReadableLayout();
         _previous.onClick.RemoveListener(Previous); _previous.onClick.AddListener(Previous);
         _next.onClick.RemoveListener(Next); _next.onClick.AddListener(Next);

@@ -34,6 +34,7 @@ public sealed class CreditUI : MonoBehaviour
         _onClosed = onClosed;
         _root.SetActive(true);
         ShowPage(0);
+        UWorldBlurBackdrop.Ensure(_root).RefreshBackground();
     }
 
     /// <summary>關閉 Credit，完成通知只呼叫一次。</summary>
@@ -92,7 +93,7 @@ public sealed class CreditUI : MonoBehaviour
     /// <summary>建立尚未配置的 Credit 視圖，不建立額外遊戲管理器。</summary>
     public void EnsureView()
     {
-        if (_root) { ApplyReadableLayout();WireButtons(); return; }
+        if (_root) { UWorldBlurBackdrop.Ensure(_root);ApplyReadableLayout();WireButtons(); return; }
         RectTransform canvas = CUIBuilder.Canvas(transform, "CreditCanvas", 700);
         _root = canvas.gameObject;
         var panel = CUIBuilder.Image(canvas, "CreditPanel", new Vector2(1920, 1080), Vector2.zero, new Color(.035f, .065f, .075f, 1));
@@ -120,7 +121,7 @@ public sealed class CreditUI : MonoBehaviour
         _pageText = Label(panel.transform, "PageNumber", new Vector2(1440, 50), new Vector2(0, -350), "", 28);
         _survey = ActionButton(panel.transform, "Feedback", new Vector2(460, 88), new Vector2(-260, -445), "填寫回饋問卷");
         _close = ActionButton(panel.transform, "Close", new Vector2(460, 88), new Vector2(260, -445), "返回原畫面");
-        ApplyReadableLayout();WireButtons();
+        UWorldBlurBackdrop.Ensure(_root);ApplyReadableLayout();WireButtons();
     }
 
     private void ShowTeam() { ShowPage(0); }

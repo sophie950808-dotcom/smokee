@@ -29,14 +29,14 @@ public sealed class BossHealthBar : MonoBehaviour
             var found=panel.Find(name);var image=found?found.GetComponent<Image>():CUIBuilder.Image(panel,name,size,pos,color);
             var r=image.rectTransform;r.anchorMin=r.anchorMax=r.pivot=new Vector2(.5f,1);r.anchoredPosition=pos;r.sizeDelta=size;image.color=color;image.enabled=true;image.raycastTarget=false;return image;
         }
-        var track=Make("UArtBossHealthTrack",new Vector2(628,42),new Vector2(0,-34),new Color(.14f,.10f,.19f,.88f));track.sprite=UArtTheme.Art("health-tube");track.type=Image.Type.Sliced;
-        float previousFill=_fill.fillAmount;_fill=Make("UArtBossHealthFill",new Vector2(620,34),new Vector2(0,-38),new Color32(151,95,193,255));var fillRect=_fill.rectTransform;fillRect.anchorMin=fillRect.anchorMax=fillRect.pivot=new Vector2(.5f,1);fillRect.anchoredPosition=new Vector2(0,-38);fillRect.sizeDelta=new Vector2(620,34);_fill.enabled=true;_fill.sprite=UArtTheme.Art("health-tube");_fill.type=Image.Type.Filled;_fill.fillMethod=Image.FillMethod.Horizontal;_fill.fillOrigin=0;_fill.fillAmount=previousFill;_fill.color=new Color32(151,95,193,255);_fill.transform.SetAsLastSibling();
-        var glass=Make("UArtBossHealthGlass",new Vector2(628,42),new Vector2(0,-34),Color.white);glass.sprite=UArtTheme.Art("health-glass");glass.type=Image.Type.Sliced;glass.transform.SetAsLastSibling();
+        var track=Make("UArtBossHealthTrack",new Vector2(420,28),new Vector2(0,-28),new Color(.14f,.10f,.19f,.88f));track.sprite=UArtTheme.Art("health-tube");track.type=Image.Type.Sliced;
+        float previousFill=_fill.fillAmount;_fill=Make("UArtBossHealthFill",new Vector2(414,22),new Vector2(0,-31),new Color32(151,95,193,255));var fillRect=_fill.rectTransform;fillRect.anchorMin=fillRect.anchorMax=fillRect.pivot=new Vector2(.5f,1);fillRect.anchoredPosition=new Vector2(0,-31);fillRect.sizeDelta=new Vector2(414,22);_fill.enabled=true;_fill.sprite=UArtTheme.Art("health-tube");_fill.type=Image.Type.Filled;_fill.fillMethod=Image.FillMethod.Horizontal;_fill.fillOrigin=0;_fill.fillAmount=previousFill;_fill.color=new Color32(151,95,193,255);_fill.transform.SetAsLastSibling();
+        var glass=Make("UArtBossHealthGlass",new Vector2(420,28),new Vector2(0,-28),Color.white);glass.sprite=UArtTheme.Art("health-glass");glass.type=Image.Type.Sliced;glass.transform.SetAsLastSibling();
         void Label(TMP_Text text,Vector2 pos,Vector2 size,float font)
         {if(!text)return;var r=text.rectTransform;r.SetParent(panel,false);r.anchorMin=r.anchorMax=r.pivot=new Vector2(.5f,1);r.anchoredPosition=pos;r.sizeDelta=size;text.font=CubicFontThemeRuntime.Resolve(text.font);text.fontSize=font;text.enableAutoSizing=false;text.alignment=TextAlignmentOptions.Center;text.margin=Vector4.zero;UArtTheme.Plain(text);text.transform.SetAsLastSibling();}
-        var title=panel.Find("Title");if(title)Label(title.GetComponent<TMP_Text>(),Vector2.zero,new Vector2(700,32),26);
-        Label(_healthText,new Vector2(0,-40),new Vector2(600,32),24);
-        Label(_regenText,new Vector2(0,-78),new Vector2(700,32),22);
+        var title=panel.Find("Title");if(title)Label(title.GetComponent<TMP_Text>(),Vector2.zero,new Vector2(600,28),24);
+        Label(_healthText,new Vector2(0,-29),new Vector2(400,28),20);
+        Label(_regenText,new Vector2(0,-60),new Vector2(600,28),20);
     }
     private void OnEnable() => Bind();
     private void LateUpdate()

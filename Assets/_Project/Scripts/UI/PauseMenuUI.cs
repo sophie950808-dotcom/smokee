@@ -23,7 +23,7 @@ public sealed class PauseMenuUI : MonoBehaviour
     }
     private void Changed(bool paused)
     {
-        if(_root)_root.SetActive(paused);
+        if(_root){bool opened=paused&&!_root.activeSelf;_root.SetActive(paused);if(opened)UWorldBlurBackdrop.Ensure(_root).RefreshBackground();}
         if(!paused){if(_settings)_settings.Close();if(_information)_information.Close();}
     }
     private void Resume(){if(_manager)_manager.SetPaused(false);}
@@ -45,6 +45,7 @@ public sealed class PauseMenuUI : MonoBehaviour
             _restart=Button(panel.transform,"Restart","重新開始",-160);
             _menu=Button(panel.transform,"Menu","返回主選單",-290);
         }
+        UWorldBlurBackdrop.Ensure(_root);
         ApplyCompactLayout();Wire(_resume,Resume);Wire(_settingsButton,Settings);Wire(_infoButton,Information);Wire(_restart,Restart);Wire(_menu,Menu);
     }
     /// <summary>縮小暫停選單並保留背後的實際遊戲畫面。</summary>

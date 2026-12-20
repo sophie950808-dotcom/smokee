@@ -153,11 +153,13 @@ public sealed class DialogueUI : MonoBehaviour
     {
         int i = _history.Count - 1 - _reviewOffset;
         if (i < 0 || i >= _history.Count) return;
+        if (TryGetComponent<UDialogueBabble>(out var babble)) babble.Stop();
         ApplyLineVisual(_history[i]);
     }
 
     private void Advance()
     {
+        if (TryGetComponent<UDialogueBabble>(out var babble)) babble.Stop();
         _advancedFrame = Time.frameCount;
         if (++_index < _lines.Length)
         {
@@ -185,6 +187,7 @@ public sealed class DialogueUI : MonoBehaviour
         _speakerText.text = UStoryNames.Display(line.Speaker);
         if((_speakerText.text=="胡奶奶"||line.Speaker=="老奶奶")&&!string.IsNullOrEmpty(line.Text)&&line.Text.Contains("咳"))StoryAudioPlayer.Instance?.PlayCough();
         ApplyLineVisual(line);
+        if (Application.isPlaying) UDialogueBabble.Attach(gameObject).Play(line.Speaker, line.Text);
     }
 
     /// <summary>（2026-12-17 A 拆出）把一句台詞畫到對話框上（名字、內容、頭像、版面）。</summary>
@@ -252,6 +255,7 @@ public sealed class DialogueUI : MonoBehaviour
 
     private void OnDisable()
     {
+        if (TryGetComponent<UDialogueBabble>(out var babble)) babble.Stop();
         // 被移除或停用代表中止，不把未播放完畢誤報為完成。
         IsShowing = false;
         _onFinished = null;

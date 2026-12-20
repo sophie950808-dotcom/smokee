@@ -40,6 +40,18 @@ public static class GameSettings
         }
     }
 
+    /// <summary>背景音樂音量 0–1，與主音量相乘，預設 1。</summary>
+    public static float MusicVolume
+    {
+        get=>PlayerPrefs.GetFloat("Settings.MusicVolume",1f);
+        set{PlayerPrefs.SetFloat("Settings.MusicVolume",Mathf.Clamp01(value));PlayerPrefs.Save();OnSettingsChanged?.Invoke();}
+    }
+    /// <summary>音效與劇情聲音音量 0–1，與主音量相乘，預設 1。</summary>
+    public static float SoundEffectsVolume
+    {
+        get=>PlayerPrefs.GetFloat("Settings.SoundEffectsVolume",1f);
+        set{PlayerPrefs.SetFloat("Settings.SoundEffectsVolume",Mathf.Clamp01(value));PlayerPrefs.Save();OnSettingsChanged?.Invoke();}
+    }
     /// <summary>每次進入 Play 時清掉監聽者，並把存檔的主音量套用到 AudioListener。</summary>
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
