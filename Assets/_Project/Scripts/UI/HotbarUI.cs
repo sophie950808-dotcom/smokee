@@ -77,10 +77,12 @@ public sealed class HotbarUI : MonoBehaviour
         _controlTip=tipText;_controlTip.rectTransform.SetParent(canvas,false);_controlTip.rectTransform.sizeDelta=new Vector2(1000,80);_controlTip.rectTransform.anchoredPosition=new Vector2(0,-40);_controlTip.fontSize=32;
         tipText.color = new Color(0.92f, 0.95f, 1f, 0.92f);
 
-        // 2. 上方 BOSS 血條正下方常駐即時戰況指引
-        var guideBg = CUIBuilder.Image(canvas, "BossGuideBanner", new Vector2(960, 82), new Vector2(0, 165), new Color(0.05f, 0.09f, 0.14f, 0.84f));
+        // 2. 上方 BOSS 血條正下方精簡單行指引（只顯示剩餘吸菸者，不再佔據畫面正中央）
+        var guideBg = CUIBuilder.Image(canvas, "BossGuideBanner", new Vector2(820, 44), Vector2.zero, new Color(0.05f, 0.09f, 0.14f, 0.55f));
         _bossGuide = guideBg.rectTransform;
-        _bossGuideText = CUIBuilder.Text(guideBg.transform, "BossGuideText", new Vector2(920, 74), Vector2.zero, "", 23, Font);
+        _bossGuide.anchorMin = _bossGuide.anchorMax = _bossGuide.pivot = new Vector2(0.5f, 1f);
+        _bossGuide.anchoredPosition = new Vector2(0f, -352f);
+        _bossGuideText = CUIBuilder.Text(guideBg.transform, "BossGuideText", new Vector2(790, 38), Vector2.zero, "", 22, Font);
         _bossGuideText.color = new Color(0.98f, 0.96f, 0.85f, 1f);
         _bossGuide.gameObject.SetActive(false);
 
@@ -261,24 +263,8 @@ public sealed class HotbarUI : MonoBehaviour
             ? $"剩餘吸菸者：{smoking} / {Mathf.Max(smoking, totalSmokers)}（靠近按 E 掐熄菸頭，阻止大煙怪回血）"
             : "吸菸者已全部掐熄！大煙怪無法再回血，全力攻擊它！";
 
-        string line2;
-        switch (boss.State)
-        {
-            case BossState.Sky:
-                line2 = "大煙怪在空中 → 滾輪切到【遠程攻擊】按右鍵射擊！";
-                break;
-            case BossState.Ground:
-                line2 = "大煙怪降落地面了 → 靠近按【左鍵】近戰攻擊！";
-                break;
-            case BossState.Final:
-                line2 = "最終決戰 → 靠近【左鍵】近戰，或滾輪切【遠程攻擊】按右鍵打倒它！";
-                break;
-            default:
-                line2 = "準備迎戰大煙怪！注意閃避煙圈攻擊。";
-                break;
-        }
-
-        _bossGuideText.richText=true;_bossGuideText.text = UImportantCopy.Mark(line1 + "\n" + line2);
+        _bossGuideText.richText = true;
+        _bossGuideText.text = UImportantCopy.Mark(line1);
     }
 
     private void OnDisable()

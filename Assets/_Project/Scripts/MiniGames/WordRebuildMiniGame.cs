@@ -27,8 +27,8 @@ public sealed class WordRebuildMiniGame : MiniGameView
     private bool _broken, _checking;
     private int _wrongCount;
     private Button _hintButton;
-    private bool _hintUsed;
-    private bool _pieceHintUsed; // 【A 新增，2026-12-17】第二次提示：直接放好一塊正確詞片
+    private int _hintsUsed;
+    private const int MaxHintsPerRound = 2;
 
     /// <summary>目前回合，從零開始。</summary>
     public int RoundIndex { get; private set; }
@@ -45,7 +45,8 @@ public sealed class WordRebuildMiniGame : MiniGameView
         var r = Settings.Rounds[RoundIndex];
         _broken = false;
         _checking = false;
-        _wrongCount = 0;_hintUsed=false;_pieceHintUsed=false;
+        _wrongCount = 0;
+        _hintsUsed = 0;
         _tokens.Clear();
         _tokenImages.Clear();
         _slots.Clear();
@@ -128,11 +129,12 @@ public sealed class WordRebuildMiniGame : MiniGameView
             clicker.OnClicked = () => OnTokenClicked(tokenIdx);
         }
 
-        // 右下角「提示一下」按鈕：自動幫填一個還沒對的格子並鎖成綠色
-        Button hintBtn = CUIBuilder.Button(_layer, "HintButton", new Vector2(240,80),new Vector2(730,-420), "提示一下", Font);
-        _hintButton=hintBtn;hintBtn.onClick.AddListener(ApplyOneHint);
+        // 右下角「提示一下」按鈕：每題 2 次機會，每次自動放好一塊正確詞片並鎖成綠色
+        Button hintBtn = CUIBuilder.Button(_layer, "HintButton", new Vector2(260,80),new Vector2(720,-420), $"提示一下（剩 {MaxHintsPerRound} 次）", Font);
+        _hintButton = hintBtn;
+        hintBtn.onClick.AddListener(ApplyOneHint);
 
-        _hint.text="找回小梅真正想說的話。\n點擊或拖曳詞片；每題可使用兩次提示。";
+        _hint.text = "找回小梅真正想說的話。\n點擊或拖曳詞片；每題有 2 次提示，會自動放好一塊綠色正確詞片。";
     }
 
     private bool IsTokenLocked(int tokenIndex)
@@ -174,32 +176,82 @@ public sealed class WordRebuildMiniGame : MiniGameView
     private void ApplyOneHint()
     {
         if (!CanOperate || !_broken || _checking) return;
-        // 【A 修改 C 的檔案，2026-12-17】第一次：語意提示（原本的）；第二次：自動放好一塊正確詞片並鎖成綠色
-        if (!_hintUsed)
+        if (_hintsUsed >= MaxHintsPerRound) return;
+
+        if (!PlaceOneCorrectPiece())
         {
-            _hintUsed=true;if(_hintButton){_hintButton.GetComponentInChildren<TMP_Text>().text="再提示一次";}
-            _hint.text="想一想："+Settings.Rounds[RoundIndex].Hint;
+            // 若已沒有未鎖定的格子，主動補檢查一次避免卡住
+            CheckIfAllFilled();
             return;
         }
-        if (_pieceHintUsed || !PlaceOneCorrectPiece()) return;
-        _pieceHintUsed=true;
-        if(_hintButton){_hintButton.interactable=false;_hintButton.GetComponentInChildren<TMP_Text>().text="提示已使用";}
-        _hint.text="已幫你放好一塊詞片（綠色）。\n想一想："+Settings.Rounds[RoundIndex].Hint;
+
+        _hintsUsed++;
+        int remain = MaxHintsPerRound - _hintsUsed;
+        if (_hintButton)
+        {
+            TMP_Text btnLabel = _hintButton.GetComponentInChildren<TMP_Text>();
+            if (remain > 0)
+            {
+                if (btnLabel) btnLabel.text = $"提示一下（剩 {remain} 次）";
+            }
+            else
+            {
+                _hintButton.interactable = false;
+                if (btnLabel) btnLabel.text = "提示已用完";
+            }
+        }
+
+        string extraHint = Settings.Rounds[RoundIndex].Hint;
+        _hint.text = string.IsNullOrWhiteSpace(extraHint)
+            ? $"已幫你放好一塊正確詞片（綠色）。（本題剩餘提示：{remain} 次）"
+            : $"已幫你放好一塊正確詞片（綠色）。\n想一想：{extraHint}";
+
+        // 關鍵修正：自動放入詞片後必須立刻檢查是否已填滿全部格子，避免最後一格被提示補滿後永遠不結算而卡死！
+        CheckIfAllFilled();
     }
 
-    /// <summary>【A 新增，2026-12-17】找第一個還沒鎖住的空格，把對的詞片放進去並鎖成綠色。</summary>
+    /// <summary>找一個還沒鎖住的空格（優先挑空白或放錯字的格），把對的詞片放進去並鎖成綠色。</summary>
     private bool PlaceOneCorrectPiece()
     {
         var r = Settings.Rounds[RoundIndex];
-        for (int slot = 0; slot < _placed.Length; slot++)
+
+        // 第一輪先找「空的」或「放錯字」的未鎖定格；若全都有放對但還沒鎖定，第二輪再補鎖
+        for (int pass = 0; pass < 2; pass++)
         {
-            if (_lockedSlots[slot]) continue;
-            for (int token = 0; token < r.Tokens.Length; token++)
+            for (int slot = 0; slot < _placed.Length; slot++)
             {
-                if (IsTokenLocked(token) || !string.Equals(r.Tokens[token], r.Answer[slot], StringComparison.Ordinal)) continue;
-                LockSlotWithToken(slot, token);
-                return true;
+                if (_lockedSlots[slot]) continue;
+                bool alreadyRight = _placed[slot] >= 0
+                    && _placed[slot] < r.Tokens.Length
+                    && string.Equals(r.Tokens[_placed[slot]], r.Answer[slot], StringComparison.Ordinal);
+                if (pass == 0 && alreadyRight) continue;
+
+                // 優先挑「還沒放在別格」或「沒鎖定」的正確詞片
+                int chosenToken = -1;
+                for (int token = 0; token < r.Tokens.Length; token++)
+                {
+                    if (IsTokenLocked(token)) continue;
+                    if (!string.Equals(r.Tokens[token], r.Answer[slot], StringComparison.Ordinal)) continue;
+                    chosenToken = token;
+                    if (!IsTokenPlacedInAnySlot(token) || _placed[slot] == token) break;
+                }
+
+                if (chosenToken >= 0)
+                {
+                    LockSlotWithToken(slot, chosenToken);
+                    return true;
+                }
             }
+        }
+        return false;
+    }
+
+    private bool IsTokenPlacedInAnySlot(int tokenIndex)
+    {
+        if (_placed == null) return false;
+        for (int i = 0; i < _placed.Length; i++)
+        {
+            if (_placed[i] == tokenIndex) return true;
         }
         return false;
     }
@@ -211,12 +263,17 @@ public sealed class WordRebuildMiniGame : MiniGameView
         {
             if (_placed[i] == tokenIndex) _placed[i] = -1;
         }
+        if (_from != null && tokenIndex >= 0 && tokenIndex < _from.Length)
+        {
+            _from[tokenIndex] = -1;
+        }
 
-        // 若目標格原本有別張卡，把它退回下方
+        // 若目標格原本有別張卡，把它退回下方並清除舊來源
         int displaced = _placed[slotIndex];
         if (displaced >= 0 && displaced != tokenIndex)
         {
             _tokens[displaced].RestPosition = _homes[displaced];
+            if (_from != null && displaced < _from.Length) _from[displaced] = -1;
         }
 
         _placed[slotIndex] = tokenIndex;

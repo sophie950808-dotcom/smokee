@@ -117,9 +117,10 @@ public class BossIntroDirector : MonoBehaviour
             _introRoutine = null;
         }
 
-        // 立刻把 BOSS 與吸菸者歸位、吸菸室保持撞破狀態並解除過場鎖（A27 規定：跳過時不呼叫 NotifyBossIntroFinished）
+        // 立刻把 BOSS 與吸菸者歸位、吸菸室保持撞破狀態、啟動暴風天並解除過場鎖（A27 規定：跳過時不呼叫 NotifyBossIntroFinished）
         Transform sr = ResolveSmokingRoom();
         if (sr != null) SmashSmokingRoomEntirely(sr, sr.position, spawnDebris: false);
+        BossStormAtmosphere.ActivateStorm(instantFlash: false);
         SnapActorsToEndPositions();
         ReleaseLocksAndCamera();
         CleanupAll();
@@ -224,8 +225,9 @@ public class BossIntroDirector : MonoBehaviour
             yield return null;
         }
 
-        // 第 2 段（1.3 ~ 3.3s）：吸菸室整間炸開＋BOSS 從 Start 衝到 Apex，鏡頭拉遠微仰同時帶到破掉的吸菸室與衝天的 BOSS！
+        // 第 2 段（1.3 ~ 3.3s）：吸菸室整間炸開＋風雲變色閃電降臨＋BOSS 從 Start 衝到 Apex！
         UStageAudio.Mood("Volatile Reaction");UStageAudio.Cue("boss-crash",.9f);
+        BossStormAtmosphere.ActivateStorm(instantFlash: true);
         SmashSmokingRoomEntirely(sr, srPos, spawnDebris: true);
         SpawnSmokingRoomBurst(srPos + Vector3.up * 3.0f);
         CameraShake.EnsureOnMainCamera()?.Shake(0.95f, 0.36f);
