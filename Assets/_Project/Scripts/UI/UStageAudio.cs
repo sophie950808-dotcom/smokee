@@ -52,7 +52,7 @@ public sealed class UStageAudio:MonoBehaviour
     /// <summary>配樂暫時換成指定情緒；傳空字串恢復階段音樂。</summary>
     public static void Mood(string track){if(!Application.isPlaying)return;if(!_instance)Install();_instance._scene=SceneManager.GetActiveScene().handle;_instance._mood=track;_instance._check=0;}
     /// <summary>播放有實測音量補償的音效，短暫降低配樂。</summary>
-    public static void Cue(string name,float volume=1){if(!Application.isPlaying)return;if(!_instance)Install();var clip=Resources.Load<AudioClip>("UAudio/"+name);if(!clip)return;float gain=_instance._mix?_instance._mix.Gain(name):1;_instance._effects.volume=GameSettings.SoundEffectsVolume;_instance._effects.PlayOneShot(clip,Mathf.Clamp01(volume*gain));if(name=="victory"||name=="failure")_instance._duck=clip.length+.4f;}
+    public static void Cue(string name,float volume=1){if(!Application.isPlaying)return;if(!_instance)Install();var clip=Resources.Load<AudioClip>("UAudio/"+name);if(!clip)return;float gain=USoundBalance.Gain(clip);_instance._effects.volume=GameSettings.SoundEffectsVolume;_instance._effects.PlayOneShot(clip,Mathf.Clamp01(volume*gain));if(name=="victory"||name=="failure")_instance._duck=clip.length+.4f;}
     /// <summary>接受香菸路線共用的命中與倒下提示。</summary>
     public static void OpeningDefeat(){Cue("knockdown",.85f);if(_instance)_instance._pendingLose=.35f;}
     /// <summary>按鈕點擊聲。</summary>

@@ -59,7 +59,7 @@ public class StoryAudioPlayer : MonoBehaviour
     {
         if (_coughClip != null && _oneShotSource != null && Time.unscaledTime-_lastCough>.85f)
         {
-            _lastCough=Time.unscaledTime;_oneShotSource.PlayOneShot(_coughClip,_sfxVolume*(_mix?_mix.Gain(_coughClip.name):1));
+            _lastCough=Time.unscaledTime;_oneShotSource.PlayOneShot(_coughClip,_sfxVolume*USoundBalance.Gain(_coughClip));
         }
     }
 
@@ -68,7 +68,7 @@ public class StoryAudioPlayer : MonoBehaviour
     {
         if (_garageDoorClip != null && _oneShotSource != null)
         {
-            _oneShotSource.PlayOneShot(_garageDoorClip, _sfxVolume);
+            _oneShotSource.PlayOneShot(_garageDoorClip, _sfxVolume*USoundBalance.Gain(_garageDoorClip));
         }
     }
 
@@ -77,7 +77,7 @@ public class StoryAudioPlayer : MonoBehaviour
     {
         if (_teleportClip != null && _oneShotSource != null)
         {
-            _oneShotSource.PlayOneShot(_teleportClip, _sfxVolume * 0.85f);
+            _oneShotSource.PlayOneShot(_teleportClip, _sfxVolume * 0.85f * USoundBalance.Gain(_teleportClip));
         }
     }
 
@@ -86,7 +86,7 @@ public class StoryAudioPlayer : MonoBehaviour
     {
         if (_aiDramaClip == null || _aiDramaSource == null) return;
         _aiDramaSource.clip = _aiDramaClip;
-        _phoneLevel=Mathf.Clamp01(normalizedVolume);_phoneMixVolume = _phoneLevel * _aiDramaMaxVolume * (_mix?_mix.Gain(_aiDramaClip.name):1);
+        _phoneLevel=Mathf.Clamp01(normalizedVolume);_phoneMixVolume = _phoneLevel * _aiDramaMaxVolume * USoundBalance.Gain(_aiDramaClip);
         ApplySoundVolume();
         if (!_aiDramaSource.isPlaying) _aiDramaSource.Play();
     }
@@ -96,7 +96,7 @@ public class StoryAudioPlayer : MonoBehaviour
     {
         if (_aiDramaSource == null) return;
         float v = Mathf.Clamp01(normalizedVolume);_phoneLevel=v;
-        _phoneMixVolume = v * _aiDramaMaxVolume * (_mix&&_aiDramaClip?_mix.Gain(_aiDramaClip.name):1);
+        _phoneMixVolume = v * _aiDramaMaxVolume * USoundBalance.Gain(_aiDramaClip);
         ApplySoundVolume();
         if (v <= 0.001f && _aiDramaSource.isPlaying)
         {
@@ -148,7 +148,7 @@ public class StoryAudioPlayer : MonoBehaviour
         float level=GameSettings.SoundEffectsVolume;
         if(_oneShotSource)_oneShotSource.volume=level;
         if(_aiDramaSource)_aiDramaSource.volume=Mathf.Clamp01(_phoneMixVolume*level);
-        if(_humSource)_humSource.volume=Mathf.Clamp01(_grandmaHumVolume*level);
+        if(_humSource)_humSource.volume=Mathf.Clamp01(_grandmaHumVolume*level*USoundBalance.Gain(_grandmaHumClip));
     }
     private void OnDisable(){GameSettings.OnSettingsChanged-=ApplySoundVolume;StopAiDrama();StopGrandmaHum();}
     private AudioSource CreateSource(string childName, bool loop)
