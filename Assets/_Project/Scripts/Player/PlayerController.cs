@@ -242,7 +242,7 @@ public class PlayerController : MonoBehaviour
     private readonly List<Transform> _armsCloneBones = new List<Transform>();
     private readonly Dictionary<Renderer, UnityEngine.Rendering.ShadowCastingMode> _savedShadowModes = new Dictionary<Renderer, UnityEngine.Rendering.ShadowCastingMode>();
 
-    private bool ArmsModeActive => _isFirstPerson && _showArmsInFirstPerson && isActiveAndEnabled && FindModelAnimator() != null;
+    private bool ArmsModeActive => _isFirstPerson && _cameraOverride == null && _showArmsInFirstPerson && isActiveAndEnabled && FindModelAnimator() != null;
 
     private Animator FindModelAnimator()
     {
@@ -822,12 +822,15 @@ public class PlayerController : MonoBehaviour
     public void SetCameraOverride(Transform cameraPoint)
     {
         _cameraOverride = cameraPoint;
+        if (_cameraOverride != null) SetArmsVisible(false);
+        ApplyBodyVisibility();
     }
 
     /// <summary>取消過場鏡頭，Main Camera 回到跟著玩家。</summary>
     public void ClearCameraOverride()
     {
         _cameraOverride = null;
+        ApplyBodyVisibility();
     }
 
     /// <summary>
@@ -1075,8 +1078,9 @@ public class PlayerController : MonoBehaviour
     private void ApplyBodyVisibility()
     {
         // 2026-12-17：第一人稱（手臂模式）時身體「只有影子」：看不到身體，但地上的影子是完整的人（有頭）
+        // 過場鏡頭（_cameraOverride != null）時顯示完整玩家身體，讓特寫鏡頭看得到主角本人
         bool shadowOnly = ArmsModeActive;
-        bool visible = shadowOnly || (!_isFirstPerson && !_hiddenByCamera);
+        bool visible = shadowOnly || _cameraOverride != null || (!_isFirstPerson && !_hiddenByCamera);
         foreach (Renderer bodyRenderer in BodyRenderersForView())
         {
             if (bodyRenderer == null) continue;

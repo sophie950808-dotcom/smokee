@@ -168,10 +168,14 @@ public class PhaseLighting : MonoBehaviour
             return;
         }
 
-        // BOSS 戰（天上、地面、最終局面）霧慢慢變淡；其他時候慢慢變回來
+        // BOSS 戰（天上、地面、最終局面）霧慢慢變淡，並確保風雲變色暴風天維持開啟（例如 Shift+2 或重試時）
         BossController boss = BossController.Instance;
         bool fighting = boss != null
                         && (boss.State == BossState.Sky || boss.State == BossState.Ground || boss.State == BossState.Final);
+        if (fighting && BossStormAtmosphere.StormWeight < 0.01f)
+        {
+            BossStormAtmosphere.ActivateStorm(instantFlash: false);
+        }
         float target = fighting ? 1f : 0f;
         if (_bossFogBlend <= 0f && !fighting)
         {
@@ -189,6 +193,12 @@ public class PhaseLighting : MonoBehaviour
         }
         if (_t >= 1f)
         {
+            // BOSS 戰風雲變色或閃電進行中時，正式版與編輯器都需要即時套用暴風光線與閃電脈衝
+            if (BossStormAtmosphere.StormWeight > 0.001f || BossStormAtmosphere.LightningFlash > 0.001f)
+            {
+                Apply(_to, _to, 1f);
+                return;
+            }
 #if UNITY_EDITOR
             // 只在編輯器：Play 中改 Inspector 的數值可以馬上看到（正式版不會每幀套用）
             ApplyPlayFogDensity();
@@ -259,24 +269,66 @@ public class PhaseLighting : MonoBehaviour
 
     private void Apply(TimeOfDay a, TimeOfDay b, float t)
     {
+        float storm = BossStormAtmosphere.StormWeight;
+        float flash = BossStormAtmosphere.LightningFlash;
+
         if (_sun != null)
         {
             float pitch = Mathf.LerpAngle(a.SunPitch, b.SunPitch, t);
             float yaw = Mathf.LerpAngle(a.SunYaw, b.SunYaw, t);
             _sun.transform.rotation = Quaternion.Euler(pitch, yaw, 0f);
-            _sun.color = Color.Lerp(a.SunColor, b.SunColor, t);
-            _sun.intensity = Mathf.Lerp(a.SunIntensity, b.SunIntensity, t);
+            Color sunColor = Color.Lerp(a.SunColor, b.SunColor, t);
+            float sunIntensity = Mathf.Lerp(a.SunIntensity, b.SunIntensity, t);
+            if (storm > 0.001f)
+            {
+                sunColor = Color.Lerp(sunColor, new Color(0.82f, 0.28f, 0.22f), storm);
+                sunIntensity = Mathf.Lerp(sunIntensity, 0.58f, storm);
+            }
+            if (flash > 0.001f)
+            {
+                sunColor = Color.Lerp(sunColor, new Color(0.90f, 0.88f, 1.0f), flash * 0.75f);
+                sunIntensity += flash * 1.15f;
+            }
+            _sun.color = sunColor;
+            _sun.intensity = sunIntensity;
         }
         if (_controlAmbient)
         {
-            RenderSettings.ambientSkyColor = Color.Lerp(a.AmbientSky, b.AmbientSky, t);
-            RenderSettings.ambientEquatorColor = Color.Lerp(a.AmbientEquator, b.AmbientEquator, t);
-            RenderSettings.ambientGroundColor = Color.Lerp(a.AmbientGround, b.AmbientGround, t);
+            Color ambSky = Color.Lerp(a.AmbientSky, b.AmbientSky, t);
+            Color ambEq = Color.Lerp(a.AmbientEquator, b.AmbientEquator, t);
+            Color ambGnd = Color.Lerp(a.AmbientGround, b.AmbientGround, t);
+            if (storm > 0.001f)
+            {
+                ambSky = Color.Lerp(ambSky, new Color(0.24f, 0.16f, 0.34f), storm);
+                ambEq = Color.Lerp(ambEq, new Color(0.36f, 0.18f, 0.24f), storm);
+                ambGnd = Color.Lerp(ambGnd, new Color(0.14f, 0.10f, 0.16f), storm);
+            }
+            if (flash > 0.001f)
+            {
+                Color flashAmb = new Color(0.68f, 0.66f, 0.85f);
+                ambSky = Color.Lerp(ambSky, flashAmb, flash * 0.55f);
+                ambEq = Color.Lerp(ambEq, flashAmb, flash * 0.35f);
+            }
+            RenderSettings.ambientSkyColor = ambSky;
+            RenderSettings.ambientEquatorColor = ambEq;
+            RenderSettings.ambientGroundColor = ambGnd;
         }
         if (_enableFog)
         {
-            RenderSettings.fogColor = Color.Lerp(a.FogColor, b.FogColor, t);
-            RenderSettings.fogDensity = Mathf.Lerp(a.FogDensity, b.FogDensity, t);
+            Color fogCol = Color.Lerp(a.FogColor, b.FogColor, t);
+            if (storm > 0.001f)
+            {
+                fogCol = Color.Lerp(fogCol, new Color(0.38f, 0.18f, 0.22f), storm);
+            }
+            if (flash > 0.001f)
+            {
+                fogCol = Color.Lerp(fogCol, new Color(0.75f, 0.72f, 0.88f), flash * 0.35f);
+            }
+            RenderSettings.fogColor = fogCol;
+            if (_bossFogBlend <= 0.001f)
+            {
+                RenderSettings.fogDensity = Mathf.Lerp(a.FogDensity, b.FogDensity, t);
+            }
         }
     }
 

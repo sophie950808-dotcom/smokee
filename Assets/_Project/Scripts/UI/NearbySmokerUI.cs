@@ -13,9 +13,8 @@ public sealed class NearbySmokerUI : MonoBehaviour
     private void LateUpdate()
     {
         if(_director!=BossHintDirector.Instance){if(_director)_director.OnNearbySmokerChanged-=SetTarget;_director=BossHintDirector.Instance;if(_director)_director.OnNearbySmokerChanged+=SetTarget;}
-        Camera cam=Camera.main;Vector3 screen=_target&&cam?cam.WorldToScreenPoint(_target.transform.position+Vector3.up*2.6f):Vector3.back;
-        bool show=_target&&_target.IsSmoking&&screen.z>0&&(!GameManager.Instance||!GameManager.Instance.IsInterrupted);
-        _text.gameObject.SetActive(show);if(show){RectTransformUtility.ScreenPointToLocalPointInRectangle(_canvas,screen,null,out Vector2 local);_text.rectTransform.anchoredPosition=local;}
+        // 畫面下方道具欄上方已統一顯示「按「E」熄菸」，隱藏這顆重複浮在畫面中上的提示讓畫面更乾淨
+        _text.gameObject.SetActive(false);
     }
     private void OnDisable(){if(_director)_director.OnNearbySmokerChanged-=SetTarget;_director=null;_target=null;if(_text)_text.gameObject.SetActive(false);}
 }

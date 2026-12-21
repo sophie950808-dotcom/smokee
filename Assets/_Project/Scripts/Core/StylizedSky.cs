@@ -84,16 +84,42 @@ public class StylizedSky : MonoBehaviour
         Color zenith = Color.HSVToRGB(h, Mathf.Clamp01(s * _zenithSaturation), v);
         Color mid = Color.Lerp(Color.Lerp(horizon, zenith, 0.45f), sunColor, 0.15f);
 
+        Color cloudLight = Color.Lerp(Color.white, sunColor, 0.35f);
+        Color cloudDark = Color.Lerp(horizon, zenith, 0.5f);
+        float cloudAmount = _cloudAmount;
+        float cloudSpeed = _cloudSpeed;
+
+        // BOSS 戰「風雲變色」：暴風紫黑天色、烏雲密佈翻湧與遠空閃電微光
+        float storm = BossStormAtmosphere.StormWeight;
+        float flash = BossStormAtmosphere.LightningFlash;
+        if (storm > 0.001f)
+        {
+            horizon = Color.Lerp(horizon, new Color(0.42f, 0.17f, 0.19f), storm);
+            mid = Color.Lerp(mid, new Color(0.28f, 0.11f, 0.25f), storm);
+            zenith = Color.Lerp(zenith, new Color(0.09f, 0.05f, 0.16f), storm);
+            cloudLight = Color.Lerp(cloudLight, new Color(0.54f, 0.27f, 0.36f), storm);
+            cloudDark = Color.Lerp(cloudDark, new Color(0.08f, 0.05f, 0.13f), storm);
+            cloudAmount = Mathf.Lerp(cloudAmount, 0.88f, storm);
+            cloudSpeed = Mathf.Lerp(cloudSpeed, 0.085f, storm);
+        }
+        if (flash > 0.001f)
+        {
+            Color boltTint = new Color(0.90f, 0.86f, 1.0f);
+            cloudLight = Color.Lerp(cloudLight, boltTint, flash * 0.85f);
+            mid = Color.Lerp(mid, boltTint, flash * 0.45f);
+            horizon = Color.Lerp(horizon, boltTint, flash * 0.25f);
+        }
+
         _material.SetColor("_HorizonColor", horizon);
         _material.SetColor("_MidColor", mid);
         _material.SetColor("_ZenithColor", zenith);
         _material.SetColor("_SunColor", sunColor);
-        _material.SetColor("_CloudLight", Color.Lerp(Color.white, sunColor, 0.35f));
-        _material.SetColor("_CloudDark", Color.Lerp(horizon, zenith, 0.5f));
+        _material.SetColor("_CloudLight", cloudLight);
+        _material.SetColor("_CloudDark", cloudDark);
         _material.SetVector("_SunDirection", _sun != null ? -_sun.transform.forward : new Vector3(0.3f, 0.4f, 0.8f));
-        _material.SetFloat("_CloudAmount", _cloudAmount);
+        _material.SetFloat("_CloudAmount", cloudAmount);
         _material.SetFloat("_CloudScale", _cloudScale);
-        _material.SetFloat("_CloudSpeed", _cloudSpeed);
+        _material.SetFloat("_CloudSpeed", cloudSpeed);
         _material.SetFloat("_HorizonHeight", _horizonHeight);
         _material.SetFloat("_SunSize", _sunSize);
     }

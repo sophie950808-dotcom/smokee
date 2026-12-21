@@ -151,7 +151,8 @@ public class EndingCutsceneDirector : MonoBehaviour
         // 【A 新增，2026-12-17】BOSS 完全消散：清脆的淨化聲
         UStageAudio.Cue("Sources/glass-cc0", .55f);
 
-        // 3. S15：鏡頭平滑拉高至序章同角度全景，城市從黃昏灰霧轉變為藍天翠綠的無煙城市！
+        // 3. S15：收起 BOSS 暴風天，鏡頭平滑拉高至序章同角度全景，城市從暴風／黃昏轉變為藍天翠綠的無煙城市！
+        BossStormAtmosphere.DeactivateStorm(immediate: false);
         PhaseLighting phaseLighting = FindFirstObjectByType<PhaseLighting>();
         if (phaseLighting != null) phaseLighting.enabled = false;
 
