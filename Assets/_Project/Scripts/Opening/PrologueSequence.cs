@@ -19,6 +19,7 @@ using UnityEngine.Rendering.Universal;
 /// - 若 C18 尚未合併，旁白自動退回使用現有的 DialogueUI。
 /// - （A21，A 代改）接受／拒絕選項只用 C 的 ChoiceUI；C2OpeningDialog 備援已移除（C2OpeningDialog 由 A21 刪除）。
 /// </summary>
+[DefaultExecutionOrder(-200)]
 public class PrologueSequence : MonoBehaviour
 {
     private const string LockKey = "Prologue";
@@ -132,6 +133,27 @@ public class PrologueSequence : MonoBehaviour
     private bool _routeChosen;
     private Coroutine _panCoroutine;
 
+    private bool _preEnteredGreyCity;
+
+    private void Awake()
+    {
+        if (_playerController == null)
+        {
+            _playerController = FindFirstObjectByType<PlayerController>();
+        }
+
+        // 在第 0 幀渲染前就立刻把攝影機切到序章灰城鏡頭，徹底消除遊戲一開始閃一秒車庫畫面的問題！
+        if (!Phase3Checkpoint.IsRetryPending && !RouteManager.HasSeenPrologue)
+        {
+            EnterGreyCityView();
+            if (_cameraRig != null && Camera.main != null)
+            {
+                Camera.main.transform.SetPositionAndRotation(_cameraRig.transform.position, _cameraRig.transform.rotation);
+            }
+            _preEnteredGreyCity = true;
+        }
+    }
+
     private void Start()
     {
         if (_playerController == null)
@@ -198,7 +220,14 @@ public class PrologueSequence : MonoBehaviour
         SetPrologueInterrupt(true);
         SetPrologueControlLock(true);
         UStageAudio.Mood("Comfortable Mystery");
-        EnterGreyCityView();
+        if (!_preEnteredGreyCity)
+        {
+            EnterGreyCityView();
+        }
+        else if (_playerController != null && _cameraRig != null)
+        {
+            _playerController.SetCameraOverride(_cameraRig.transform);
+        }
 
         yield return PlayPrologueNarration();
 
@@ -259,8 +288,42 @@ public class PrologueSequence : MonoBehaviour
         if (shot == null) return;
 
         _cameraRig = new GameObject($"PrologueCameraRig_Shot{lineIndex}");
-        _playerController.SetCameraOverride(_cameraRig.transform);
+        ComputeInitialShotPose(shot, out Vector3 initPos, out Quaternion initRot);
+        _cameraRig.transform.SetPositionAndRotation(initPos, initRot);
+        if (_playerController != null) _playerController.SetCameraOverride(_cameraRig.transform);
+        if (Camera.main != null) Camera.main.transform.SetPositionAndRotation(initPos, initRot);
         _panCoroutine = StartCoroutine(AnimateCameraShotRoutine(shot));
+    }
+
+    private static void ComputeInitialShotPose(PrologueCameraShot shot, out Vector3 startPos, out Quaternion startRot)
+    {
+        Vector3 lookPoint = shot.lookAtTarget != null ? shot.lookAtTarget.position + Vector3.up * 1.25f : Vector3.zero;
+        bool hasLookTarget = shot.lookAtTarget != null;
+
+        if (shot.startPoint != null)
+        {
+            startPos = shot.startPoint.position;
+            startRot = hasLookTarget
+                ? Quaternion.LookRotation(lookPoint - startPos)
+                : shot.startPoint.rotation;
+        }
+        else if (hasLookTarget)
+        {
+            Vector3 npcForward = shot.lookAtTarget.forward;
+            npcForward.y = 0f;
+            if (npcForward.sqrMagnitude < 0.001f) npcForward = Vector3.forward;
+            npcForward.Normalize();
+            Vector3 npcRight = Vector3.Cross(Vector3.up, npcForward).normalized;
+
+            float dist = Mathf.Max(1.2f, shot.closeUpDistance);
+            startPos = shot.lookAtTarget.position + npcForward * dist + npcRight * 0.6f + Vector3.up * 1.45f;
+            startRot = Quaternion.LookRotation(lookPoint - startPos);
+        }
+        else
+        {
+            startPos = Vector3.zero;
+            startRot = Quaternion.identity;
+        }
     }
 
     private PrologueCameraShot GetShotForLine(int lineIndex)

@@ -163,33 +163,90 @@ public class SmokingRoomOccupants : MonoBehaviour
 
     private Vector3 ComputeIndoorSlotPosition(Transform sr, int zeroBasedStoryIndex)
     {
-        Vector3 center = GetSmokingRoomVisualBottomCenter(sr);
-        Vector3 s = sr.lossyScale;
-        float halfW = Mathf.Clamp(1.2f * Mathf.Abs(s.x), 0.65f, 1.7f);
-        float depth = Mathf.Clamp(0.4f * Mathf.Abs(s.z), 0.2f, 0.8f);
+        // 直接鎖定 SmokingRoom 底下的實際玻璃屋（SmokingRoom_LowPoly）與地板（SidewalkSlab），
+        // 避免抓到 SmokingRoom 根物件上已停用的舊 Placeholder MeshRenderer 導致人物站到草地上！
+        Transform modelRoot = FindSmokingRoomModelRoot(sr);
+        Renderer slabRenderer = FindSidewalkSlabRenderer(sr);
 
-        Vector3[] localOffsets =
+        if (modelRoot != null)
         {
-            new Vector3(-halfW, 0f, -depth), // 故事一：爸爸
-            new Vector3(0f, 0f, depth),      // 故事二：北友會朋友 A
-            new Vector3(halfW, 0f, -depth)   // 故事三：阿公
-        };
+            // SmokingRoom_LowPoly 內部玻璃牆範圍為 local X ∈ [-2.2, +2.2]、Z ∈ [-1.6, +1.6]
+            // 把 3 位角色穩穩排在玻璃屋正中央偏內側（絕不貼牆、也不會站到地板外）
+            Vector3[] localSlots =
+            {
+                new Vector3(-1.05f, 0.14f, -0.45f), // 故事一：爸爸
+                new Vector3( 0.00f, 0.14f,  0.40f), // 故事二：北友會朋友 A
+                new Vector3( 1.05f, 0.14f, -0.45f), // 故事三：阿公
+            };
 
-        Vector3 pos = center + sr.rotation * localOffsets[zeroBasedStoryIndex];
-        if (Physics.Raycast(new Vector3(pos.x, center.y + 1.5f, pos.z), Vector3.down, out RaycastHit hit, 3.5f, ~0, QueryTriggerInteraction.Ignore))
-        {
-            pos.y = hit.point.y;
+            int idx = Mathf.Clamp(zeroBasedStoryIndex, 0, localSlots.Length - 1);
+            Vector3 pos = modelRoot.TransformPoint(localSlots[idx]);
+            if (slabRenderer != null)
+            {
+                pos.y = slabRenderer.bounds.max.y;
+            }
+            else if (Physics.Raycast(new Vector3(pos.x, pos.y + 1.5f, pos.z), Vector3.down, out RaycastHit hit, 3.5f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                pos.y = hit.point.y;
+            }
+            return pos;
         }
-        return pos;
+
+        Vector3 center = GetSmokingRoomVisualBottomCenter(sr);
+        Vector3[] fallbackOffsets =
+        {
+            new Vector3(-1.1f, 0f, -0.4f),
+            new Vector3( 0.0f, 0f,  0.4f),
+            new Vector3( 1.1f, 0f, -0.4f)
+        };
+        Vector3 fallbackPos = center + sr.rotation * fallbackOffsets[Mathf.Clamp(zeroBasedStoryIndex, 0, fallbackOffsets.Length - 1)];
+        if (Physics.Raycast(new Vector3(fallbackPos.x, center.y + 1.5f, fallbackPos.z), Vector3.down, out RaycastHit fHit, 3.5f, ~0, QueryTriggerInteraction.Ignore))
+        {
+            fallbackPos.y = fHit.point.y;
+        }
+        return fallbackPos;
+    }
+
+    private static Transform FindSmokingRoomModelRoot(Transform sr)
+    {
+        if (sr == null) return null;
+        foreach (Transform t in sr.GetComponentsInChildren<Transform>(true))
+        {
+            if (t != null && t.name.Contains("SmokingRoom_LowPoly")) return t;
+        }
+        return null;
+    }
+
+    private static Renderer FindSidewalkSlabRenderer(Transform sr)
+    {
+        if (sr == null) return null;
+        foreach (Renderer r in sr.GetComponentsInChildren<Renderer>(false))
+        {
+            if (r != null && r.enabled && r.name.Contains("SidewalkSlab")) return r;
+        }
+        return null;
     }
 
     private static Vector3 GetSmokingRoomVisualBottomCenter(Transform sr)
     {
-        Renderer[] rens = sr.GetComponentsInChildren<Renderer>(true);
-        if (rens.Length == 0) return sr.position;
-        Bounds b = rens[0].bounds;
-        for (int i = 1; i < rens.Length; i++) b.Encapsulate(rens[i].bounds);
-        return new Vector3(b.center.x, b.min.y, b.center.z);
+        Renderer slab = FindSidewalkSlabRenderer(sr);
+        if (slab != null)
+        {
+            return new Vector3(slab.bounds.center.x, slab.bounds.max.y, slab.bounds.center.z);
+        }
+
+        // 只計算「已啟用且可見」的 MeshRenderer，跳過根物件上已關閉的舊佔位方塊！
+        Renderer[] rens = sr.GetComponentsInChildren<Renderer>(false);
+        bool hasAny = false;
+        Bounds b = default;
+        for (int i = 0; i < rens.Length; i++)
+        {
+            Renderer r = rens[i];
+            if (r == null || !r.enabled || r is ParticleSystemRenderer) continue;
+            if (!hasAny) { b = r.bounds; hasAny = true; }
+            else b.Encapsulate(r.bounds);
+        }
+        return hasAny ? new Vector3(b.center.x, b.min.y, b.center.z) : sr.position;
     }
 
     private void HandlePhaseChanged(GamePhase phase)

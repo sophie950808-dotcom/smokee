@@ -650,11 +650,25 @@ public class BossIntroDirector : MonoBehaviour
     private static Vector3 GetSmokingRoomVisualBottomCenter(Transform sr)
     {
         if (sr == null) return new Vector3(45f, 0.5f, 0f);
-        Renderer[] rens = sr.GetComponentsInChildren<Renderer>(true);
-        if (rens.Length == 0) return sr.position;
-        Bounds b = rens[0].bounds;
-        for (int i = 1; i < rens.Length; i++) b.Encapsulate(rens[i].bounds);
-        return new Vector3(b.center.x, b.min.y, b.center.z);
+        // 優先鎖定吸菸室實際可見地板 SidewalkSlab，跳過 SmokingRoom 根物件已停用的舊 Placeholder MeshRenderer
+        foreach (Renderer r in sr.GetComponentsInChildren<Renderer>(false))
+        {
+            if (r != null && r.enabled && r.name.Contains("SidewalkSlab"))
+            {
+                return new Vector3(r.bounds.center.x, r.bounds.max.y, r.bounds.center.z);
+            }
+        }
+        Renderer[] rens = sr.GetComponentsInChildren<Renderer>(false);
+        bool hasAny = false;
+        Bounds b = default;
+        for (int i = 0; i < rens.Length; i++)
+        {
+            Renderer r = rens[i];
+            if (r == null || !r.enabled || r is ParticleSystemRenderer) continue;
+            if (!hasAny) { b = r.bounds; hasAny = true; }
+            else b.Encapsulate(r.bounds);
+        }
+        return hasAny ? new Vector3(b.center.x, b.min.y, b.center.z) : sr.position;
     }
 
     private Transform ResolveSmokingRoom()

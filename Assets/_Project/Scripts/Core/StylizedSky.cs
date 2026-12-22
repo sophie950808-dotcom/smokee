@@ -89,17 +89,17 @@ public class StylizedSky : MonoBehaviour
         float cloudAmount = _cloudAmount;
         float cloudSpeed = _cloudSpeed;
 
-        // BOSS 戰「風雲變色」：暴風紫黑天色、烏雲密佈翻湧與遠空閃電微光
+        // BOSS 戰「風雲變色」：戲劇感紅紫暴風天＋翻湧烏雲＋閃電（保持亮度讓場景與天空清楚不死黑）
         float storm = BossStormAtmosphere.StormWeight;
         float flash = BossStormAtmosphere.LightningFlash;
         if (storm > 0.001f)
         {
-            horizon = Color.Lerp(horizon, new Color(0.42f, 0.17f, 0.19f), storm);
-            mid = Color.Lerp(mid, new Color(0.28f, 0.11f, 0.25f), storm);
-            zenith = Color.Lerp(zenith, new Color(0.09f, 0.05f, 0.16f), storm);
-            cloudLight = Color.Lerp(cloudLight, new Color(0.54f, 0.27f, 0.36f), storm);
-            cloudDark = Color.Lerp(cloudDark, new Color(0.08f, 0.05f, 0.13f), storm);
-            cloudAmount = Mathf.Lerp(cloudAmount, 0.88f, storm);
+            horizon = Color.Lerp(horizon, new Color(0.76f, 0.38f, 0.32f), storm);
+            mid = Color.Lerp(mid, new Color(0.55f, 0.28f, 0.48f), storm);
+            zenith = Color.Lerp(zenith, new Color(0.26f, 0.18f, 0.42f), storm);
+            cloudLight = Color.Lerp(cloudLight, new Color(0.86f, 0.54f, 0.52f), storm);
+            cloudDark = Color.Lerp(cloudDark, new Color(0.30f, 0.20f, 0.38f), storm);
+            cloudAmount = Mathf.Lerp(cloudAmount, 0.76f, storm);
             cloudSpeed = Mathf.Lerp(cloudSpeed, 0.085f, storm);
         }
         if (flash > 0.001f)

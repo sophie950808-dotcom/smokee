@@ -210,10 +210,47 @@ public sealed class WordRebuildMiniGame : MiniGameView
         CheckIfAllFilled();
     }
 
+    /// <summary>取得目前回合目前最符合玩家擺法的目標答案（第 3 題同時接受「不抽菸 也能 當朋友」與「當朋友 也能 不抽菸」）。</summary>
+    private string[] ResolveTargetAnswer(MiniGameSettings.WordRound r)
+    {
+        if (r == null || r.Answer == null) return Array.Empty<string>();
+
+        // 故事二第 3 題（原答案：不抽菸 / 也能 / 當朋友）同時接受「當朋友 / 也能 / 不抽菸」
+        if (r.Answer.Length == 3
+            && string.Equals(r.Answer[0], "不抽菸", StringComparison.Ordinal)
+            && string.Equals(r.Answer[1], "也能", StringComparison.Ordinal)
+            && string.Equals(r.Answer[2], "當朋友", StringComparison.Ordinal))
+        {
+            string[] alt = { "當朋友", "也能", "不抽菸" };
+            int primaryScore = CountMatchingSlots(r, r.Answer);
+            int altScore = CountMatchingSlots(r, alt);
+            if (altScore > primaryScore) return alt;
+        }
+
+        return r.Answer;
+    }
+
+    private int CountMatchingSlots(MiniGameSettings.WordRound r, string[] candidateAnswer)
+    {
+        if (_placed == null || candidateAnswer == null) return 0;
+        int score = 0;
+        int len = Mathf.Min(_placed.Length, candidateAnswer.Length);
+        for (int i = 0; i < len; i++)
+        {
+            int tok = _placed[i];
+            if (tok >= 0 && tok < r.Tokens.Length && string.Equals(r.Tokens[tok], candidateAnswer[i], StringComparison.Ordinal))
+            {
+                score++;
+            }
+        }
+        return score;
+    }
+
     /// <summary>找一個還沒鎖住的空格（優先挑空白或放錯字的格），把對的詞片放進去並鎖成綠色。</summary>
     private bool PlaceOneCorrectPiece()
     {
         var r = Settings.Rounds[RoundIndex];
+        string[] targetAnswer = ResolveTargetAnswer(r);
 
         // 第一輪先找「空的」或「放錯字」的未鎖定格；若全都有放對但還沒鎖定，第二輪再補鎖
         for (int pass = 0; pass < 2; pass++)
@@ -223,7 +260,7 @@ public sealed class WordRebuildMiniGame : MiniGameView
                 if (_lockedSlots[slot]) continue;
                 bool alreadyRight = _placed[slot] >= 0
                     && _placed[slot] < r.Tokens.Length
-                    && string.Equals(r.Tokens[_placed[slot]], r.Answer[slot], StringComparison.Ordinal);
+                    && string.Equals(r.Tokens[_placed[slot]], targetAnswer[slot], StringComparison.Ordinal);
                 if (pass == 0 && alreadyRight) continue;
 
                 // 優先挑「還沒放在別格」或「沒鎖定」的正確詞片
@@ -231,7 +268,7 @@ public sealed class WordRebuildMiniGame : MiniGameView
                 for (int token = 0; token < r.Tokens.Length; token++)
                 {
                     if (IsTokenLocked(token)) continue;
-                    if (!string.Equals(r.Tokens[token], r.Answer[slot], StringComparison.Ordinal)) continue;
+                    if (!string.Equals(r.Tokens[token], targetAnswer[slot], StringComparison.Ordinal)) continue;
                     chosenToken = token;
                     if (!IsTokenPlacedInAnySlot(token) || _placed[slot] == token) break;
                 }
@@ -374,13 +411,14 @@ public sealed class WordRebuildMiniGame : MiniGameView
     {
         _checking = true;
         var r = Settings.Rounds[RoundIndex];
+        string[] targetAnswer = ResolveTargetAnswer(r);
         bool allCorrect = true;
         int rightCount = 0;
         var wrongSlots = new List<int>();
 
         for (int i = 0; i < _placed.Length; i++)
         {
-            bool match = string.Equals(r.Tokens[_placed[i]], r.Answer[i], StringComparison.Ordinal);
+            bool match = string.Equals(r.Tokens[_placed[i]], targetAnswer[i], StringComparison.Ordinal);
             if (match)
             {
                 rightCount++;
