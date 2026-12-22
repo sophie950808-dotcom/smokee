@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: Hint_AttackWhileSmoking
   m_EditorClassIdentifier: 
   Id: 1
-  Text: "\u4ECD\u6709\u4EBA\u62BD\u83F8\uFF01\u5148\u9760\u8FD1\u5438\u83F8\u8005\uFF0C\u9023\u6309
-    [E] \u7184\u83F8\uFF01"
+  Text: "\u9084\u6709\u4EBA\u5728\u62BD\u83F8\uFF01\u9760\u8FD1\u5438\u83F8\u8005\u6309
+    E\uFF0C\u518D\u4F9D\u5E8F\u6309\u51FA\u5B57\u6BCD\uFF01"
   Style: 2
   Seconds: 3
   FlashSlot: 0

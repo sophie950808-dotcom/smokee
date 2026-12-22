@@ -10,6 +10,7 @@ public sealed class DynamicHintUI : MonoBehaviour
     private TMP_Text _text,_skip;
     private CanvasGroup _group;
     private float _remaining,_duration;
+    private BossHintId _current;
     private BossHintDirector _director;
     private PhaseManager _phase;
     private GameManager _manager;
@@ -43,9 +44,12 @@ public sealed class DynamicHintUI : MonoBehaviour
     private void Update()
     {
         Bind();if(Time.timeScale<=0||(_manager&&(_manager.IsInterrupted||_manager.State==GameState.Paused)))return;
+        // 【A 修改 C 的檔案，2026-12-22】QTE 期間先藏起提示並停住倒數，避免看到「按 E」而按錯鍵
+        if(SmokerNPC.ActiveQte){_group.alpha=0;return;}
+        if(_remaining>0&&_current==BossHintId.AttackWhileSmoking&&SmokerNPC.SmokingCount==0){_remaining=0;_group.alpha=0;}
         if(_remaining<=0&&_queue.Count>0)
         {
-            var d=_queue.Dequeue();_text.richText=true;_text.text=UImportantCopy.Mark(d.Text);_text.color=UArtTheme.Ink;
+            var d=_queue.Dequeue();_current=d.Id;_text.richText=true;_text.text=UImportantCopy.Mark(d.Text);_text.color=UArtTheme.Ink;
             float y=d.Style==HintStyle.TopBanner?430:d.Style==HintStyle.Short?310:d.Style==HintStyle.CenterBubble?160:0;
             _text.rectTransform.anchoredPosition=new Vector2(0,y);_remaining=_duration=Mathf.Max(.1f,d.Seconds);
             if(HotbarUI.Instance){if(d.Id==BossHintId.BattleStart)for(int i=1;i<=3;i++)HotbarUI.Instance.FlashSlot(i);else HotbarUI.Instance.FlashSlot(d.FlashSlot);}

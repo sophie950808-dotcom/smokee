@@ -518,6 +518,34 @@ public class StoryEventDirector : MonoBehaviour
         if (exposure != null) exposure.ResetExposure();
     }
 
+    /// <summary>
+    /// 【A 修改 B 的檔案，2026-12-22】剛傳送到故事地點、畫面還全黑時，把玩家（和鏡頭）轉向故事主角：
+    /// 故事一爸爸、故事二兩位朋友的中間、故事三堂爺爺。只改方向，站的位置和同行 NPC 不變。
+    /// </summary>
+    private void FacePlayerToStoryLead(StoryLocationController slc)
+    {
+        PlayerController pc = player != null ? player.GetComponent<PlayerController>() : null;
+        if (pc == null || slc.smokerNPC == null) return;
+
+        Vector3 lead = GetNpcBodyPosition(slc.smokerNPC);
+        if (slc.secondaryNPC != null)
+        {
+            lead = (lead + GetNpcBodyPosition(slc.secondaryNPC)) * 0.5f;
+        }
+
+        Vector3 look = lead - pc.transform.position;
+        look.y = 0f;
+        if (look.sqrMagnitude < 0.01f) return;
+        pc.TeleportTo(pc.transform.position, Quaternion.LookRotation(look));
+    }
+
+    /// <summary>角色模型實際站的位置（有些 NPC 的模型和根物件有偏移）。</summary>
+    private static Vector3 GetNpcBodyPosition(Transform npc)
+    {
+        Animator body = npc.GetComponentInChildren<Animator>();
+        return body != null ? body.transform.position : npc.position;
+    }
+
     private IEnumerator RunTeleportStep(int oneBased, string targetId)
     {
         StoryActorMarker marker = StoryActorMarker.Find(targetId);
@@ -553,7 +581,11 @@ public class StoryEventDirector : MonoBehaviour
         StoryTeleporter.Instance.Teleport(player, landPos, landRot, npcToBring, () =>
         {
             ResetExposureForStory();
-            if (slc != null) slc.PrepareLocationForSequence(oneBased, npcToBring);
+            if (slc != null)
+            {
+                slc.PrepareLocationForSequence(oneBased, npcToBring);
+                FacePlayerToStoryLead(slc);
+            }
             arrived = true;
         });
         while (!arrived) yield return null;
@@ -961,7 +993,7 @@ public class StoryEventDirector : MonoBehaviour
         {
             // 同步立刻回呼代表 C19 道具取得畫面還沒合併 → 顯示暫代道具取得視窗
             string itemName = GetItemDisplayName(itemType);
-            string phaseNote = itemType != ItemType.NicotineSpray ? "\n此道具將於第三階段使用。" : "";
+            string phaseNote = itemType != ItemType.NicotineSpray ? "\n此道具將於最終戰使用。" : "";
             yield return ShowFallbackNoticeRoutine(
                 $"✦ 獲得新道具！{itemName} × 1 ✦",
                 $"（正式道具取得畫面由組員 C 的 C19 負責，合併後會自動替換）\n使用時應依照醫療專業人員或產品使用說明正確使用。{phaseNote}",
@@ -1322,6 +1354,7 @@ public class StoryEventDirector : MonoBehaviour
                 {
                     if (npcToBring != null) slc.helperNPC = npcToBring;
                     slc.StartStoryMonitoring();
+                    FacePlayerToStoryLead(slc);
                 }
             }
         });

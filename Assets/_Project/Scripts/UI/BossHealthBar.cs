@@ -36,7 +36,7 @@ public sealed class BossHealthBar : MonoBehaviour
         {if(!text)return;var r=text.rectTransform;r.SetParent(panel,false);r.anchorMin=r.anchorMax=r.pivot=new Vector2(.5f,1);r.anchoredPosition=pos;r.sizeDelta=size;text.font=CubicFontThemeRuntime.Resolve(text.font);text.fontSize=font;text.enableAutoSizing=false;text.alignment=TextAlignmentOptions.Center;text.margin=Vector4.zero;UArtTheme.Plain(text);text.transform.SetAsLastSibling();}
         var title=panel.Find("Title");if(title)Label(title.GetComponent<TMP_Text>(),Vector2.zero,new Vector2(600,28),24);
         Label(_healthText,new Vector2(0,-29),new Vector2(400,28),20);
-        Label(_regenText,new Vector2(0,-60),new Vector2(600,28),20);
+        Label(_regenText,new Vector2(0,-60),new Vector2(720,30),22);
     }
     private void OnEnable() => Bind();
     private void LateUpdate()
@@ -51,7 +51,9 @@ public sealed class BossHealthBar : MonoBehaviour
         if (_panel) _panel.SetActive(visible);
         if (!visible && _panel) _panel.SetActive(false);
         if (_boss) SetHealth(_boss.CurrentHp, _boss.MaxHp);
-        if (_regenText && _boss) _regenText.text = "剩餘菸源 " + SmokerNPC.SmokingCount + " 位｜回血 " + _boss.RegenPerSecond.ToString("0.#") + " HP／秒";
+        if (_regenText && _boss) _regenText.text = controller && controller.State == BossState.Final // 【A 修改 C 的檔案，2026-12-22】直接告訴玩家下一步
+            ? "大煙怪不會再回血了！靠近按左鍵揮拳！"
+            : "先熄菸！還有 " + SmokerNPC.SmokingCount + " 位吸菸者（看小地圖）｜每秒回血 " + _boss.RegenPerSecond.ToString("0.#");
     }
     private void Bind()
     {

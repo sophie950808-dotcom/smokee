@@ -97,7 +97,7 @@ public class ResultUI : MonoBehaviour
         if (_retryButton)
         {
             _retryButton.gameObject.SetActive(!result.IsWin && result.CanRetryFromPhase3);
-            var label=_retryButton.GetComponentInChildren<TMP_Text>(true);if(label)label.text="重新挑戰boss";
+            var label=_retryButton.GetComponentInChildren<TMP_Text>(true);if(label)label.text="重新挑戰最終戰";
         }
         if (_creditsButton) _creditsButton.gameObject.SetActive(false);
         if(_creditsButton)_creditsButton.GetComponentInChildren<TMP_Text>().text="繼續";

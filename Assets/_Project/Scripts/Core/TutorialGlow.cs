@@ -139,6 +139,8 @@ public class TutorialGlow : MonoBehaviour
         float scale;
         switch (step)
         {
+            // 2026-12-22：接受路線（教學還沒開始）也借用這個標記，指出車庫外的方向
+            case TutorialStep.None:
             case TutorialStep.Move: scale = _moveScale; break;
             case TutorialStep.ApproachMonster: scale = _approachScale; break;
             case TutorialStep.Attack: scale = _attackScale; break;

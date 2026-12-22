@@ -509,21 +509,25 @@ public class BossIntroDirector : MonoBehaviour
         RectTransform cardRt = card.GetComponent<RectTransform>();
         cardRt.anchorMin = new Vector2(0.5f, 0.5f);
         cardRt.anchorMax = new Vector2(0.5f, 0.5f);
-        cardRt.sizeDelta = new Vector2(760f, 400f);
+        cardRt.sizeDelta = new Vector2(920f, 620f);
         Outline cardOutline = card.AddComponent<Outline>();
         cardOutline.effectColor = new Color(0.96f, 0.72f, 0.25f, 0.85f);
         cardOutline.effectDistance = new Vector2(3f, -3f);
 
         // 標題
-        CreateText(card.transform, "Title", "最終決戰：大煙怪 BOSS", 34, new Color32(184,47,48,255),
-            new Vector2(0f, 135f), new Vector2(690f, 56f), TextAlignmentOptions.Center, font);
+        CreateText(card.transform, "Title", "最終戰：大煙怪", 34, new Color32(184,47,48,255),
+            new Vector2(0f, 255f), new Vector2(840f, 56f), TextAlignmentOptions.Center, font);
 
         // 說明內文
-        string body = "先熄菸，<b><color=#B82F30>阻止大煙怪回血</color></b>。\n\n" +
-            "靠近吸菸者按「E」，依序拼完整個單字。\n" +
-            "滑鼠滾輪切換道具，滑鼠右鍵使用。\n" +
-            "空中用<b><color=#B82F30>噴霧</color></b>攻擊；降落後靠近按<b>左鍵</b>。";
-        CreateText(card.transform,"Body",body,26,UArtTheme.Ink,new Vector2(0,5),new Vector2(680,190),TextAlignmentOptions.Left,font);
+        // 【A 修改 B 的檔案，2026-12-22】改成分兩步說明：先熄菸，再打 BOSS
+        string body = "<b><color=#B82F30>第一步：先熄菸</color></b>\n" +
+            "有人抽菸，大煙怪就會一直回血！\n" +
+            "看小地圖找到吸菸者，靠近按 <b>E</b>，\n再依序按出畫面上的字母。\n\n" +
+            "<b><color=#B82F30>第二步：打倒大煙怪</color></b>\n" +
+            "在天上：滾輪選噴霧，對準大煙怪按<b>右鍵</b>\n" +
+            "在地上：靠近按<b>左鍵</b>揮拳\n\n" +
+            "<b>小心：</b>菸圈要往旁邊閃，血量低就用貼片。";
+        CreateText(card.transform,"Body",body,26,UArtTheme.Ink,new Vector2(0,20),new Vector2(800,410),TextAlignmentOptions.Left,font);
 
         // 「開始挑戰」按鈕
         GameObject btnObj = new GameObject("StartChallengeButton");
@@ -533,7 +537,7 @@ public class BossIntroDirector : MonoBehaviour
         RectTransform btnRt = btnObj.GetComponent<RectTransform>();
         btnRt.anchorMin = new Vector2(0.5f, 0.5f);
         btnRt.anchorMax = new Vector2(0.5f, 0.5f);
-        btnRt.anchoredPosition = new Vector2(0f, -140f);
+        btnRt.anchoredPosition = new Vector2(0f, -245f);
         btnRt.sizeDelta = new Vector2(260f, 62f);
 
         Button btn = btnObj.AddComponent<Button>();

@@ -295,6 +295,13 @@ MonoBehaviour:
   - {fileID: 3370903778492935922}
   - {fileID: 4223203537224805837}
   - {fileID: 95610309431448641}
+  _showArmsInFirstPerson: 1
+  _firstPersonArmsOffset: {x: 0, y: 0.05, z: -0.15}
+  _guardFistOffset: {x: 0.24, y: -0.22, z: 0.45}
+  _patchForward: 0.02
+  _patchLift: 0.02
+  _guardBreathAmount: 0.012
+  _guardWalkBobAmount: 0.025
   _moveSpeed: 4
   _runMultiplier: 1.6
   _jumpHeight: 1.2
@@ -310,6 +317,11 @@ MonoBehaviour:
   _cameraCollisionMask:
     serializedVersion: 2
     m_Bits: 4294967295
+  _hideBodyDistance: 0.9
+  _minZoomDistance: 1.5
+  _maxZoomDistance: 7
+  _zoomStep: 0.5
+  _zoomSmoothSpeed: 10
 --- !u!114 &6761735698405964579
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -368,9 +380,9 @@ MonoBehaviour:
   _interactMarkerPrefab: {fileID: 0}
   _attackColor: {r: 1, g: 0.35, b: 0.1, a: 1}
   _interactColor: {r: 0.2, g: 0.9, b: 0.4, a: 1}
-  _size: 0.35
-  _height: 0.4
-  _heightAboveTarget: 0.3
+  _markerWidth: 0.25
+  _markerHeight: 0.28
+  _heightAboveHead: 0.15
   _stackOffset: 0.6
   _rotateSpeed: 90
   _bobAmplitude: 0.08
@@ -430,7 +442,7 @@ MonoBehaviour:
   _sprayMask:
     serializedVersion: 2
     m_Bits: 4294967295
-  _phase3OnlyMessage: "\u6B64\u9053\u5177\u5C07\u65BC\u7B2C\u4E09\u968E\u6BB5\u4F7F\u7528"
+  _phase3OnlyMessage: "\u6B64\u9053\u5177\u5C07\u65BC\u6700\u7D42\u6230\u4F7F\u7528"
   _fullHpMessage: "HP \u5DF2\u7D93\u662F\u6EFF\u7684"
   _cooldownMessage: "\u5674\u9727\u51B7\u537B\u4E2D"
   _lockedMessage: "\u73FE\u5728\u4E0D\u80FD\u4F7F\u7528\u9053\u5177"
@@ -524,8 +536,8 @@ MonoBehaviour:
   _firstPersonRight: 0.25
   _firstPersonDown: 0.22
   _firstPersonForward: 0.8
-  _firstPersonSprayScale: 0.6
-  _thirdPersonSprayScale: 1
+  _firstPersonSprayScaleV2: 1
+  _thirdPersonSprayScaleV2: 1.8
   _gumRingPrefab: {fileID: 7873073890299908096, guid: 8477d7ae43aee324b8c1977d2b0aa32d, type: 3}
   _gumPuffPrefab: {fileID: 7154433915521525262, guid: d436ef6b5ed6a164a91321369cba5268, type: 3}
   _gumRingExpandSeconds: 0.5

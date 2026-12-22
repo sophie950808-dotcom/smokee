@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Hint_BattleStart
   m_EditorClassIdentifier: 
   Id: 0
-  Text: "\u7184\u6EC5\u5438\u83F8\u8005\u7684\u83F8\uFF0C\u963B\u6B62\u5927\u7159\u602A\u56DE\u8840\uFF01"
-  Style: 0
-  Seconds: 2
+  Text: "\u5148\u627E\u5438\u83F8\u8005\u7184\u83F8\uFF0C\u5927\u7159\u602A\u624D\u4E0D\u6703\u4E00\u76F4\u56DE\u8840\uFF01"
+  Style: 1
+  Seconds: 4
   FlashSlot: 0

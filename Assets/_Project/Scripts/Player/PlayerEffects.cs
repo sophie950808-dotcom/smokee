@@ -48,7 +48,7 @@ public class PlayerEffects : MonoBehaviour
     [Header("提示文字")]
     // A26：欄位從 _notYetMessage 改名，場景裡存的舊文字「第三階段才能使用」會自動忽略
     [Tooltip("第三階段以前使用貼片／口嚼錠時顯示（Toast），也是 OnItemUseRejected 的原因文字")]
-    [SerializeField] private string _phase3OnlyMessage = "此道具將於第三階段使用";
+    [SerializeField] private string _phase3OnlyMessage = "此道具將於最終戰使用";
 
     [Tooltip("HP 已經滿了還用貼片時顯示（Toast），道具不消耗")]
     [SerializeField] private string _fullHpMessage = "HP 已經是滿的";

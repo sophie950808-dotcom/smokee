@@ -309,7 +309,7 @@ public static class B23Story3Setup
             {
                 Type = StoryStepType.Notice,
                 Prompt = "✦ 獲得【家傳藏寶圖】✦",
-                InteractPrompt = "小地圖已標示寶箱位置！\n請返回街道後前往吸菸室旁開啟寶箱（需淨化進度達 60%）。"
+                InteractPrompt = "小地圖已標示寶箱位置！\n請返回街道，到吸菸室裡開啟寶箱（需淨化進度達 60%）。"
             },
 
             // 18. 傳送回街道並回報 PhaseManager.ReportEventCompleted(2)（淨化 +10% 並解鎖寶箱）

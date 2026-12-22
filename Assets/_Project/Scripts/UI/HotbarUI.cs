@@ -31,6 +31,13 @@ public sealed class HotbarUI : MonoBehaviour
     private ItemType? _lastSelected;
     private float _nameTimer;
 
+    // 【A 修改 C 的檔案，2026-12-22】BOSS 戰滾到道具時的用法說明。只有一個文字物件：再滾就直接換字、重新計時，不會重疊
+    private const float HelpSeconds = 4f;
+    private const float SprayHelpSeconds = 6f;
+    private TMP_Text _itemHelp;
+    private float _helpRemaining;
+    private bool _helpWaitsForTip; // 開戰時先等「滾輪切換、右鍵使用」顯示完
+
     /// <summary>場景快捷欄。</summary>
     public static HotbarUI Instance { get; private set; }
 
@@ -77,6 +84,14 @@ public sealed class HotbarUI : MonoBehaviour
         _controlTip=tipText;_controlTip.rectTransform.SetParent(canvas,false);_controlTip.rectTransform.sizeDelta=new Vector2(1000,80);_controlTip.rectTransform.anchoredPosition=new Vector2(0,-40);_controlTip.fontSize=32;
         tipText.color = new Color(0.92f, 0.95f, 1f, 0.92f);
 
+        // 名稱以 UArt 開頭：UArtTheme 不會再改它的字級與顏色
+        _itemHelp = CUIBuilder.Text(canvas, "UArtItemHelp", new Vector2(1200, 56), Vector2.zero, "", 32, Font);
+        var helpRect = _itemHelp.rectTransform;
+        helpRect.anchorMin = helpRect.anchorMax = helpRect.pivot = new Vector2(.5f, 0);
+        helpRect.anchoredPosition = new Vector2(0, 376); // 道具欄、按 E 提示、短暫提示的上方，準星的下方
+        UArtTheme.Plain(_itemHelp);
+        _itemHelp.gameObject.SetActive(false);
+
         // 2. 上方 BOSS 血條正下方精簡單行指引（只顯示剩餘吸菸者，不再佔據畫面正中央）
         var guideBg = CUIBuilder.Image(canvas, "BossGuideBanner", new Vector2(720, 40), Vector2.zero, new Color(0.05f, 0.09f, 0.14f, 0.55f));
         _bossGuide = guideBg.rectTransform;
@@ -119,10 +134,10 @@ public sealed class HotbarUI : MonoBehaviour
     private void Show()
     {
         _visible = true;_tipRemaining=5f;
+        _lastSelected=null;_helpRemaining=0;_helpWaitsForTip=true;
         if(_selectedName)_selectedName.gameObject.SetActive(true);
         _slide = 0;
         _bar.gameObject.SetActive(true);
-        if (_bossGuide) _bossGuide.gameObject.SetActive(true);
         SuppressLegacyViews();
     }
 
@@ -131,6 +146,7 @@ public sealed class HotbarUI : MonoBehaviour
         _visible = false;
         if(_selectedName)_selectedName.gameObject.SetActive(false);
         if(_controlTip)_controlTip.gameObject.SetActive(false);
+        if(_itemHelp)_itemHelp.gameObject.SetActive(false);
         if (_bar) _bar.gameObject.SetActive(false);
         if (_bossGuide) _bossGuide.gameObject.SetActive(false);
         if((_manager&&_manager.State==GameState.Ended)||(_phase&&_phase.CurrentPhase==GamePhase.Ending))SuppressLegacyViews();else RestoreLegacy();
@@ -181,6 +197,7 @@ public sealed class HotbarUI : MonoBehaviour
             if (_bossGuide && _bossGuide.gameObject.activeSelf) _bossGuide.gameObject.SetActive(false);
             if (_controlTip && _controlTip.gameObject.activeSelf) _controlTip.gameObject.SetActive(false);
             if(_selectedName)_selectedName.gameObject.SetActive(false);
+            if(_itemHelp)_itemHelp.gameObject.SetActive(false);
             SuppressLegacyViews();
             return;
         }
@@ -238,33 +255,46 @@ public sealed class HotbarUI : MonoBehaviour
             ? Mathf.Clamp01(effects.SprayCooldownRemaining / effects.SprayCooldown)
             : 0;
 
-        if(selected!=_lastSelected){_lastSelected=selected;var item=System.Array.Find(Items??System.Array.Empty<HealthItemData>(),x=>x&&selected.HasValue&&x.Type==selected.Value);_selectedName.text=item?item.DisplayName:"";_nameTimer=item?2.5f:0;}
+        if(selected!=_lastSelected){_lastSelected=selected;RestartItemHelp(selected);var item=System.Array.Find(Items??System.Array.Empty<HealthItemData>(),x=>x&&selected.HasValue&&x.Type==selected.Value);_selectedName.text=item?item.DisplayName:"";_nameTimer=item?2.5f:0;}
         _nameTimer=Mathf.Max(0,_nameTimer-Time.unscaledDeltaTime);_selectedName.color=new Color(1,1,1,Mathf.Clamp01(_nameTimer/.5f));
-        UpdateBossGuide();
+        UpdateItemHelp();
+        // BOSS 血條下方（BossHealthBar）已經顯示剩餘吸菸者與下一步，這裡不再重複一行
+        if (_bossGuide && _bossGuide.gameObject.activeSelf) _bossGuide.gameObject.SetActive(false);
     }
 
-    private void UpdateBossGuide()
+    /// <summary>選中的道具改變：立刻換成新道具的說明並重新計時（滾很快也只會看到最後一個）。</summary>
+    private void RestartItemHelp(ItemType? selected)
     {
-        if (!_bossGuide || !_bossGuideText) return;
+        if (!_itemHelp) return;
 
-        BossController boss = BossController.Instance;
-        if (SmokerNPC.ActiveQte != null || !boss || boss.State == BossState.Inactive || boss.State == BossState.Defeated)
+        _itemHelp.text = selected switch
         {
-            _bossGuide.gameObject.SetActive(false);
-            return;
-        }
+            ItemType.NicotinePatch => "按右鍵 回復血量30滴",
+            ItemType.NicotineGum => "按右鍵 清除身邊的煙霧區",
+            ItemType.NicotineSpray => "按右鍵 遠程攻擊大煙怪（以藍色十字準心對準）",
+            _ => ""
+        };
+        _helpRemaining = _itemHelp.text.Length == 0 ? 0f
+            : selected == ItemType.NicotineSpray ? SprayHelpSeconds : HelpSeconds;
 
-        _bossGuide.gameObject.SetActive(true);
+        // 開戰後第一次是系統自動選的 → 等操作提示結束；之後是玩家滾的 → 收掉操作提示，馬上顯示
+        if (_helpWaitsForTip) _helpWaitsForTip = false;
+        else _tipRemaining = 0f;
+    }
 
-        int smoking = SmokerNPC.SmokingCount;
-        int totalSmokers = SmokerNPC.All != null ? SmokerNPC.All.Count : 0;
+    /// <summary>顯示與淡出道具說明；操作提示、熄菸拼字、對話、暫停期間先隱藏並停住倒數。</summary>
+    private void UpdateItemHelp()
+    {
+        if (!_itemHelp) return;
 
-        string line1 = smoking > 0
-            ? $"剩餘吸菸者：{smoking} / {Mathf.Max(smoking, totalSmokers)}（靠近按 E 熄菸）"
-            : "吸菸者已全部熄菸！全力攻擊大煙怪！";
+        bool blocked = _tipRemaining > 0f || SmokerNPC.ActiveQte != null || Time.timeScale <= 0f
+            || (_manager && _manager.IsInterrupted);
+        bool show = !blocked && _helpRemaining > 0f;
+        if (_itemHelp.gameObject.activeSelf != show) _itemHelp.gameObject.SetActive(show);
+        if (!show) return;
 
-        _bossGuideText.richText = true;
-        _bossGuideText.text = UImportantCopy.Mark(line1);
+        _itemHelp.color = new Color(1f, 1f, 1f, Mathf.Clamp01(_helpRemaining / .4f));
+        _helpRemaining = Mathf.Max(0f, _helpRemaining - Time.unscaledDeltaTime);
     }
 
     private void OnDisable()

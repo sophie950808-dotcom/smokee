@@ -93,6 +93,12 @@ public class OpeningSequence : MonoBehaviour
         "走出車庫看看吧。"
     };
 
+    [Header("接受路線：走出車庫提示（A 修改 B 的檔案，2026-12-22）")]
+    [Tooltip("車庫門打開、可以操作後顯示的任務提示；走到出口就消失")]
+    [SerializeField] private string _acceptExitHint = "按 WASD 移動，走出車庫！";
+    private const string ExitHintSource = "Opening";
+    private GameObject _exitMarker;
+
     private bool isDoorOpen = false;
     private bool hasTriggeredExit = false;
 
@@ -277,7 +283,27 @@ public class OpeningSequence : MonoBehaviour
 
         if (controller != null) controller.SetControlEnabled(true);
 
+        ShowExitHint();
         Debug.Log("[開場演出] 車庫門開啟，請操控角色走出車庫！");
+    }
+
+    /// <summary>接受路線：顯示移動提示，並在車庫外放和新手教學相同的發光標記。</summary>
+    private void ShowExitHint()
+    {
+        if (hasTriggeredExit) return;
+        TaskHint.SetTask(ExitHintSource, _acceptExitHint);
+
+        TutorialManager tutorial = TutorialManager.Instance;
+        if (_exitMarker == null && tutorial != null && tutorial.MarkerPrefab != null && tutorial.MoveTarget != null)
+        {
+            _exitMarker = Instantiate(tutorial.MarkerPrefab, tutorial.MoveTarget.position, Quaternion.identity);
+        }
+    }
+
+    private void HideExitHint()
+    {
+        TaskHint.ClearTask(ExitHintSource);
+        if (_exitMarker != null) Destroy(_exitMarker);
     }
 
     private IEnumerator PlayPlayerSmokeCloseupRoutine(PlayerController controller)
@@ -1071,6 +1097,7 @@ public class OpeningSequence : MonoBehaviour
     {
         if (!isDoorOpen || hasTriggeredExit) return;
         hasTriggeredExit = true;
+        HideExitHint();
 
         OpeningRoute route = RouteManager.Instance != null ? RouteManager.Instance.ChosenRoute : OpeningRoute.None;
         if (route == OpeningRoute.AcceptSmoke)

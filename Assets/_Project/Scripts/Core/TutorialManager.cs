@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 
 /// <summary>
-/// 新手教學 4 步驟：① 按 V 切換視角 ② WASD 走到車庫外的發光位置 ③ 走到教學菸怪旁 ④ 左鍵擊敗它。
+/// 新手教學 4 步驟：① 按 V 切換視角 ② WASD 走到車庫外的發光位置，再按空白鍵跳一下（2026-12-22）③ 走到教學菸怪旁 ④ 左鍵擊敗它。
 /// 每一步只能做目前教到的動作（滑鼠視角全程可用；第 2 步起移動、跳躍、奔跑可用；E、道具整個教學都鎖住）。
 /// 教學期間 HP 歸零不進結算：HP 補滿、暴露值歸零，留在原地從當下那一步繼續。
 /// 由 PhaseManager 呼叫 BeginTutorial()；完成後呼叫 PhaseManager.NotifyTutorialFinished() 進入第一階段。
@@ -49,6 +49,8 @@ public class TutorialManager : MonoBehaviour
     [SerializeField] private string _switchViewHint = "按 V 鍵切換視角";
     [Tooltip("第 2 步的任務提示")]
     [SerializeField] private string _moveHint = "試著按 WASD 走走看看吧！\n按 Shift 可以跑步喔！";
+    [Tooltip("第 2 步走到發光位置後的任務提示：要跳一次才會進入第 3 步")]
+    [SerializeField] private string _jumpHint = "按 空白鍵 跳跳看！";
     [Tooltip("第 3 步的任務提示")]
     [SerializeField] private string _approachHint = "試著走到小煙怪旁邊！";
     [Tooltip("第 4 步的任務提示")]
@@ -62,6 +64,7 @@ public class TutorialManager : MonoBehaviour
     private GameObject _marker;
     private bool _lastFirstPerson;
     private Vector3 _moveStartPosition;
+    private bool _waitingForJump; // 第 2 步已經走到，正在等玩家跳一下
 
     /// <summary>目前的教學步驟。</summary>
     public TutorialStep CurrentStep => _currentStep;
@@ -71,6 +74,9 @@ public class TutorialManager : MonoBehaviour
 
     /// <summary>第 2 步的目標位置（B 的發光效果可以讀）。</summary>
     public Transform MoveTarget => _moveTarget;
+
+    /// <summary>目標發光提示的 Prefab（開場接受路線借用來指出車庫外的方向）。</summary>
+    public GameObject MarkerPrefab => _markerPrefab;
 
     /// <summary>教學菸怪（B 的發光效果可以讀）。</summary>
     public SmokeMonster TutorialMonster => _tutorialMonster;
@@ -133,6 +139,7 @@ public class TutorialManager : MonoBehaviour
 
         _lastFirstPerson = _playerController.IsFirstPerson;
         _playerController.OnViewModeChanged += HandleViewModeChanged;
+        _playerController.OnJumped += HandleJumped;
         if (_playerHealth != null)
         {
             _playerHealth.OnDied += HandlePlayerDied;
@@ -203,12 +210,18 @@ public class TutorialManager : MonoBehaviour
         switch (_currentStep)
         {
             case TutorialStep.Move:
+                if (_waitingForJump)
+                {
+                    break; // 等玩家按空白鍵（HandleJumped）
+                }
                 bool arrived = _moveTarget != null
                     ? HorizontalDistance(_moveTarget.position) <= _moveTargetRadius
                     : HorizontalDistance(_moveStartPosition) >= _fallbackMoveDistance;
                 if (arrived)
                 {
-                    EnterStep(TutorialStep.ApproachMonster);
+                    _waitingForJump = true;
+                    TaskHint.SetTask(LockKey, _jumpHint);
+                    Debug.Log("[TutorialManager] 已走到目標，等玩家跳一下（" + _jumpHint + "）", this);
                 }
                 break;
 
@@ -243,6 +256,7 @@ public class TutorialManager : MonoBehaviour
         }
 
         _currentStep = step;
+        _waitingForJump = false;
         string hint = _switchViewHint;
         switch (step)
         {
@@ -316,6 +330,7 @@ public class TutorialManager : MonoBehaviour
         if (_playerController != null)
         {
             _playerController.OnViewModeChanged -= HandleViewModeChanged;
+            _playerController.OnJumped -= HandleJumped;
         }
         if (_playerHealth != null)
         {
@@ -336,6 +351,15 @@ public class TutorialManager : MonoBehaviour
         if (changed && _currentStep == TutorialStep.SwitchView)
         {
             EnterStep(TutorialStep.Move);
+        }
+    }
+
+    /// <summary>第 2 步走到之後，玩家跳了一下 → 進入第 3 步。</summary>
+    private void HandleJumped()
+    {
+        if (_waitingForJump && _currentStep == TutorialStep.Move)
+        {
+            EnterStep(TutorialStep.ApproachMonster);
         }
     }
 
@@ -420,7 +444,7 @@ public class TutorialManager : MonoBehaviour
         _moveTargetRadius = Mathf.Max(0.1f, _moveTargetRadius);
         _approachRadius = Mathf.Max(0.1f, _approachRadius);
         _fallbackMoveDistance = Mathf.Max(0.5f, _fallbackMoveDistance);
-        if (string.IsNullOrEmpty(_switchViewHint) || string.IsNullOrEmpty(_moveHint)
+        if (string.IsNullOrEmpty(_switchViewHint) || string.IsNullOrEmpty(_moveHint) || string.IsNullOrEmpty(_jumpHint)
             || string.IsNullOrEmpty(_approachHint) || string.IsNullOrEmpty(_attackHint))
         {
             Debug.LogWarning("[TutorialManager] 有任務提示文字是空的。", this);

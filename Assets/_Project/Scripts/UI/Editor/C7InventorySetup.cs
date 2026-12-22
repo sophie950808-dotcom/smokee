@@ -54,8 +54,8 @@ internal static class C7InventorySetup
         AssetDatabase.SaveAssetIfDirty(font);
         EnsureFolder("Assets/_Project/ScriptableObjects/Items");
         HealthItemData[] data = {
-            Data("NicotinePatch", ItemType.NicotinePatch, "尼古丁貼片", "第三階段使用：回復 30 HP；滿血時不消耗。"),
-            Data("NicotineGum", ItemType.NicotineGum, "尼古丁口嚼錠", "第三階段使用：清除附近的 BOSS 菸圈與菸炮煙霧。"),
+            Data("NicotinePatch", ItemType.NicotinePatch, "尼古丁貼片", "最終戰使用：回復血量 30 滴；滿血時不消耗。"),
+            Data("NicotineGum", ItemType.NicotineGum, "尼古丁口嚼錠", "最終戰使用：清除身邊的煙霧區。"),
             Data("NicotineSpray", ItemType.NicotineSpray, "尼古丁戒菸噴霧", "可重複使用；每次使用後有冷卻時間。")
         };
 

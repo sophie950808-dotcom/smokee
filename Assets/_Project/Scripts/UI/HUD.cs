@@ -87,6 +87,7 @@ public class HUD : MonoBehaviour
         if (_playerInteractor != null)
         {
             _playerInteractor.OnFocusChanged += ShowInteractPrompt;
+            _playerInteractor.OnQteModeChanged += HandleQteModeChanged;
             ShowInteractPrompt(_playerInteractor.CurrentTarget);
         }
         else
@@ -158,7 +159,10 @@ public class HUD : MonoBehaviour
             _playerHealth.OnHpChanged -= ShowHealth;
 
         if (_playerInteractor != null)                               // [I1 整合]
+        {
             _playerInteractor.OnFocusChanged -= ShowInteractPrompt;
+            _playerInteractor.OnQteModeChanged -= HandleQteModeChanged;
+        }
 
         TaskHint.OnTaskChanged -= ShowTask;
         TaskHint.OnToast -= ShowToast;
@@ -211,13 +215,20 @@ public class HUD : MonoBehaviour
             _hpText.text = $"{Mathf.RoundToInt(current)} / {Mathf.RoundToInt(maximum)}";
     }
 
+    // 【A 修改 C 的檔案，2026-12-22】進入 QTE 時收掉「按「E」熄菸」，結束後恢復（避免玩家一直按 E）
+    private void HandleQteModeChanged(bool inQte)
+    {
+        ShowInteractPrompt(_playerInteractor.CurrentTarget);
+    }
+
     // [I1 整合] 有互動目標時顯示它的提示文字，沒有時隱藏
     private void ShowInteractPrompt(IInteractable target)
     {
         if (_interactPromptText == null)
             return;
 
-        bool hasPrompt = target != null && !string.IsNullOrEmpty(target.InteractPrompt);
+        bool inQte = _playerInteractor != null && _playerInteractor.IsInQte;
+        bool hasPrompt = !inQte && target != null && !string.IsNullOrEmpty(target.InteractPrompt);
         _interactPromptText.enabled = hasPrompt;
         if (hasPrompt)
             _interactPromptText.text = target.InteractPrompt;

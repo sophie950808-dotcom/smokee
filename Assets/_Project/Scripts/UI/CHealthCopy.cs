@@ -13,8 +13,8 @@ public static class CHealthCopy
     };
     /// <summary>對應既有七種 BossHintId，只描述遊戲操作。</summary>
     public static readonly string[] Hints = {
-        "熄滅吸菸者的菸，阻止大煙怪回血！",
-        "仍有人抽菸！先靠近吸菸者，連按 [E] 熄菸！",
+        "先找吸菸者熄菸，大煙怪才不會一直回血！",
+        "還有人在抽菸！靠近吸菸者按 E，再依序按出字母！",
         "大煙怪落地了！靠近後按滑鼠左鍵揮拳！",
         "小心菸圈！移動閃避，避免受到傷害！",
         "煙霧區太多！滑鼠滾輪切到口嚼錠，按右鍵清除附近煙霧區！",
@@ -23,5 +23,5 @@ public static class CHealthCopy
     };
     /// <summary>取得畫面的完整真實用途與階段提醒。</summary>
     public static string AcquiredBody(string education,bool phase3)
-        => education + "\n\n" + GameDisclaimer + "\n" + Directions + (phase3 ? "\n此道具將於第三階段使用。" : "");
+        => education + "\n\n" + GameDisclaimer + "\n" + Directions + (phase3 ? "\n此道具將於最終戰使用。" : "");
 }
