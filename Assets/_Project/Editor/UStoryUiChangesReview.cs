@@ -113,10 +113,8 @@ public static class UStoryUiChangesReview
         host.enabled=false;yield return Frames(2);host.enabled=true;
         host.Play(MiniGameType.AlbumFlip,null);yield return Frames(3);var album=UnityEngine.Object.FindFirstObjectByType<AlbumFlipMiniGame>();
         var original2005=album.Settings.Photos.First(p=>p.Year=="2005").Art;
-        yield return Seconds(1.3f);
-        Check(((Image)Get(album,"_rightPhoto")).sprite==original2005&&((Image)Get(album,"_rightPhoto")).enabled,"2005照片保留在前面的回憶頁");
         float deadline=Time.realtimeSinceStartup+12;while(!DialogueUI.Instance.IsShowing&&Time.realtimeSinceStartup<deadline)yield return null;
-        Check(!((Image)Get(album,"_leftPhoto")).enabled&&!((Image)Get(album,"_leftPhoto")).sprite,"最後停留頁不再重複2005照片");
+        Check(((Image)Get(album,"_leftPhoto")).enabled&&((Image)Get(album,"_leftPhoto")).sprite==original2005&&!((Image)Get(album,"_rightPhoto")).enabled,"第二頁左邊2005照片、右邊2026沒有照片");
         Check(album.Settings.Photos.First(p=>p.Year=="2005").Art==original2005,"未刪除擺放遊戲需要的2005照片資料");
         ScreenCapture.CaptureScreenshot(Output+"/Screenshots/相簿最後一頁.png");yield return Frames(2);
         for(int i=0;DialogueUI.Instance.IsShowing&&i<20;i++)yield return Click();yield return Frames(3);
