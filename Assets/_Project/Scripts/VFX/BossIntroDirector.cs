@@ -37,7 +37,9 @@ public class BossIntroDirector : MonoBehaviour
     private readonly List<GameObject> _tempVfx = new List<GameObject>();
     private readonly Dictionary<SmokerNPC, Vector3> _smokerTargetPositions = new Dictionary<SmokerNPC, Vector3>();
     private Vector3 _bossEndPos;
+    private Vector3 _bossOrigScale = Vector3.one;
     private bool _hasBossEndPos;
+    private bool _hasBossOrigScale;
     private bool _isPlaying;
     private bool _startClicked;
 
@@ -155,14 +157,16 @@ public class BossIntroDirector : MonoBehaviour
             _hasBossEndPos = true;
         }
 
-        // 紀錄 4 位吸菸者的街道目標位置，並先把他們集合在吸菸室門口準備四散
+        // 紀錄 4 位吸菸者的街道目標位置（先貼齊地面，避免雙腳陷進土裡），並先把他們集合在吸菸室門口準備四散
         _smokerTargetPositions.Clear();
         var smokers = new List<SmokerNPC>();
         foreach (SmokerNPC s in SmokerNPC.All)
         {
             if (s == null) continue;
             smokers.Add(s);
-            _smokerTargetPositions[s] = s.transform.position;
+            Vector3 groundedPos = s.SnapToGroundSurface(s.transform.position);
+            s.transform.position = groundedPos;
+            _smokerTargetPositions[s] = groundedPos;
         }
 
         // 自動找出吸菸室面向街道／玩家的「正面方向」，確保鏡頭絕不被建築擋住且清楚拍到吸菸室被撞破＋BOSS 衝天！
@@ -207,16 +211,23 @@ public class BossIntroDirector : MonoBehaviour
 
         if (player != null) player.SetCameraOverride(_cameraRig.transform);
 
-        // 第 1 段（0 ~ 1.3s）：正面特寫吸菸室濃煙爆發＋震動
+        // 第 1 段（0 ~ 1.8s）：正面特寫吸菸室濃煙翻湧＋低沉震動，醞釀壓迫感
         SpawnSmokingRoomBurst(srPos + Vector3.up * 2.0f);
-        CameraShake.EnsureOnMainCamera()?.Shake(0.65f, 0.24f);
+        CameraShake.EnsureOnMainCamera()?.Shake(0.9f, 0.22f);
         UStageAudio.Cue("knockdown", .45f); // 【A 新增，2026-12-17】濃煙爆發前的悶響
 
         float t = 0f;
-        while (t < 1.3f)
+        bool secondBuildBurst = false;
+        while (t < 1.8f)
         {
             t += Time.unscaledDeltaTime;
-            float u = Mathf.Clamp01(t / 1.3f);
+            float u = Mathf.Clamp01(t / 1.8f);
+            if (!secondBuildBurst && t >= 0.95f)
+            {
+                secondBuildBurst = true;
+                SpawnSmokingRoomBurst(srPos + Vector3.up * 2.4f);
+                CameraShake.EnsureOnMainCamera()?.Shake(0.75f, 0.28f);
+            }
             if (_introCameraPoint == null)
             {
                 _cameraRig.transform.position = Vector3.Lerp(camStart, Vector3.Lerp(camStart, camWide, 0.35f), u);
@@ -225,22 +236,25 @@ public class BossIntroDirector : MonoBehaviour
             yield return null;
         }
 
-        // 第 2 段（1.3 ~ 3.3s）：吸菸室整間炸開＋風雲變色閃電降臨＋BOSS 從 Start 衝到 Apex！
-        UStageAudio.Mood("Volatile Reaction");UStageAudio.Cue("boss-crash",.45f);
+        // 第 2 段（1.8 ~ 4.2s）：吸菸室整間炸開＋風雲變色閃電降臨＋BOSS 從 Start 猛衝至高空 Apex！
+        UStageAudio.Mood("Volatile Reaction");UStageAudio.Cue("boss-crash",.55f);
         BossStormAtmosphere.ActivateStorm(instantFlash: true);
         SmashSmokingRoomEntirely(sr, srPos, spawnDebris: true);
         SpawnSmokingRoomBurst(srPos + Vector3.up * 3.0f);
-        CameraShake.EnsureOnMainCamera()?.Shake(0.95f, 0.36f);
+        CameraShake.EnsureOnMainCamera()?.Shake(1.2f, 0.40f);
 
+        _bossOrigScale = boss != null ? boss.transform.localScale : Vector3.one;
+        _hasBossOrigScale = boss != null;
+        Vector3 bossOrigScale = _bossOrigScale;
         t = 0f;
-        while (t < 2.0f)
+        while (t < 2.4f)
         {
             t += Time.unscaledDeltaTime;
-            float u = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 2.0f));
+            float u = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 2.4f));
             if (boss != null)
             {
                 Vector3 pos = Vector3.Lerp(bossStart, bossApex, u);
-                pos.y += Mathf.Sin(u * Mathf.PI) * 1.2f;
+                pos.y += Mathf.Sin(u * Mathf.PI) * 1.4f;
                 boss.transform.position = pos;
                 Vector3 toCam = _cameraRig.transform.position - pos;
                 toCam.y = 0f;
@@ -250,12 +264,12 @@ public class BossIntroDirector : MonoBehaviour
 
             if (_introCameraPoint == null)
             {
-                _cameraRig.transform.position = Vector3.Lerp(_cameraRig.transform.position, camWide, Time.unscaledDeltaTime * 2.8f);
+                _cameraRig.transform.position = Vector3.Lerp(_cameraRig.transform.position, camWide, Time.unscaledDeltaTime * 2.5f);
             }
 
             // 視線放在吸菸室與 BOSS 中間偏上，兩個重點（被撞破的吸菸室＋衝出來的 BOSS）同時入鏡！
             Vector3 bossFocus = boss != null ? boss.transform.position : bossApex;
-            Vector3 blendedLook = Vector3.Lerp(lookRoom, bossFocus, 0.68f);
+            Vector3 blendedLook = Vector3.Lerp(lookRoom, bossFocus, 0.72f);
             _cameraRig.transform.rotation = Quaternion.Slerp(
                 _cameraRig.transform.rotation,
                 Quaternion.LookRotation((blendedLook - _cameraRig.transform.position).normalized),
@@ -263,7 +277,50 @@ public class BossIntroDirector : MonoBehaviour
             yield return null;
         }
 
-        // 第 3 段（3.3 ~ 4.8s）：BOSS 降落停到 Boss End Point；4 位吸菸者若原本就擺在吸菸室內則在原位驚慌轉身（不再從外面往裡面跑！）
+        // 第 2.5 段（4.2 ~ 6.0s）：仰角威壓特寫！BOSS 懸浮暴風高空膨脹咆哮＋再爆黑煙與閃電，拉滿恐懼感
+        Vector3 hoverCamPos = _cameraRig.transform.position;
+        Vector3 menaceCamPos = _introCameraPoint == null
+            ? Vector3.Lerp(hoverCamPos, bossApex + frontDir * 6.5f + Vector3.down * 1.8f, 0.55f)
+            : hoverCamPos;
+        menaceCamPos.y = Mathf.Max(srPos.y + 1.4f, menaceCamPos.y);
+
+        SpawnSmokingRoomBurst(boss != null ? boss.transform.position : bossApex);
+        BossStormAtmosphere.TriggerLightningNow();
+        UStageAudio.Cue("boss-crash", .6f);
+        CameraShake.EnsureOnMainCamera()?.Shake(1.1f, 0.34f);
+
+        t = 0f;
+        while (t < 1.8f)
+        {
+            t += Time.unscaledDeltaTime;
+            float u = Mathf.Clamp01(t / 1.8f);
+            if (boss != null)
+            {
+                // 懸浮晃動＋咆哮膨脹律動
+                float swell = 1f + Mathf.Sin(u * Mathf.PI) * 0.14f;
+                boss.transform.localScale = bossOrigScale * swell;
+                boss.transform.position = bossApex + Vector3.up * (Mathf.Sin(t * 5.5f) * 0.28f);
+
+                Vector3 toCam = _cameraRig.transform.position - boss.transform.position;
+                toCam.y = 0f;
+                if (toCam.sqrMagnitude > 0.01f)
+                    boss.transform.rotation = Quaternion.LookRotation(toCam.normalized);
+            }
+
+            if (_introCameraPoint == null)
+            {
+                _cameraRig.transform.position = Vector3.Lerp(hoverCamPos, menaceCamPos, Mathf.SmoothStep(0f, 1f, u));
+            }
+            Vector3 bossLook = (boss != null ? boss.transform.position : bossApex) + Vector3.up * 0.4f;
+            _cameraRig.transform.rotation = Quaternion.Slerp(
+                _cameraRig.transform.rotation,
+                Quaternion.LookRotation((bossLook - _cameraRig.transform.position).normalized),
+                Time.unscaledDeltaTime * 6f);
+            yield return null;
+        }
+        if (boss != null) boss.transform.localScale = bossOrigScale;
+
+        // 第 3 段（6.0 ~ 8.0s）：BOSS 俯衝壓落到 Boss End Point；4 位吸菸者各就各位
         var smokerStarts = new Dictionary<SmokerNPC, Vector3>();
         var smokerShouldRun = new Dictionary<SmokerNPC, bool>();
         for (int i = 0; i < smokers.Count; i++)
@@ -277,7 +334,7 @@ public class BossIntroDirector : MonoBehaviour
             if (isInsideRoom)
             {
                 // 已經在吸菸室裡面：直接從室內中心稍微退到各自站點，面向街道／玩家
-                Vector3 startInside = Vector3.Lerp(new Vector3(srPos.x, target.y, srPos.z), target, 0.5f);
+                Vector3 startInside = s.SnapToGroundSurface(Vector3.Lerp(new Vector3(srPos.x, target.y, srPos.z), target, 0.5f));
                 smokerStarts[s] = startInside;
                 s.transform.position = startInside;
                 SetSmokerWalkingAnim(s, false);
@@ -287,25 +344,27 @@ public class BossIntroDirector : MonoBehaviour
                 // 站點在街上：從吸菸室往外四散跑開
                 float ang = (i * 55f - 80f) * Mathf.Deg2Rad;
                 Vector3 startPos = srPos + new Vector3(Mathf.Cos(ang) * 1.8f, 0f, Mathf.Sin(ang) * 1.8f);
-                startPos.y = target.y;
+                startPos = s.SnapToGroundSurface(startPos);
                 smokerStarts[s] = startPos;
                 s.transform.position = startPos;
                 SetSmokerWalkingAnim(s, true);
             }
         }
 
+        Vector3 phase3CamStart = _cameraRig.transform.position;
         t = 0f;
-        while (t < 1.5f)
+        while (t < 2.0f)
         {
             t += Time.unscaledDeltaTime;
-            float u = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 1.5f));
+            float u = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 2.0f));
 
             for (int i = 0; i < smokers.Count; i++)
             {
                 SmokerNPC s = smokers[i];
                 Vector3 from = smokerStarts[s];
                 Vector3 to = _smokerTargetPositions[s];
-                s.transform.position = Vector3.Lerp(from, to, u);
+                Vector3 lerped = Vector3.Lerp(from, to, u);
+                s.transform.position = s.SnapToGroundSurface(lerped);
                 if (smokerShouldRun[s])
                 {
                     Vector3 dir = to - from;
@@ -322,6 +381,11 @@ public class BossIntroDirector : MonoBehaviour
             if (boss != null && _hasBossEndPos)
             {
                 boss.transform.position = Vector3.Lerp(bossApex, _bossEndPos, u);
+            }
+
+            if (_introCameraPoint == null)
+            {
+                _cameraRig.transform.position = Vector3.Lerp(phase3CamStart, camWide, u);
             }
 
             Vector3 finalLook = Vector3.Lerp(srPos + Vector3.up * 1.6f, _bossEndPos, 0.55f);
@@ -367,9 +431,10 @@ public class BossIntroDirector : MonoBehaviour
 
     private void SnapActorsToEndPositions()
     {
-        if (_hasBossEndPos && BossController.Instance != null)
+        if (BossController.Instance != null)
         {
-            BossController.Instance.transform.position = _bossEndPos;
+            if (_hasBossEndPos) BossController.Instance.transform.position = _bossEndPos;
+            if (_hasBossOrigScale) BossController.Instance.transform.localScale = _bossOrigScale;
         }
 
         foreach (var kv in _smokerTargetPositions)
@@ -655,11 +720,25 @@ public class BossIntroDirector : MonoBehaviour
     private static Vector3 GetSmokingRoomVisualBottomCenter(Transform sr)
     {
         if (sr == null) return new Vector3(45f, 0.5f, 0f);
-        Renderer[] rens = sr.GetComponentsInChildren<Renderer>(true);
-        if (rens.Length == 0) return sr.position;
-        Bounds b = rens[0].bounds;
-        for (int i = 1; i < rens.Length; i++) b.Encapsulate(rens[i].bounds);
-        return new Vector3(b.center.x, b.min.y, b.center.z);
+        // 優先鎖定吸菸室實際可見地板 SidewalkSlab，跳過 SmokingRoom 根物件已停用的舊 Placeholder MeshRenderer
+        foreach (Renderer r in sr.GetComponentsInChildren<Renderer>(false))
+        {
+            if (r != null && r.enabled && r.name.Contains("SidewalkSlab"))
+            {
+                return new Vector3(r.bounds.center.x, r.bounds.max.y, r.bounds.center.z);
+            }
+        }
+        Renderer[] rens = sr.GetComponentsInChildren<Renderer>(false);
+        bool hasAny = false;
+        Bounds b = default;
+        for (int i = 0; i < rens.Length; i++)
+        {
+            Renderer r = rens[i];
+            if (r == null || !r.enabled || r is ParticleSystemRenderer) continue;
+            if (!hasAny) { b = r.bounds; hasAny = true; }
+            else b.Encapsulate(r.bounds);
+        }
+        return hasAny ? new Vector3(b.center.x, b.min.y, b.center.z) : sr.position;
     }
 
     private Transform ResolveSmokingRoom()

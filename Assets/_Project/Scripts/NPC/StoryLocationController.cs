@@ -329,8 +329,8 @@ public class StoryLocationController : MonoBehaviour, IInteractable
                 walkDir = toExit.normalized;
             }
 
-            // 前方遇牆時自動微調轉向尋找開闊路線，絕不穿牆
-            if (IsWallAhead(npc, walkDir, 0.9f))
+            // 前方遇牆／圍籬／樹木時自動微調轉向尋找開闊路線，絕不穿牆
+            if (IsWallAhead(npc, walkDir, 1.15f))
             {
                 Vector3 altDir = FindUnblockedDirection(npc, walkDir);
                 if (altDir != Vector3.zero)
@@ -596,21 +596,35 @@ public class StoryLocationController : MonoBehaviour, IInteractable
 
     private Vector3 FindUnblockedDirection(Transform npc, Vector3 preferredDir)
     {
-        float[] testAngles = { 0f, 35f, -35f, 70f, -70f, 110f, -110f, 150f, -150f, 180f };
+        float[] testAngles = { 0f, 20f, -20f, 45f, -45f, 70f, -70f, 95f, -95f, 125f, -125f, 155f, -155f, 180f };
         for (int i = 0; i < testAngles.Length; i++)
         {
             Vector3 dir = Quaternion.Euler(0f, testAngles[i], 0f) * preferredDir;
             dir.y = 0f;
             dir.Normalize();
-            if (!IsWallAhead(npc, dir, 2.0f)) return dir;
+            if (!IsWallAhead(npc, dir, 2.4f)) return dir;
+        }
+        for (int i = 0; i < testAngles.Length; i++)
+        {
+            Vector3 dir = Quaternion.Euler(0f, testAngles[i], 0f) * preferredDir;
+            dir.y = 0f;
+            dir.Normalize();
+            if (!IsWallAhead(npc, dir, 1.3f)) return dir;
         }
         return Vector3.zero;
     }
 
     private bool IsWallAhead(Transform npc, Vector3 dir, float checkDist)
     {
-        Vector3 origin = npc.position + Vector3.up * 0.9f;
-        RaycastHit[] hits = Physics.SphereCastAll(origin, 0.35f, dir, checkDist, ~0, QueryTriggerInteraction.Ignore);
+        // 同時偵測膝蓋高度（0.45m：矮柵欄／圍籬／樹幹）與胸口高度（1.15m：建築牆面／高欄杆）
+        return IsObstacleAtHeight(npc, dir, checkDist, 0.45f, 0.30f)
+            || IsObstacleAtHeight(npc, dir, checkDist, 1.15f, 0.34f);
+    }
+
+    private bool IsObstacleAtHeight(Transform npc, Vector3 dir, float checkDist, float heightOffset, float radius)
+    {
+        Vector3 origin = npc.position + Vector3.up * heightOffset;
+        RaycastHit[] hits = Physics.SphereCastAll(origin, radius, dir, checkDist, ~0, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < hits.Length; i++)
         {
             Transform h = hits[i].transform;
@@ -618,7 +632,7 @@ public class StoryLocationController : MonoBehaviour, IInteractable
             if (player != null && h.IsChildOf(player)) continue;
             if (helperNPC != null && h.IsChildOf(helperNPC)) continue;
             if (secondaryNPC != null && h.IsChildOf(secondaryNPC)) continue;
-            if (hits[i].normal.y > 0.7f) continue; // 地面不算牆
+            if (hits[i].normal.y > 0.72f) continue; // 地面不算障礙
             return true;
         }
         return false;

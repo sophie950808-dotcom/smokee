@@ -63,7 +63,9 @@ public static class UArtTheme
         {if(i.name=="Backdrop"){i.sprite=null;i.color=new Color(0,0,0,.12f);return;}if(i.name=="BriefingCard"){i.sprite=Art("flat-panel");i.type=Image.Type.Sliced;i.color=new Color(1,1,1,.86f);return;}}
         if(i.GetComponentInParent<BossHealthBar>(true)){if(i.name=="Panel")i.enabled=false;return;}
         if(i.GetComponentInParent<QteBarUI>(true)&&!i.name.StartsWith("ComboTile_")){i.enabled=false;return;}
-        if((Under<WordRebuildMiniGame>(i)||Under<AlbumFlipMiniGame>(i))&&i.rectTransform.rect.width>=1800){i.sprite=null;i.color=Color.clear;return;}
+        if(Under<WordRebuildMiniGame>(i)&&i.name=="UArtWordBackground"){i.sprite=null;i.color=new Color(0.05f,0.06f,0.05f,0.46f);return;}
+        if(Under<WordRebuildMiniGame>(i)&&i.name=="UArtWordPaperCard"){i.sprite=Art("flat-panel");i.type=Image.Type.Sliced;i.color=new Color32(248,245,232,255);return;}
+        if((Under<AlbumFlipMiniGame>(i)||Under<PhotoAlbumMiniGame>(i))&&i.rectTransform.rect.width>=1800){i.sprite=null;i.color=new Color(0.05f,0.06f,0.05f,0.45f);return;}
         if(i.name=="PausePanel"&&i.GetComponentInParent<PauseMenuUI>(true)){i.sprite=Art("flat-panel");i.type=Image.Type.Sliced;i.color=new Color(1,1,1,.86f);return;}
         if(i.GetComponentInParent<PauseMenuUI>(true)&&i.name=="UArtReadingSurface"){i.gameObject.SetActive(false);return;}
         if(i.GetComponentInParent<AmbientDialogueBubble>(true)&&(i.name=="Panel"||i.name=="Tail")){i.color=new Color(1,1,1,.58f);return;}
@@ -101,7 +103,7 @@ public static class UArtTheme
     {
         if(Application.isPlaying&&!b.GetComponent<UButtonSound>())b.gameObject.AddComponent<UButtonSound>();
         var image=b.targetGraphic as Image;if(!image)image=b.GetComponent<Image>();if(!image)return;
-        if(b.name=="BreakWords"){image.sprite=null;image.color=Color.clear;var sentence=b.GetComponentInChildren<TMP_Text>();sentence.fontSize=44;sentence.enableAutoSizing=true;sentence.fontSizeMin=32;sentence.fontSizeMax=44;sentence.color=Color.white;Plain(sentence);return;}
+        if(b.name=="BreakWords"){image.sprite=Art("word-card");image.type=Image.Type.Sliced;image.color=new Color32(252,248,236,255);var sentence=b.GetComponentInChildren<TMP_Text>();sentence.fontSize=44;sentence.enableAutoSizing=true;sentence.fontSizeMin=32;sentence.fontSizeMax=44;sentence.color=Ink;return;}
         bool word=b.GetComponentInParent<WordRebuildMiniGame>(true);bool crayon=b.GetComponentInParent<ColoringMiniGame>(true)&&b.name.StartsWith("Crayon");
         if(word||crayon)
         {
@@ -147,8 +149,8 @@ public static class UArtTheme
         var r=t.rectTransform;bool bubble=Under<AmbientDialogueBubble>(t), floating=Under<CombatTextUI>(t);
         if(Under<CreditUI>(t)||Under<HealthInfoUI>(t))return;
         Color c=Ink;c.a=t.color.a;t.color=c;
-        if(t.GetComponentInParent<Button>(true)){if(t.GetComponentInParent<Button>(true).name=="BreakWords")Plain(t);return;}
-        if(Under<WordRebuildMiniGame>(t)&&t.name!="Word"&&t.name!="Index"){Plain(t);if(t.name=="Hint")t.color=new Color(.78f,.78f,.75f,1);return;}
+        if(t.GetComponentInParent<Button>(true))return;
+        if(Under<WordRebuildMiniGame>(t))return;
         if(floating){t.fontSize=36;Plain(t);return;}
         if(bubble)return;
         if(t.GetComponentInParent<Button>(true))return;

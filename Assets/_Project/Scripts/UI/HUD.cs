@@ -118,6 +118,27 @@ public class HUD : MonoBehaviour
             if (_toastRemaining <= 0f) ClearToast();
         }
 
+        // BOSS 戰期間隱藏重複的任務大標題（上方已有 BOSS 血條與精簡單行剩餘吸菸者提示），
+        // 並在對話框或小遊戲開啟時隱藏底部愛心血條，避免透出或擋住介面。
+        PhaseManager phaseNow = PhaseManager.Instance;
+        if (_taskText != null)
+        {
+            bool hideTaskInBoss = phaseNow != null && (phaseNow.CurrentPhase == GamePhase.Phase3 || phaseNow.CurrentPhase == GamePhase.Ending);
+            bool hasTask = !string.IsNullOrEmpty(TaskHint.CurrentTask);
+            _taskText.gameObject.SetActive(hasTask && !hideTaskInBoss);
+        }
+        if (_heartHealth != null)
+        {
+            bool hideHearts = (DialogueUI.Instance != null && DialogueUI.Instance.IsShowing)
+                || (MiniGameHost.Instance != null && MiniGameHost.Instance.IsPlaying)
+                || (MedicalRecordUI.Instance != null && MedicalRecordUI.Instance.IsShowing)
+                || (phaseNow != null && (phaseNow.CurrentPhase == GamePhase.Opening || phaseNow.CurrentPhase == GamePhase.Ending));
+            if (_heartHealth.gameObject.activeSelf == hideHearts)
+            {
+                _heartHealth.gameObject.SetActive(!hideHearts);
+            }
+        }
+
         if (_timeText == null) return;
 
         PhaseManager phase = PhaseManager.Instance;

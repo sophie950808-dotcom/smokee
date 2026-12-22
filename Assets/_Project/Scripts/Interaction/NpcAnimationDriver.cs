@@ -716,6 +716,29 @@ public class NpcAnimationDriver : MonoBehaviour
             _animator.SetFloat(ParamSpeed, speed, _speedDampTime, Time.deltaTime);
         }
         UpdateWalkingArms();
+        UpdateWalkingCanePose();
+    }
+
+    /// <summary>
+    /// 故事三老奶奶左手拿拐杖待機／走路時，把拐杖穩定垂直朝下（微微前傾 8° 拄地），
+    /// 避免跟著走路擺手翻轉亂翹或穿進身體；動手揮拐杖（IsAttacking）時交回動畫控制。
+    /// </summary>
+    private void UpdateWalkingCanePose()
+    {
+        if (!_attackPropLeftHand || AttackKind != NpcAttackKind.Cane || IsAttacking) return;
+        if (_attackProp == null || _attackSocket == null || !_attackProp.gameObject.activeInHierarchy) return;
+
+        Vector3 forward = transform.forward;
+        forward.y = 0f;
+        if (forward.sqrMagnitude < 0.001f) forward = Vector3.forward;
+        forward.Normalize();
+
+        // 拐杖頭朝上、杖尖垂直朝下（微微往前方傾 8° 貼地），並將握把對齊左手掌心
+        Vector3 caneUp = (Vector3.up - forward * 0.14f).normalized;
+        Vector3 caneForward = Vector3.Cross(transform.right, caneUp).normalized;
+        if (caneForward.sqrMagnitude < 0.001f) caneForward = forward;
+        _attackProp.position = _attackSocket.position;
+        _attackProp.rotation = Quaternion.LookRotation(caneForward, caneUp);
     }
 
     /// <summary>
