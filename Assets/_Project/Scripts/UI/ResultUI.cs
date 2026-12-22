@@ -94,7 +94,11 @@ public class ResultUI : MonoBehaviour
             _gradeArtwork.sprite = UArtTheme.Art("grade-"+result.Grade); if(!_gradeArtwork.sprite) _gradeArtwork.sprite=look != null ? look.Art : null;
             _gradeArtwork.gameObject.SetActive(_gradeArtwork.sprite);
         }
-        if (_retryButton) _retryButton.gameObject.SetActive(!result.IsWin && result.CanRetryFromPhase3);
+        if (_retryButton)
+        {
+            _retryButton.gameObject.SetActive(!result.IsWin && result.CanRetryFromPhase3);
+            var label=_retryButton.GetComponentInChildren<TMP_Text>(true);if(label)label.text="重新挑戰boss";
+        }
         if (_creditsButton) _creditsButton.gameObject.SetActive(false);
         if(_creditsButton)_creditsButton.GetComponentInChildren<TMP_Text>().text="繼續";
         LayoutActions();

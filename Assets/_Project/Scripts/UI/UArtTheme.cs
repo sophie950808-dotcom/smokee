@@ -150,7 +150,7 @@ public static class UArtTheme
         if(Under<CreditUI>(t)||Under<HealthInfoUI>(t))return;
         Color c=Ink;c.a=t.color.a;t.color=c;
         if(t.GetComponentInParent<Button>(true))return;
-        if(Under<WordRebuildMiniGame>(t))return;
+        if(Under<WordRebuildMiniGame>(t)){if(t.name!="Word"&&t.name!="Index"){Plain(t);if(t.name=="Hint")t.color=new Color(.8f,.8f,.77f,1);}return;}
         if(floating){t.fontSize=36;Plain(t);return;}
         if(bubble)return;
         if(t.GetComponentInParent<Button>(true))return;

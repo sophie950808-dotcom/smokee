@@ -13,13 +13,13 @@ MonoBehaviour:
   m_Name: TeamStory2_Step7_Dialogue
   m_EditorClassIdentifier: 
   Lines:
-  - Speaker: "\u670B\u53CB A"
+  - Speaker: "\u963F\u67D4"
     Text: "\u5E79\u561B\u7A81\u7136\u90A3\u9EBC\u8A8D\u771F\uFF1F\u6211\u5011\u53C8\u6C92\u6709\u903C\u59B3\u62BD\u3002"
     Portrait: {fileID: 0}
   - Speaker: "\u5973\u5B69"
     Text: "\u53EF\u662F\u4F60\u5011\u6BCF\u6B21\u90FD\u9019\u6A23\u2026\u2026\n\u4F60\u5011\u9084\u8A18\u5F97\u4E0A\u6B21\u805A\u6703\uFF0C\u6211\u7A81\u7136\u63D0\u65E9\u56DE\u5BB6\u55CE\uFF1F"
     Portrait: {fileID: 0}
-  - Speaker: "\u670B\u53CB B"
+  - Speaker: "\u5C0F\u8587"
     Text: "\u8A18\u5F97\u554A\uFF0C\u59B3\u4E0D\u662F\u8AAA\u59B3\u7D2F\u4E86\uFF1F"
     Portrait: {fileID: 0}
   - Speaker: "\u5973\u5B69"
