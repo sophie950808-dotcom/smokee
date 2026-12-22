@@ -50,6 +50,15 @@ public class BossStormAtmosphere : MonoBehaviour
         inst.BeginStorm(instantFlash);
     }
 
+    /// <summary>在過場高潮時立刻補打一道閃電加強威壓。</summary>
+    public static void TriggerLightningNow()
+    {
+        if (Instance != null && Instance._stormActive)
+        {
+            Instance._nextLightningTimer = 0.02f;
+        }
+    }
+
     /// <summary>結束暴風天（BOSS 淨化成功、進入無煙城市白天結局時呼叫）。</summary>
     public static void DeactivateStorm(bool immediate = false)
     {

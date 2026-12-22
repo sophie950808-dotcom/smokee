@@ -124,7 +124,7 @@ public class SmokingRoomOccupants : MonoBehaviour
         }
 
         Vector3 destPos = ComputeIndoorSlotPosition(sr, zeroBasedStoryIndex);
-        Quaternion destRot = sr.rotation * Quaternion.Euler(0f, 180f, 0f);
+        Quaternion destRot = ComputeNaturalIndoorRotation(sr, zeroBasedStoryIndex);
 
         string[] labels = { "Occupant_Dad", "Occupant_FriendA", "Occupant_Grandpa" };
         string[] smokerSourceNames = { "SmokerNPC_Dad", "SmokerNPC_FriendA", "SmokerNPC_Grandpa" };
@@ -148,7 +148,7 @@ public class SmokingRoomOccupants : MonoBehaviour
         if (sr == null) return;
 
         Vector3 destPos = ComputeIndoorSlotPosition(sr, zeroBasedStoryIndex);
-        Quaternion destRot = sr.rotation * Quaternion.Euler(0f, 180f, 0f);
+        Quaternion destRot = ComputeNaturalIndoorRotation(sr, zeroBasedStoryIndex);
 
         string[] labels = { "Occupant_Dad", "Occupant_FriendA", "Occupant_Grandpa" };
         string[] smokerSourceNames = { "SmokerNPC_Dad", "SmokerNPC_FriendA", "SmokerNPC_Grandpa" };
@@ -159,6 +159,17 @@ public class SmokingRoomOccupants : MonoBehaviour
             _occupants[zeroBasedStoryIndex] = visual;
             Debug.Log($"[SmokingRoomOccupants] {labels[zeroBasedStoryIndex]} 已進駐吸菸室（{destPos}）");
         }
+    }
+
+    /// <summary>讓吸菸室裡的三人自然微側身面向室內中央／門口與彼此，不再全部整齊背對玩家盯牆。</summary>
+    private static Quaternion ComputeNaturalIndoorRotation(Transform sr, int zeroBasedStoryIndex)
+    {
+        // SmokingRoom 門口在 +Z 側（玩家走進來面對 -Z），0° = 面向門口，左右微轉形成自然聊天／放鬆抽菸站姿
+        float[] naturalYaws = { 42f, -22f, -48f };
+        int idx = Mathf.Clamp(zeroBasedStoryIndex, 0, naturalYaws.Length - 1);
+        Transform modelRoot = FindSmokingRoomModelRoot(sr);
+        Quaternion baseRot = modelRoot != null ? modelRoot.rotation : sr.rotation;
+        return baseRot * Quaternion.Euler(0f, naturalYaws[idx], 0f);
     }
 
     private Vector3 ComputeIndoorSlotPosition(Transform sr, int zeroBasedStoryIndex)
@@ -390,6 +401,8 @@ public class SmokerWalkToRoomAgent : MonoBehaviour
     private Animator _animator;
     private float _walkSpeed = 2.4f;
     private float _elapsed;
+    private float _baseGroundY;
+    private float _stuckTimer;
     private bool _arrived;
 
     public void Initialize(Vector3 destPos, Quaternion destRot, Transform smokingRoom)
@@ -398,19 +411,38 @@ public class SmokerWalkToRoomAgent : MonoBehaviour
         _finalRot = destRot;
         _smokingRoom = smokingRoom;
         _animator = GetComponentInChildren<Animator>(true);
+        _baseGroundY = transform.position.y;
+        _stuckTimer = 0f;
 
-        // 建立最短無障礙街道導航點：先垂直走出到主街（z = 0 附近），再沿主街直線走到吸菸室前方，最後走進吸菸室！
+        // 計算吸菸室正面入口點（讓角色從正門走進去，絕不穿過側邊玻璃牆）
+        Vector3 roomDoorFront = destPos + Vector3.forward * 2.4f;
+        if (smokingRoom != null)
+        {
+            Transform modelRoot = null;
+            foreach (Transform t in smokingRoom.GetComponentsInChildren<Transform>(true))
+            {
+                if (t != null && t.name.Contains("SmokingRoom_LowPoly")) { modelRoot = t; break; }
+            }
+            if (modelRoot != null)
+            {
+                roomDoorFront = modelRoot.TransformPoint(new Vector3(0f, 0.14f, 2.35f));
+                roomDoorFront.y = _baseGroundY;
+            }
+        }
+
+        // 建立最短無障礙街道導航點：先走出院子到主街（z = 0 附近），沿主街直達吸菸室正前方，再從正門走進室內站位
         _waypoints.Clear();
         Vector3 start = transform.position;
-        if (Mathf.Abs(start.z) > 6.5f)
+        if (Mathf.Abs(start.z) > 5.5f)
         {
-            _waypoints.Add(new Vector3(start.x, start.y, 0f));
+            _waypoints.Add(new Vector3(start.x, _baseGroundY, 0f));
         }
-        Vector3 roomFront = new Vector3(destPos.x, destPos.y, 0f);
-        if (Vector3.Distance(new Vector3(start.x, 0f, 0f), new Vector3(destPos.x, 0f, 0f)) > 3f)
+        Vector3 streetInFrontOfRoom = new Vector3(roomDoorFront.x, _baseGroundY, 0f);
+        if (Vector3.Distance(new Vector3(start.x, 0f, 0f), new Vector3(roomDoorFront.x, 0f, 0f)) > 3f)
         {
-            _waypoints.Add(roomFront);
+            _waypoints.Add(streetInFrontOfRoom);
         }
+        _waypoints.Add(roomDoorFront);
         _waypoints.Add(destPos);
         _wpIndex = 0;
 
@@ -425,7 +457,7 @@ public class SmokerWalkToRoomAgent : MonoBehaviour
         if (dt <= 0.00001f) return;
         _elapsed += dt;
 
-        // 超過 35 秒防卡死保底：直接平滑進吸菸室站定位
+        // 超過 35 秒防卡死保底：直接進吸菸室站定位
         if (_elapsed > 35f || _wpIndex >= _waypoints.Count)
         {
             FinishArrival();
@@ -437,9 +469,10 @@ public class SmokerWalkToRoomAgent : MonoBehaviour
         to.y = 0f;
         float dist = to.magnitude;
 
-        if (dist <= 0.55f)
+        if (dist <= 0.65f)
         {
             _wpIndex++;
+            _stuckTimer = 0f;
             if (_wpIndex >= _waypoints.Count)
             {
                 FinishArrival();
@@ -447,31 +480,45 @@ public class SmokerWalkToRoomAgent : MonoBehaviour
             return;
         }
 
-        bool isEnteringRoom = (_wpIndex == _waypoints.Count - 1 && dist <= 3.5f);
+        bool isEnteringRoom = (_wpIndex == _waypoints.Count - 1 && dist <= 3.6f);
         Vector3 desiredDir = to.normalized;
-        Vector3 moveDir = isEnteringRoom ? desiredDir : PickSteeredDirection(desiredDir);
+        bool foundClear = true;
+        Vector3 moveDir = isEnteringRoom ? desiredDir : PickSteeredDirection(desiredDir, out foundClear);
+        if (!isEnteringRoom && !foundClear)
+        {
+            _stuckTimer += dt;
+            if (_stuckTimer > 1.8f)
+            {
+                // 被圍欄或死角完全卡住時，往前進到下一個主街導航點再順暢行走
+                _wpIndex++;
+                _stuckTimer = 0f;
+            }
+            SetWalking(false);
+            return;
+        }
+        _stuckTimer = 0f;
 
         Vector3 nextPos = transform.position + moveDir * Mathf.Min(_walkSpeed * dt, dist);
-        // 【A 修改 B 的檔案，2026-12-17】只接受比現在高不到 0.3 公尺的地面（可上人行道、不會踩上籬笆或樹叢），
-        // 而且挑最接近目前腳底的那一層
+        // 嚴格以初始地面高度 _baseGroundY 為基準（±0.25m 內），絕對不會一步步爬上圍欄、樹叢或車頂！
+        float groundY = _baseGroundY;
         float bestDiff = float.MaxValue;
         foreach (RaycastHit ground in Physics.RaycastAll(nextPos + Vector3.up * 1.4f, Vector3.down, 4f, ~0, QueryTriggerInteraction.Ignore))
         {
-            if (ground.normal.y <= 0.7f || ground.transform.IsChildOf(transform)) continue;
-            if (ground.point.y > transform.position.y + 0.3f) continue;
-            float diff = Mathf.Abs(ground.point.y - transform.position.y);
+            if (ground.normal.y <= 0.75f || ground.transform.IsChildOf(transform)) continue;
+            float diff = Mathf.Abs(ground.point.y - _baseGroundY);
+            if (diff > 0.25f) continue;
             if (diff < bestDiff)
             {
                 bestDiff = diff;
-                nextPos.y = ground.point.y;
+                groundY = ground.point.y;
             }
         }
-        // 【A 修改 B 的檔案，2026-12-20】不要陷進路面下的草皮：看得到的路面比較高就用路面
         if (AmbientPedestrians.TryStreetSurface(nextPos + Vector3.up * 1.4f, 4f, transform, out Vector3 street)
-            && street.y > nextPos.y && street.y <= transform.position.y + 0.3f)
+            && Mathf.Abs(street.y - _baseGroundY) <= 0.25f && street.y > groundY)
         {
-            nextPos.y = street.y;
+            groundY = street.y;
         }
+        nextPos.y = groundY;
         transform.position = nextPos;
 
         if (moveDir.sqrMagnitude > 0.001f)
@@ -481,31 +528,41 @@ public class SmokerWalkToRoomAgent : MonoBehaviour
         SetWalking(true);
     }
 
-    private Vector3 PickSteeredDirection(Vector3 desiredDir)
+    private Vector3 PickSteeredDirection(Vector3 desiredDir, out bool foundClear)
     {
-        float[] testAngles = { 0f, 25f, -25f, 55f, -55f, 90f, -90f, 125f, -125f };
+        float[] testAngles = { 0f, 25f, -25f, 55f, -55f, 85f, -85f, 120f, -120f, 155f, -155f };
         for (int i = 0; i < testAngles.Length; i++)
         {
             Vector3 cand = Quaternion.Euler(0f, testAngles[i], 0f) * desiredDir;
-            if (!IsBlocked(cand, 1.35f)) return cand;
+            if (!IsBlocked(cand, 1.45f))
+            {
+                foundClear = true;
+                return cand;
+            }
         }
+        foundClear = false;
         return desiredDir;
     }
 
     private bool IsBlocked(Vector3 dir, float distance)
     {
-        Vector3 origin = transform.position + Vector3.up * 0.9f;
-        foreach (RaycastHit hit in Physics.SphereCastAll(origin, 0.36f, dir, distance, ~0, QueryTriggerInteraction.Ignore))
+        // 同時檢查膝蓋（0.45m，偵測矮圍欄與樹叢）與胸口（1.15m，偵測牆壁與樹幹），徹底防止穿牆或爬樹
+        float[] heights = { 0.45f, 1.15f };
+        for (int h = 0; h < heights.Length; h++)
         {
-            if (hit.transform == transform || hit.transform.IsChildOf(transform)) continue;
-            if (hit.normal.y > 0.7f) continue;
-            if (_smokingRoom != null && hit.transform.IsChildOf(_smokingRoom)) continue;
-            // 忽略空氣範圍框（PlayAreaWalls / EventArea），避免被故事範圍框卡住走不出去！
-            string n = hit.transform.name;
-            if (n.Contains("PlayArea") || n.Contains("EventArea") || n.Contains("Boundary") || n.Contains("Wall_")) continue;
-            if (hit.transform.parent != null && hit.transform.parent.name.Contains("PlayAreaWalls")) continue;
-            if (hit.collider.GetComponentInParent<PlayerController>() != null) continue;
-            return true;
+            Vector3 origin = transform.position + Vector3.up * heights[h];
+            foreach (RaycastHit hit in Physics.SphereCastAll(origin, 0.38f, dir, distance, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.transform == transform || hit.transform.IsChildOf(transform)) continue;
+                if (hit.normal.y > 0.72f) continue;
+                if (_smokingRoom != null && hit.transform.IsChildOf(_smokingRoom)) continue;
+                // 只忽略隱形的 PlayAreaWalls 空氣邊界，不再誤忽略真正的房子牆壁與圍欄！
+                string n = hit.transform.name;
+                if (n.Contains("PlayArea") || n.Contains("EventArea") || n.Contains("Boundary")) continue;
+                if (hit.transform.parent != null && hit.transform.parent.name.Contains("PlayAreaWalls")) continue;
+                if (hit.collider.GetComponentInParent<PlayerController>() != null) continue;
+                return true;
+            }
         }
         return false;
     }

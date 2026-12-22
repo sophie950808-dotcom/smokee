@@ -54,11 +54,24 @@ public sealed class InventoryUI : MonoBehaviour
 
     private ItemType? _lastSelected;
     private float _nameTimer;
+    private CanvasGroup _visibilityGroup;
+
+    private void Awake()
+    {
+        _visibilityGroup = GetComponent<CanvasGroup>();
+        if (_visibilityGroup == null) _visibilityGroup = gameObject.AddComponent<CanvasGroup>();
+    }
 
     private void OnEnable()
     {
+        if (_visibilityGroup == null)
+        {
+            _visibilityGroup = GetComponent<CanvasGroup>();
+            if (_visibilityGroup == null) _visibilityGroup = gameObject.AddComponent<CanvasGroup>();
+        }
         ApplyUnifiedLayout();
         if (_inventory) _inventory.OnInventoryChanged += Refresh;
+        UpdateVisibility();
         Refresh();
     }
     private void OnDisable()
@@ -67,8 +80,27 @@ public sealed class InventoryUI : MonoBehaviour
     }
     private void Update()
     {
+        UpdateVisibility();
         Refresh();
         UpdateSelectedName();
+    }
+
+    /// <summary>道具欄只在第二階段一般探索時顯示；第一階段、對話框、小遊戲與第三階段（改由 HotbarUI 接手）一律隱藏，避免透出或擋到介面。</summary>
+    private void UpdateVisibility()
+    {
+        if (_visibilityGroup == null) return;
+        PhaseManager phase = PhaseManager.Instance;
+        bool inPhase2 = phase != null && phase.CurrentPhase == GamePhase.Phase2;
+        bool blockedByUi = (DialogueUI.Instance != null && DialogueUI.Instance.IsShowing)
+            || (MiniGameHost.Instance != null && MiniGameHost.Instance.IsPlaying)
+            || (MedicalRecordUI.Instance != null && MedicalRecordUI.Instance.IsShowing)
+            || (ItemAcquiredUI.Instance != null && ItemAcquiredUI.Instance.IsShowing)
+            || (GameManager.Instance != null && GameManager.Instance.State != GameState.Playing);
+
+        bool show = inPhase2 && !blockedByUi;
+        _visibilityGroup.alpha = show ? 1f : 0f;
+        _visibilityGroup.blocksRaycasts = show;
+        _visibilityGroup.interactable = show;
     }
 
     /// <summary>與 Boss 道具欄共用方格、圖示與數量尺寸；不變更背包資料。</summary>

@@ -14,7 +14,7 @@ public sealed class PhotoAlbumMiniGame : MiniGameView
     public int PlacedCount{get;private set;}
     protected override void StartGame()
     {
-        CUIBuilder.Image(Panel,"Album",new Vector2(1920,1080),Vector2.zero,new Color(.17f,.13f,.09f,1));
+        var backdrop=CUIBuilder.Image(Panel,"UArtPhotoAlbumBackdrop",new Vector2(1920,1080),Vector2.zero,new Color(.05f,.06f,.05f,.45f));backdrop.raycastTarget=false;
         var left=CUIBuilder.Image(Panel,"AlbumLeftPage",new Vector2(830,870),new Vector2(-420,0),new Color32(243,232,208,255));
         var right=CUIBuilder.Image(Panel,"AlbumRightPage",new Vector2(830,870),new Vector2(420,0),new Color32(250,241,221,255));
         CUIBuilder.Image(Panel,"AlbumSpine",new Vector2(22,870),Vector2.zero,new Color32(120,93,65,255));
