@@ -15,12 +15,16 @@ public sealed class PhotoAlbumMiniGame : MiniGameView
     protected override void StartGame()
     {
         CUIBuilder.Image(Panel,"Album",new Vector2(1920,1080),Vector2.zero,new Color(.17f,.13f,.09f,1));
+        var left=CUIBuilder.Image(Panel,"AlbumLeftPage",new Vector2(830,870),new Vector2(-420,0),new Color32(243,232,208,255));
+        var right=CUIBuilder.Image(Panel,"AlbumRightPage",new Vector2(830,870),new Vector2(420,0),new Color32(250,241,221,255));
+        CUIBuilder.Image(Panel,"AlbumSpine",new Vector2(22,870),Vector2.zero,new Color32(120,93,65,255));
+        for(int i=0;i<5;i++) CUIBuilder.Image(Panel,"AlbumBinding"+i,new Vector2(44,10),new Vector2(0,-320+i*160),new Color32(183,157,112,255));
         _progress=CUIBuilder.Text(Panel,"Progress",new Vector2(1300,70),new Vector2(0,455),"金婚相簿　0 / 3",34,Font);
         _placed=new bool[Settings.Photos.Count];
         for(int i=0;i<4;i++)
         {
             string year=i<Settings.Photos.Count?Settings.Photos[i].Year:Settings.EmptyYear;
-            var slot=CUIBuilder.Image(Panel,"Year"+year,new Vector2(330,300),new Vector2(-570+i*380,160),new Color(.83f,.78f,.66f,1)).rectTransform;
+            var slot=CUIBuilder.Image(Panel,"Year"+year,new Vector2(330,300),new Vector2(-570+i*380,160),new Color(.74f,.66f,.53f,.55f)).rectTransform;
             _slots.Add(slot);CUIBuilder.Text(slot,"Year",new Vector2(320,60),new Vector2(0,-190),year,32,Font);
         }
         for(int i=0;i<Settings.Photos.Count;i++)

@@ -22,7 +22,7 @@ public sealed class BossHealthBar : MonoBehaviour
     public void ApplyLightLayout()
     {
         if(!_panel||!_fill)return;
-        var panel=_panel.GetComponent<RectTransform>();panel.anchorMin=panel.anchorMax=panel.pivot=new Vector2(.5f,1);panel.anchoredPosition=new Vector2(0,-268);panel.sizeDelta=new Vector2(720,82);
+        var panel=_panel.GetComponent<RectTransform>();panel.anchorMin=panel.anchorMax=panel.pivot=new Vector2(.5f,1);panel.anchoredPosition=new Vector2(0,-18);panel.sizeDelta=new Vector2(720,82);
         foreach(var image in _panel.GetComponentsInChildren<Image>(true))image.enabled=false;
         Image Make(string name,Vector2 size,Vector2 pos,Color color)
         {

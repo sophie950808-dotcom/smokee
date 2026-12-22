@@ -16,6 +16,7 @@ public sealed class HealthInfoUI : MonoBehaviour
     [SerializeField,Tooltip("關閉面板。")] private Button _close;
     [SerializeField,Tooltip("開啟目前來源。")] private Button _link;
     private int _page;
+    private ScrollRect _scroll;
     /// <summary>目前是否顯示。</summary>
     public bool IsShowing => _root && _root.activeSelf;
     private void Awake() { EnsureView(); Close(); }
@@ -33,6 +34,9 @@ public sealed class HealthInfoUI : MonoBehaviour
         var page = count>0 ? _data.Pages[_page] : null;
         _title.text = page != null ? page.Title : "衛教資料待提供";
         _body.text = page != null ? page.Body : "";
+        Canvas.ForceUpdateCanvases();
+        _body.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, Mathf.Max(500, _body.GetPreferredValues(_body.text,1420,Mathf.Infinity).y+48));
+        if (_scroll) _scroll.verticalNormalizedPosition=1;
         _source.text = (page != null ? "資料來源：" + page.SourceTitle : "") + "\n" + (count>0 ? (_page+1)+" / "+count : "");
         _previous.interactable = _page>0; _next.interactable = _page<count-1;
         _link.interactable = page != null && Uri.TryCreate(page.SourceUrl,UriKind.Absolute,out Uri uri) && uri.Scheme==Uri.UriSchemeHttps;
@@ -70,7 +74,18 @@ public sealed class HealthInfoUI : MonoBehaviour
     public void ApplyReadableLayout()
     {
         if(!_title||!_body)return;_title.rectTransform.anchoredPosition=new Vector2(0,350);_title.rectTransform.sizeDelta=new Vector2(1600,100);_title.fontSize=48;_title.enableAutoSizing=false;_title.color=new Color32(139,84,29,255);_title.alignment=TextAlignmentOptions.Center;
-        _body.rectTransform.anchoredPosition=new Vector2(0,-8);_body.rectTransform.sizeDelta=new Vector2(1460,500);_body.fontSize=34;_body.enableAutoSizing=true;_body.fontSizeMax=34;_body.fontSizeMin=30;_body.alignment=TextAlignmentOptions.Top;_body.margin=new Vector4(12,16,12,12);
+        if (!_scroll)
+        {
+            var viewport=CUIBuilder.Rect(_body.transform.parent,"InfoViewport",new Vector2(1460,500),new Vector2(-20,-8));
+            var hit=viewport.gameObject.AddComponent<Image>();hit.color=Color.clear;
+            viewport.gameObject.AddComponent<RectMask2D>();
+            _body.transform.SetParent(viewport,false);
+            _scroll=viewport.gameObject.AddComponent<ScrollRect>();_scroll.viewport=viewport;_scroll.content=_body.rectTransform;_scroll.horizontal=false;_scroll.movementType=ScrollRect.MovementType.Clamped;_scroll.scrollSensitivity=36;
+            var rail=CUIBuilder.Image(viewport.parent,"InfoScrollbar",new Vector2(18,500),new Vector2(745,-8),new Color(.2f,.3f,.3f,.2f));
+            var handle=CUIBuilder.Image(rail.transform,"Handle",new Vector2(18,80),Vector2.zero,new Color(.22f,.43f,.4f,.85f));
+            var bar=rail.gameObject.AddComponent<Scrollbar>();bar.handleRect=handle.rectTransform;bar.targetGraphic=handle;bar.direction=Scrollbar.Direction.BottomToTop;_scroll.verticalScrollbar=bar;
+        }
+        _body.rectTransform.anchorMin=_body.rectTransform.anchorMax=_body.rectTransform.pivot=new Vector2(.5f,1);_body.rectTransform.anchoredPosition=Vector2.zero;_body.rectTransform.sizeDelta=new Vector2(1420,Mathf.Max(500,_body.rectTransform.sizeDelta.y));_body.fontSize=34;_body.enableAutoSizing=true;_body.fontSizeMax=34;_body.fontSizeMin=30;_body.alignment=TextAlignmentOptions.Top;_body.margin=new Vector4(12,16,12,12);
         _source.rectTransform.anchoredPosition=new Vector2(0,-315);_source.rectTransform.sizeDelta=new Vector2(1460,80);_source.fontSize=24;_source.enableAutoSizing=false;
     }
     private Button Button(Transform parent,string name,string text,float x,float width)

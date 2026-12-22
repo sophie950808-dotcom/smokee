@@ -52,7 +52,7 @@ public sealed class CreditUI : MonoBehaviour
         EnsureView();
         _page = Mathf.Clamp(page, 0, 2);
         _title.text = _data ? _data.GameTitle : "菸菸一熄";
-        _body.text = _data ? _data.GetPage(_page) : "Credit 資料尚未指定。";
+        _body.text = (_data ? _data.GetPage(_page) : "Credit 資料尚未指定。").Replace("連祤亘","連小亘");
         _pageText.text = (_page + 1) + " / 3　拖曳或滾輪捲動內文";
         if (_tabs != null)
             for (int i = 0; i < _tabs.Length; i++)

@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 827fe582bbbf142beaa064a541ee76b6, type: 3}
+  m_Name: UStoryAnimationLibrary
+  m_EditorClassIdentifier: 
+  Cough: {fileID: -203655887218126122, guid: a84cea985c9b6cb49a7cf7e8efc6feeb, type: 3}
+  Talk: {fileID: -203655887218126122, guid: 608372c623c00c64aa6e371ccd1eb6a8, type: 3}
+  DramaA: {fileID: 855939153773695853, guid: 04b9772fda884114a93f146657327f50, type: 3}
+  DramaB: {fileID: 9012691739711320425, guid: d811128c8de012c4c957fe780f7bca3f, type: 3}

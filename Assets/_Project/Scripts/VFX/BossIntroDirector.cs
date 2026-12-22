@@ -226,7 +226,7 @@ public class BossIntroDirector : MonoBehaviour
         }
 
         // 第 2 段（1.3 ~ 3.3s）：吸菸室整間炸開＋風雲變色閃電降臨＋BOSS 從 Start 衝到 Apex！
-        UStageAudio.Mood("Volatile Reaction");UStageAudio.Cue("boss-crash",.9f);
+        UStageAudio.Mood("Volatile Reaction");UStageAudio.Cue("boss-crash",.45f);
         BossStormAtmosphere.ActivateStorm(instantFlash: true);
         SmashSmokingRoomEntirely(sr, srPos, spawnDebris: true);
         SpawnSmokingRoomBurst(srPos + Vector3.up * 3.0f);
@@ -535,6 +535,11 @@ public class BossIntroDirector : MonoBehaviour
         }
 
         if (!spawnDebris) return;
+#if UNITY_EDITOR
+        Debug.Log($"BOSS_SYNC fracture frame={Time.frameCount} dsp={AudioSettings.dspTime:F6}");
+#endif
+        UStageAudio.Cue("boss-glass-shatter",1f);
+        UStageAudio.Cue("boss-evil-laugh",.95f);
 
         // 炸出 26 塊飛散的玻璃、牆板與深色鐵框碎片
         Shader lit = Shader.Find("Universal Render Pipeline/Lit");
