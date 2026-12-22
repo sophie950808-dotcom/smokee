@@ -13,6 +13,7 @@ public class TreasureChestDisappearVfx : MonoBehaviour
 
     private TreasureChest _boundChest;
     private bool _disappeared;
+    private bool _animating;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void AutoBootstrap()
@@ -53,6 +54,7 @@ public class TreasureChestDisappearVfx : MonoBehaviour
     {
         UnbindChest();
         _disappeared = false;
+        _animating = false;
     }
 
     private void Update()
@@ -61,11 +63,19 @@ public class TreasureChestDisappearVfx : MonoBehaviour
         {
             _boundChest = TreasureChest.Instance;
             _boundChest.OnChestOpened += HandleChestOpened;
-            if (_boundChest.IsOpened && !_disappeared)
-            {
-                HideChestChildrenImmediate(_boundChest.transform);
-                _disappeared = true;
-            }
+        }
+
+        if (_boundChest == null || _animating) return;
+
+        bool isPhase3OrLater = PhaseManager.Instance != null
+            && (PhaseManager.Instance.CurrentPhase == GamePhase.Phase3
+                || PhaseManager.Instance.CurrentPhase == GamePhase.Ending);
+
+        // 只要寶箱已開過，或直接從第三階段（再玩一次 BOSS）開始，就確保寶箱所有模型與碰撞持續隱藏
+        if (_boundChest.IsOpened || isPhase3OrLater)
+        {
+            _disappeared = true;
+            HideChestImmediateIfVisible(_boundChest.transform);
         }
     }
 
@@ -82,6 +92,7 @@ public class TreasureChestDisappearVfx : MonoBehaviour
     {
         if (_disappeared || _boundChest == null) return;
         _disappeared = true;
+        _animating = true;
         StartCoroutine(DisappearChestRoutine(_boundChest.transform));
     }
 
@@ -117,16 +128,25 @@ public class TreasureChestDisappearVfx : MonoBehaviour
             yield return null;
         }
 
-        HideChestChildrenImmediate(chestRoot);
+        HideChestImmediateIfVisible(chestRoot);
+        _animating = false;
     }
 
-    private static void HideChestChildrenImmediate(Transform chestRoot)
+    private static void HideChestImmediateIfVisible(Transform chestRoot)
     {
         if (chestRoot == null) return;
         for (int i = 0; i < chestRoot.childCount; i++)
         {
             Transform c = chestRoot.GetChild(i);
-            if (c != null) c.gameObject.SetActive(false);
+            if (c != null && c.gameObject.activeSelf)
+            {
+                c.gameObject.SetActive(false);
+            }
+        }
+        Collider[] cols = chestRoot.GetComponents<Collider>();
+        for (int i = 0; i < cols.Length; i++)
+        {
+            if (cols[i] != null && cols[i].enabled) cols[i].enabled = false;
         }
     }
 

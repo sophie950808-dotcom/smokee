@@ -281,13 +281,13 @@ public class PhaseLighting : MonoBehaviour
             float sunIntensity = Mathf.Lerp(a.SunIntensity, b.SunIntensity, t);
             if (storm > 0.001f)
             {
-                sunColor = Color.Lerp(sunColor, new Color(0.82f, 0.28f, 0.22f), storm);
-                sunIntensity = Mathf.Lerp(sunIntensity, 0.58f, storm);
+                sunColor = Color.Lerp(sunColor, new Color(1.0f, 0.48f, 0.34f), storm);
+                sunIntensity = Mathf.Lerp(sunIntensity, 0.88f, storm);
             }
             if (flash > 0.001f)
             {
-                sunColor = Color.Lerp(sunColor, new Color(0.90f, 0.88f, 1.0f), flash * 0.75f);
-                sunIntensity += flash * 1.15f;
+                sunColor = Color.Lerp(sunColor, new Color(0.92f, 0.90f, 1.0f), flash * 0.7f);
+                sunIntensity += flash * 0.95f;
             }
             _sun.color = sunColor;
             _sun.intensity = sunIntensity;
@@ -299,15 +299,15 @@ public class PhaseLighting : MonoBehaviour
             Color ambGnd = Color.Lerp(a.AmbientGround, b.AmbientGround, t);
             if (storm > 0.001f)
             {
-                ambSky = Color.Lerp(ambSky, new Color(0.24f, 0.16f, 0.34f), storm);
-                ambEq = Color.Lerp(ambEq, new Color(0.36f, 0.18f, 0.24f), storm);
-                ambGnd = Color.Lerp(ambGnd, new Color(0.14f, 0.10f, 0.16f), storm);
+                ambSky = Color.Lerp(ambSky, new Color(0.46f, 0.34f, 0.58f), storm);
+                ambEq = Color.Lerp(ambEq, new Color(0.62f, 0.38f, 0.40f), storm);
+                ambGnd = Color.Lerp(ambGnd, new Color(0.28f, 0.22f, 0.28f), storm);
             }
             if (flash > 0.001f)
             {
-                Color flashAmb = new Color(0.68f, 0.66f, 0.85f);
-                ambSky = Color.Lerp(ambSky, flashAmb, flash * 0.55f);
-                ambEq = Color.Lerp(ambEq, flashAmb, flash * 0.35f);
+                Color flashAmb = new Color(0.76f, 0.74f, 0.92f);
+                ambSky = Color.Lerp(ambSky, flashAmb, flash * 0.45f);
+                ambEq = Color.Lerp(ambEq, flashAmb, flash * 0.30f);
             }
             RenderSettings.ambientSkyColor = ambSky;
             RenderSettings.ambientEquatorColor = ambEq;
@@ -318,7 +318,7 @@ public class PhaseLighting : MonoBehaviour
             Color fogCol = Color.Lerp(a.FogColor, b.FogColor, t);
             if (storm > 0.001f)
             {
-                fogCol = Color.Lerp(fogCol, new Color(0.38f, 0.18f, 0.22f), storm);
+                fogCol = Color.Lerp(fogCol, new Color(0.68f, 0.38f, 0.36f), storm);
             }
             if (flash > 0.001f)
             {

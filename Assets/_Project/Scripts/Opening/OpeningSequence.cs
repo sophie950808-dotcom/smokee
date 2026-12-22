@@ -106,6 +106,7 @@ public class OpeningSequence : MonoBehaviour
     private string narrativeSubtitle = "";
     private bool showSubtitle = false;
     private Sprite _warningPortrait;
+    private Transform _warningModel;
 
     private void Start()
     {
@@ -250,7 +251,7 @@ public class OpeningSequence : MonoBehaviour
                 subStyle.normal.textColor = Color.white;
 
                 GUI.Label(new Rect(Screen.width*.08f, Screen.height / 2f - 100, Screen.width*.84f, 170), narrativeSubtitle, subStyle);
-                if(narrativeSubtitle.Contains("二手菸"))UOpeningWarningArt.Draw(_warningPortrait);
+                if(narrativeSubtitle.Contains("二手菸"))UStoryModelPreview.Warning(_warningModel);
             }
         }
     }
@@ -1076,6 +1077,7 @@ public class OpeningSequence : MonoBehaviour
         {
             PasserbyProfile selected = _passerbyProfiles[UnityEngine.Random.Range(0, _passerbyProfiles.Length)];
             _warningPortrait = UOpeningWarningArt.ResolvePortrait(selected.roleName,selected.portrait);
+            _warningModel=selected.passerbyTransform?selected.passerbyTransform:passerby;
             StartCoroutine(_acceptSmokeShowsResult
                 ? RouteA_PunchAndRestartRoutine(selected)
                 : RouteA_PunishAndDieRoutine(selected));

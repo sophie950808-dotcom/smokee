@@ -499,15 +499,12 @@ public class SmokerNPC : MonoBehaviour, IQteInteractable, IInteractCondition
             return;
         }
         _wandering = true;
+        // 模型腳底原點即為 y=0，開始走動前先精準貼齊地面避免腳陷入土中
+        _footOffset = 0f;
+        transform.position = SnapToGroundSurface(transform.position);
         _wanderCenter = transform.position;
         _hasWanderTarget = false;
         _wanderPause = UnityEngine.Random.Range(_wanderPauseRange.x, _wanderPauseRange.y);
-        if (_footOffset < 0f)
-        {
-            _footOffset = Physics.Raycast(transform.position + Vector3.up * 0.5f, Vector3.down, out RaycastHit hit, 5f, ~0, QueryTriggerInteraction.Ignore)
-                ? Mathf.Max(0f, transform.position.y - hit.point.y)
-                : 0f;
-        }
     }
 
     /// <summary>
@@ -588,11 +585,11 @@ public class SmokerNPC : MonoBehaviour, IQteInteractable, IInteractCondition
         }
 
         Vector3 next = transform.position + dir * step;
-        // 貼著地面走
-        if (Physics.Raycast(next + Vector3.up * 1.5f, Vector3.down, out RaycastHit ground, 4f, ~0, QueryTriggerInteraction.Ignore)
-            && !ground.transform.IsChildOf(transform))
+        // 貼著真實地面走（避免踩進土裡或爬上灌木／路邊物件）
+        Vector3 snapped = SnapToGroundSurface(next);
+        if (Mathf.Abs(snapped.y - transform.position.y) <= 0.65f)
         {
-            next.y = ground.point.y + _footOffset;
+            next.y = snapped.y;
         }
         transform.position = next;
         transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), deltaTime * 6f);
@@ -608,12 +605,58 @@ public class SmokerNPC : MonoBehaviour, IQteInteractable, IInteractCondition
     {
         if (_streetPoint != null)
         {
-            transform.SetPositionAndRotation(_streetPoint.position, _streetPoint.rotation);
+            transform.SetPositionAndRotation(SnapToGroundSurface(_streetPoint.position), _streetPoint.rotation);
         }
         else
         {
-            transform.SetPositionAndRotation(_homePosition, _homeRotation);
+            transform.SetPositionAndRotation(SnapToGroundSurface(_homePosition), _homeRotation);
         }
+    }
+
+    /// <summary>將吸菸者精準貼齊草地／人行道／馬路表面，避免 StreetPoint 過低導致雙腳陷進土裡。</summary>
+    public Vector3 SnapToGroundSurface(Vector3 pos)
+    {
+        float rayTopY = Mathf.Max(pos.y, 0f) + 3.2f;
+        float maxGroundY = Mathf.Max(pos.y + 0.85f, 1.4f);
+        RaycastHit[] hits = Physics.RaycastAll(new Vector3(pos.x, rayTopY, pos.z), Vector3.down, 8f, ~0, QueryTriggerInteraction.Ignore);
+        bool found = false;
+        float bestY = pos.y;
+        for (int i = 0; i < hits.Length; i++)
+        {
+            RaycastHit h = hits[i];
+            if (h.normal.y < 0.75f) continue;
+            if (h.point.y > maxGroundY) continue;
+            Transform ht = h.transform;
+            if (ht == transform || ht.IsChildOf(transform)) continue;
+            if (ht.GetComponentInParent<SmokerNPC>() != null) continue;
+            if (ht.GetComponentInParent<PlayerController>() != null) continue;
+            if (ht.GetComponentInParent<BossController>() != null) continue;
+
+            string n = ht.name;
+            if (n.IndexOf("Tree", StringComparison.OrdinalIgnoreCase) >= 0
+                || n.IndexOf("Leaf", StringComparison.OrdinalIgnoreCase) >= 0
+                || n.IndexOf("Leaves", StringComparison.OrdinalIgnoreCase) >= 0
+                || n.IndexOf("Roof", StringComparison.OrdinalIgnoreCase) >= 0
+                || n.IndexOf("Fence", StringComparison.OrdinalIgnoreCase) >= 0
+                || n.IndexOf("Hedge", StringComparison.OrdinalIgnoreCase) >= 0
+                || n.IndexOf("Bush", StringComparison.OrdinalIgnoreCase) >= 0
+                || n.IndexOf("Car", StringComparison.OrdinalIgnoreCase) >= 0
+                || n.IndexOf("Sign", StringComparison.OrdinalIgnoreCase) >= 0
+                || n.IndexOf("Bench", StringComparison.OrdinalIgnoreCase) >= 0
+                || n.IndexOf("Trash", StringComparison.OrdinalIgnoreCase) >= 0
+                || n.IndexOf("Building", StringComparison.OrdinalIgnoreCase) >= 0
+                || n.IndexOf("House", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                continue;
+            }
+
+            if (!found || h.point.y > bestY)
+            {
+                found = true;
+                bestY = h.point.y;
+            }
+        }
+        return found ? new Vector3(pos.x, bestY + 0.02f, pos.z) : pos;
     }
 
     /// <summary>藏起來／出現：開關根物件的碰撞體與所有子物件（B 的外觀）。藏起來時不冒煙。</summary>

@@ -28,7 +28,7 @@ public sealed class CreditData : ScriptableObject
     /// <summary>取得分頁內容，缺少名單時明確標示待補，不編造人物資料。</summary>
     public string GetPage(int page)
     {
-        if (page == 1) {var music=Resources.Load<TextAsset>("UAudio/CREDITS");return (Assets??"")+(music?"\n\n背景音樂\n"+music.text:"");}
+        if (page == 1) {var music=Resources.Load<TextAsset>("UAudio/CREDITS");return (Assets??"")+(music?"\n\n音樂與音效素材\n"+music.text:"");}
         if (page == 2) return Education ?? "";
         var lines = new List<string>();
         foreach (Member member in Members)

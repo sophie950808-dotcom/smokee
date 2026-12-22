@@ -54,11 +54,24 @@ public sealed class InventoryUI : MonoBehaviour
 
     private ItemType? _lastSelected;
     private float _nameTimer;
+    private CanvasGroup _visibilityGroup;
+
+    private void Awake()
+    {
+        _visibilityGroup = GetComponent<CanvasGroup>();
+        if (_visibilityGroup == null) _visibilityGroup = gameObject.AddComponent<CanvasGroup>();
+    }
 
     private void OnEnable()
     {
+        if (_visibilityGroup == null)
+        {
+            _visibilityGroup = GetComponent<CanvasGroup>();
+            if (_visibilityGroup == null) _visibilityGroup = gameObject.AddComponent<CanvasGroup>();
+        }
         ApplyUnifiedLayout();
         if (_inventory) _inventory.OnInventoryChanged += Refresh;
+        UpdateVisibility();
         Refresh();
     }
     private void OnDisable()
@@ -67,8 +80,27 @@ public sealed class InventoryUI : MonoBehaviour
     }
     private void Update()
     {
+        UpdateVisibility();
         Refresh();
         UpdateSelectedName();
+    }
+
+    /// <summary>道具欄只在第二階段一般探索時顯示；第一階段、對話框、小遊戲與第三階段（改由 HotbarUI 接手）一律隱藏，避免透出或擋到介面。</summary>
+    private void UpdateVisibility()
+    {
+        if (_visibilityGroup == null) return;
+        PhaseManager phase = PhaseManager.Instance;
+        bool inPhase2 = phase != null && phase.CurrentPhase == GamePhase.Phase2;
+        bool blockedByUi = (DialogueUI.Instance != null && DialogueUI.Instance.IsShowing)
+            || (MiniGameHost.Instance != null && MiniGameHost.Instance.IsPlaying)
+            || (MedicalRecordUI.Instance != null && MedicalRecordUI.Instance.IsShowing)
+            || (ItemAcquiredUI.Instance != null && ItemAcquiredUI.Instance.IsShowing)
+            || (GameManager.Instance != null && GameManager.Instance.State != GameState.Playing);
+
+        bool show = inPhase2 && !blockedByUi;
+        _visibilityGroup.alpha = show ? 1f : 0f;
+        _visibilityGroup.blocksRaycasts = show;
+        _visibilityGroup.interactable = show;
     }
 
     /// <summary>與 Boss 道具欄共用方格、圖示與數量尺寸；不變更背包資料。</summary>
@@ -85,7 +117,7 @@ public sealed class InventoryUI : MonoBehaviour
         }
         // 格子中心位於底端 98，圖示與數量各自保留空間。
         if(_slots.Length>0&&_slots[0]?.Background){var bar=_slots[0].Background.transform.parent as RectTransform;if(bar)bar.pivot=new Vector2(.5f,.5f);if(bar)bar.anchoredPosition=new Vector2(0,84);}
-        if(_selectedName){var r=_selectedName.rectTransform;r.anchorMin=r.anchorMax=new Vector2(.5f,0);r.pivot=new Vector2(.5f,0);r.anchoredPosition=new Vector2(0,164);r.sizeDelta=new Vector2(650,56);_selectedName.fontSize=28;_selectedName.alignment=TextAlignmentOptions.Center;}
+        if(_selectedName){var r=_selectedName.rectTransform;r.anchorMin=r.anchorMax=new Vector2(.5f,0);r.pivot=new Vector2(.5f,0);r.anchoredPosition=new Vector2(0,184);r.sizeDelta=new Vector2(650,56);_selectedName.fontSize=28;_selectedName.alignment=TextAlignmentOptions.Center;}
         if(_cooldownFill){var r=_cooldownFill.rectTransform;r.anchorMin=r.anchorMax=r.pivot=new Vector2(.5f,.5f);r.sizeDelta=new Vector2(76,76);r.anchoredPosition=new Vector2(0,14);_cooldownFill.color=new Color(0,0,0,.35f);_cooldownFill.type=Image.Type.Filled;_cooldownFill.fillMethod=Image.FillMethod.Vertical;_cooldownFill.fillOrigin=0;if(_slots.Length>2&&_slots[2]?.Data)_cooldownFill.sprite=_slots[2].Data.Icon;}
     }
     private void Refresh()

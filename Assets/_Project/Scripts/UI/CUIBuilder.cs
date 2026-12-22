@@ -22,8 +22,7 @@ public static class CUIBuilder
     {
         RectTransform r = Rect(parent, name, Vector2.zero, Vector2.zero);
         Canvas c = r.gameObject.AddComponent<Canvas>(); c.renderMode = RenderMode.ScreenSpaceOverlay; c.sortingOrder = order;
-        CanvasScaler s = r.gameObject.AddComponent<CanvasScaler>(); s.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        s.referenceResolution = new Vector2(1920, 1080); s.matchWidthOrHeight = .5f;
+        UResponsiveLayout.Configure(c);
         r.gameObject.AddComponent<GraphicRaycaster>(); return r;
     }
     /// <summary>建立置中矩形。</summary>

@@ -64,7 +64,7 @@ public sealed class HotbarUI : MonoBehaviour
         }
 
         _selectedName=CUIBuilder.Text(canvas,"SelectedName",new Vector2(650,56),Vector2.zero,"",28,Font);
-        var nameRect=_selectedName.rectTransform;nameRect.anchorMin=nameRect.anchorMax=new Vector2(.5f,0);nameRect.pivot=new Vector2(.5f,0);nameRect.anchoredPosition=new Vector2(0,164);
+        var nameRect=_selectedName.rectTransform;nameRect.anchorMin=nameRect.anchorMax=new Vector2(.5f,0);nameRect.pivot=new Vector2(.5f,0);nameRect.anchoredPosition=new Vector2(0,184);
 
         _cooldown = CUIBuilder.Image(_frames[2].transform, "Cooldown", new Vector2(76, 76), new Vector2(0,14), new Color(0, 0, 0, .35f));
         _cooldown.type = Image.Type.Filled;
@@ -78,11 +78,11 @@ public sealed class HotbarUI : MonoBehaviour
         tipText.color = new Color(0.92f, 0.95f, 1f, 0.92f);
 
         // 2. 上方 BOSS 血條正下方精簡單行指引（只顯示剩餘吸菸者，不再佔據畫面正中央）
-        var guideBg = CUIBuilder.Image(canvas, "BossGuideBanner", new Vector2(820, 44), Vector2.zero, new Color(0.05f, 0.09f, 0.14f, 0.55f));
+        var guideBg = CUIBuilder.Image(canvas, "BossGuideBanner", new Vector2(720, 40), Vector2.zero, new Color(0.05f, 0.09f, 0.14f, 0.55f));
         _bossGuide = guideBg.rectTransform;
         _bossGuide.anchorMin = _bossGuide.anchorMax = _bossGuide.pivot = new Vector2(0.5f, 1f);
-        _bossGuide.anchoredPosition = new Vector2(0f, -352f);
-        _bossGuideText = CUIBuilder.Text(guideBg.transform, "BossGuideText", new Vector2(790, 38), Vector2.zero, "", 22, Font);
+        _bossGuide.anchoredPosition = new Vector2(0f, -112f);
+        _bossGuideText = CUIBuilder.Text(guideBg.transform, "BossGuideText", new Vector2(700, 36), Vector2.zero, "", 22, Font);
         _bossGuideText.color = new Color(0.98f, 0.96f, 0.85f, 1f);
         _bossGuide.gameObject.SetActive(false);
 
@@ -260,8 +260,8 @@ public sealed class HotbarUI : MonoBehaviour
         int totalSmokers = SmokerNPC.All != null ? SmokerNPC.All.Count : 0;
 
         string line1 = smoking > 0
-            ? $"剩餘吸菸者：{smoking} / {Mathf.Max(smoking, totalSmokers)}（靠近按 E 掐熄菸頭，阻止大煙怪回血）"
-            : "吸菸者已全部掐熄！大煙怪無法再回血，全力攻擊它！";
+            ? $"剩餘吸菸者：{smoking} / {Mathf.Max(smoking, totalSmokers)}（靠近按 E 熄菸）"
+            : "吸菸者已全部熄菸！全力攻擊大煙怪！";
 
         _bossGuideText.richText = true;
         _bossGuideText.text = UImportantCopy.Mark(line1);

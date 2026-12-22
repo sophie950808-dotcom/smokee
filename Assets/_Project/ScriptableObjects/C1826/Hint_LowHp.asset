@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Hint_LowHp
   m_EditorClassIdentifier: 
   Id: 5
-  Text: "\u751F\u547D\u503C\u504F\u4F4E\uFF01\u6309 [1] \u4F7F\u7528\u8CBC\u7247\u56DE\u5FA9\u751F\u547D\u503C\uFF01"
+  Text: "\u751F\u547D\u503C\u504F\u4F4E\uFF01\u6ED1\u9F20\u6EFE\u8F2A\u5207\u5230\u8CBC\u7247\uFF0C\u6309\u53F3\u9375\u56DE\u5FA9\u751F\u547D\u503C\uFF01"
   Style: 1
   Seconds: 2
   FlashSlot: 1

@@ -33,8 +33,9 @@ public class ExposureWarning : MonoBehaviour
 
     private void SetWarningVisible(bool isVisible)
     {
+        // 移除畫面上「菸霧濃度過高，請盡快消除或遠離菸霧！」警示文字，避免與 BOSS 戰提示重疊雜亂
         if (_warningText != null)
-            _warningText.enabled = isVisible;
+            _warningText.enabled = false;
     }
 
 #if UNITY_EDITOR

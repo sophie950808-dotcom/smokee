@@ -152,40 +152,8 @@ public class PlayerEffects : MonoBehaviour
 
     private void Update()
     {
-        Keyboard keyboard = Keyboard.current;
-        if (keyboard == null)
-        {
-            return;
-        }
-
-        int slot = -1;
-        if (keyboard.digit1Key.wasPressedThisFrame)
-        {
-            slot = 0;
-        }
-        else if (keyboard.digit2Key.wasPressedThisFrame)
-        {
-            slot = 1;
-        }
-        else if (keyboard.digit3Key.wasPressedThisFrame)
-        {
-            slot = 2;
-        }
-        if (slot < 0)
-        {
-            return;
-        }
-
-        // 開發者模式中 Shift + 1／2／3 是開發者快捷鍵（DECISIONS 3.0-D6），不算道具。
-        // 一般遊玩時不看 Shift：玩家按住左 Shift 奔跑時也能用數字鍵。
-        GameManager gameManager = GameManager.Instance;
-        bool shiftHeld = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
-        if (shiftHeld && gameManager != null && gameManager.DevMode)
-        {
-            return;
-        }
-
-        PressHotkey(HotkeyItems[slot], (slot + 1).ToString());
+        // 一般遊玩統一改用「滑鼠滾輪切換道具、滑鼠右鍵使用」，不再吃鍵盤數字鍵 1／2／3。
+        // 開發者模式快捷鍵 6／7／8 仍透過 DevPressHotkey 正常運作。
     }
 
     /// <summary>
