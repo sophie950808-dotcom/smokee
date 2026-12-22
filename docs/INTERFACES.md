@@ -442,7 +442,7 @@ public interface IQteInteractable : IInteractable {
   - **再拒絕一次（對跟隨的 NPC 按 E 又按拒絕）**：暴露值、補生成繼續（不重新開始），**台詞與警告再出現一次**
   - `ReportEventAccepted(n)`、進入第三階段 → `SetRefusalState(false)`：所有菸怪可以消除；補生成的菸怪**停止冒煙、不能被打，淡出後刪除**；暴露值恢復一般規則
   - PhaseManager 的 `Awake`、`OnDestroy` 呼叫 `SmokeSource.ResetRefusalState()`：重新開始、重新挑戰、回主選單後不會殘留
-- 事件三完成 → `HasTreasureMap = true`、`OnTreasureMapObtained`、任務提示「到吸菸室旁的寶箱看看」。
+- 事件三完成 → `HasTreasureMap = true`、`OnTreasureMapObtained`、任務提示「到吸菸室裡看看吧！」。
 - 進入第三階段（`EnterPhase3`）：教學與三個事件視為完成 → `GameManager.LockPurificationForPhase3()`（60%）→ **第一次進入時存下快照**（第 22 節）→ 清掉 `Phase` 任務提示 → `OnPhaseChanged(Phase3)` → `BossController.BeginIntro()` → `OnBossIntroRequested`。
 - BOSS 戰開場順序固定：登場（等 B 的 `NotifyBossIntroFinished`）→ 戰鬥。🆕A27 **3.0 沒有規則視窗**；沒有人監聽登場時自動跳過、直接開打（在同一幀完成）。有人監聽但沒有回報時仍會停在登場（開發者按 9）。
 - BOSS 被打倒（`GameManager.NotifyBossDefeated()` → 淨化 100%）→ `OnPurificationMilestone(100)` → `OnPhaseChanged(Ending)` → `OnEndingRequested` → B 呼叫 `NotifyEndingFinished()` → 勝利結算。🆕A14 沒有人監聽 `OnEndingRequested` 時，直接勝利結算（之後 B17 加上結局動畫，**GameManager 與 PhaseManager 都不用改**）。
@@ -573,7 +573,7 @@ public static class TaskHint {
 | 成員 | 說明 |
 |---|---|
 | `Exposure` / `VisualExposure` / `IsWarning` / `IsMaxed` / `SmokeSeconds` / 三個事件 | 不變（`VisualExposure` 現在永遠等於 `Exposure`） |
-| 🆕 `void ResetExposure()` | 【只給 GameManager】教學結束、重新挑戰 |
+| 🆕 `void ResetExposure()` | 【只給 GameManager、TutorialManager、StoryEventDirector】教學結束、教學中 HP 歸零、重新挑戰、傳送到故事地點（3.0-D55） |
 | ~~`RiseMultiplier`、`IsVisualSuppressed`~~ | ✅A13 已刪除 |
 | 🆕A15 `float RefusalRiseRate { get; }` / `bool IsRefusalRising { get; }` | 拒絕幫忙期間全城的每秒上升量（Inspector `_refusalRiseRate`，預設 2）／現在是否拒絕中（開發者工具用） |
 | 🆕A25 `float CurrentRate { get; }` / `bool IsInSmoke { get; }` | 【開發者工具用】上一次計算時的每秒變化量（停止計算時 0）／玩家是否在正在冒煙的煙霧範圍內 |
@@ -798,7 +798,7 @@ SmokeRing.prefab（A）         BossSmokeRing（沒有碰撞體，用程式判�
 - 🆕A16 BOSS 在天上時，自己的 7 公尺煙霧（`SmokeSource`，3D 距離）**碰不到地面上的玩家**；天上的威脅是菸圈與煙霧區（A 決定，維持現狀）。
 - 🆕A16 被打倒時停在當下的高度（倒下演出由 B 的結局處理）。
 - 在地面、🆕A16 天上時根物件**水平轉向玩家**（Inspector `_turnSpeed`，預設每秒 360 度）；開打前、被打倒後、暫停中不轉。B 的模型跟著根物件轉，模型的正面請朝 +Z。
-- 🆕A16-2 **捏熄最後一位吸菸 NPC 的那一下**（`SmokerNPC.OnAnySnuffed` 而且 `SmokingCount == 0`，BOSS 在地面或天上）：狀態立刻變成 `Final`，在天上就用 1.5 秒降到地面；之後永久在地面、不切換、不回血、不吐菸圈、改物理攻擊、轉向玩家；自己的 7 公尺煙霧保留；任務提示「打倒大煙怪！」。已經飛出去的菸圈、煙霧區保留到自然消失。場景裡一開始就沒有吸菸 NPC 時**不會**進入 Final。
+- 🆕A16-2 **捏熄最後一位吸菸 NPC 的那一下**（`SmokerNPC.OnAnySnuffed` 而且 `SmokingCount == 0`，BOSS 在地面或天上）：狀態立刻變成 `Final`，在天上就用 1.5 秒降到地面；之後永久在地面、不切換、不回血、不吐菸圈、改物理攻擊、轉向玩家；自己的 7 公尺煙霧停掉（3.0-D56）；任務提示「打倒大煙怪！」。已經飛出去的菸圈、煙霧區保留到自然消失。場景裡一開始就沒有吸菸 NPC 時**不會**進入 Final。
 - **打倒時（BossHealth 歸零）的順序**：`BossAttack.StopAndClearAll()`（停止攻擊、移除場上菸圈，不觸發口嚼錠特效）→ 停止冒煙 → 清掉 `Boss` 任務提示 → `OnStateChanged(Defeated)` → `GameManager.NotifyBossDefeated()`。
 - 遊戲暫停（Esc）、「暫停計時」中：BOSS 的狀態計時、吐菸圈、菸圈飛行全部停止（菸圈停在空中）。
 - 重新挑戰會重新載入場景，BOSS 本來就是全新的（`Inactive`、滿血），**不用**監聽 `OnPhase3Retry`（✅A19）。
@@ -1143,7 +1143,7 @@ public class ScoreSettings : ScriptableObject {
 > ⚠️ 這是 2.x 的流程，**3.0 以第 31 節 c 為準**（A27：沒有規則視窗、道具取得畫面關掉才進第三階段、重新挑戰可跳過登場）。
 ```
 [A] PhaseManager：ReportEventCompleted(2) → HasTreasureMap = true
-    ⇒ OnTreasureMapObtained（C 小地圖顯示寶箱）；TaskHint「到吸菸室旁的寶箱看看」
+    ⇒ OnTreasureMapObtained（C 小地圖顯示寶箱）；TaskHint「到吸菸室裡看看吧！」
     → TreasureChest 顯示模型與碰撞體 ⇒ OnChestRevealed（B 出現特效）
 [A] 玩家對 TreasureChest 按 E
     └ 淨化 < 600 → TaskHint.ShowToast("路上好像還有還沒消除的煙怪") ⇒ OnChestLocked
@@ -1175,7 +1175,7 @@ public class ScoreSettings : ScriptableObject {
        對 SmokerNPC 按 E → QTE ⇒ SmokerNPC.OnQteStarted（C 進度條）
          成功 ⇒ OnQteEnded(true) ⇒ OnAnySnuffed ⇒ OnSmokingCountChanged
 [A] 捏熄最後一位（SmokingCount = 0）→ BossController 立刻降落 ⇒ OnStateChanged(Final)
-    不回血、不吐菸圈（7 公尺煙霧保留）；降落後玩家 3 公尺內 ⇒ OnMeleeWindup ⇒ 0.6 秒 ⇒ OnMeleeSwing（每 3 秒最多一次）
+    不回血、不吐菸圈（7 公尺煙霧停掉，3.0-D56）；降落後玩家 3 公尺內 ⇒ OnMeleeWindup ⇒ 0.6 秒 ⇒ OnMeleeSwing（每 3 秒最多一次）
     TaskHint「打倒大煙怪！」
 [A] BossHealth 歸零 ⇒ OnBossDefeated（C 血條隱藏）
     → BossController：停止攻擊、清掉場上菸圈、停止冒煙 ⇒ OnStateChanged(Defeated)
@@ -1207,7 +1207,7 @@ public class ScoreSettings : ScriptableObject {
 | 事件中各步驟 | B Director | `StoryEvent` | `StoryEventData` 的 FollowHint／ClearHint／InteractHint |
 | 拒絕幫忙中 | — | — | 🆕A15 **刪除**（沒有任務提示） |
 | 拒絕的警告（NPC 講完台詞後） | A PhaseManager | Toast | 因為無情地拒絕幫忙，城市煙霧瀰漫……再這樣下去會有生命危險！ |
-| 拿到藏寶圖 | A PhaseManager | `Phase` | 到吸菸室旁的寶箱看看 |
+| 拿到藏寶圖 | A PhaseManager | `Phase` | 到吸菸室裡看看吧！ |
 | BOSS 戰 | A BossController | `Boss` | 捏熄吸菸者的菸，打倒大煙怪！／（Final）打倒大煙怪！ |
 | 短暫提示 | A PlayerEffects／TreasureChest | Toast | 此道具將於第三階段使用／路上好像還有還沒消除的煙怪 |
 
@@ -1877,7 +1877,7 @@ public static class GameSettings {
     │   ├ 2 隻都打倒 → [B] NotifyEventGapMonstersCleared() → 提前結束
     │   └ 20 秒到（中斷時不倒數）
     │   ⇒ OnEventGapEnded(n) ⇒ OnStoryEventRequested(n + 1)
-    └ n = 2 → 藏寶圖 ⇒ OnTreasureMapObtained；TaskHint「到吸菸室旁的寶箱看看」
+    └ n = 2 → 藏寶圖 ⇒ OnTreasureMapObtained；TaskHint「到吸菸室裡看看吧！」
 ```
 
 ### c. 寶箱 → BOSS 登場 → 快捷欄 → 開戰 → 動態提示

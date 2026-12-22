@@ -471,7 +471,7 @@ public class BossController : MonoBehaviour
 
     /// <summary>
     /// 進入最終局面：在天上就立刻用 _flyDuration 秒降到地面；之後永久停在地面、不再切換、不回血、不吐菸圈、改用物理攻擊。
-    /// 自己的 7 公尺煙霧保留。任務提示改成「打倒大煙怪！」。
+    /// 自己的 7 公尺煙霧停掉（2026-12-22，DECISIONS 3.0-D56：近戰一定要貼身，不該死於躲不掉的暴露值）。任務提示改成「打倒大煙怪！」。
     /// </summary>
     private void EnterFinal()
     {
@@ -481,6 +481,11 @@ public class BossController : MonoBehaviour
         if (!StartReturnHome())
         {
             MoveToHeight(0f);
+        }
+        // 菸都捏熄了，BOSS 不再冒煙：暴露值改為自然下降，最後近戰的威脅只剩揮拳（3.0-D56）
+        if (_smokeSource != null)
+        {
+            _smokeSource.IsEmitting = false;
         }
         TaskHint.SetTask(BossHintSource, _finalHint);
         SetState(BossState.Final);

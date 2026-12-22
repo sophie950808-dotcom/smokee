@@ -187,28 +187,30 @@ public class PlayerAnimationDriver : MonoBehaviour
         _animator.SetLayerWeight(upperIdx, Mathf.MoveTowards(current, targetWeight, Time.deltaTime * 12f));
     }
 
-    /// <summary>走路 = 1、跑步 = 2。統一使用 Hodaart 原生正面 Idle／Walking／Running，跟一般 NPC 一樣自然不扭手。</summary>
+    /// <summary>
+    /// 走路 = 1、跑步 = 2（和 Blend Tree 的位置相同）。依「相對玩家面向」的方向播前進、後退、左右側走。
+    /// 【A 修改，2026-12-22】恢復側走與後退：12/16 曾改成固定只播正面走路（MoveX 永遠是 0），所以側走動畫不見了。
+    /// </summary>
     private void UpdateMove()
     {
-        float mappedSpeed = 0f;
+        Vector3 local = Vector3.zero;
         if (_playerController != null && _playerController.MoveSpeed > 0f)
         {
-            Vector3 horiz = _playerController.HorizontalVelocity;
-            horiz.y = 0f;
-            float magnitude = horiz.magnitude / _playerController.MoveSpeed;
+            local = transform.InverseTransformDirection(_playerController.HorizontalVelocity) / _playerController.MoveSpeed;
+            local.y = 0f;
+
+            float magnitude = local.magnitude;
             float runMultiplier = _playerController.RunMultiplier;
             if (magnitude > 1f && runMultiplier > 1.01f)
             {
-                mappedSpeed = 1f + (magnitude - 1f) / (runMultiplier - 1f);
-            }
-            else
-            {
-                mappedSpeed = magnitude;
+                // 走路速度（1）～跑步速度（runMultiplier）對應到 1～2
+                float mapped = 1f + (magnitude - 1f) / (runMultiplier - 1f);
+                local *= mapped / magnitude;
             }
         }
 
-        _animator.SetFloat(ParamMoveX, 0f, _moveDampTime, Time.deltaTime);
-        _animator.SetFloat(ParamMoveZ, mappedSpeed, _moveDampTime, Time.deltaTime);
+        _animator.SetFloat(ParamMoveX, local.x, _moveDampTime, Time.deltaTime);
+        _animator.SetFloat(ParamMoveZ, local.z, _moveDampTime, Time.deltaTime);
     }
 
     private void UpdateGrounded()

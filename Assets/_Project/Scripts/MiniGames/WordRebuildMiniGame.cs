@@ -46,13 +46,8 @@ public sealed class WordRebuildMiniGame : MiniGameView
     {
         if (_layer) { _layer.gameObject.SetActive(false); Destroy(_layer.gameObject); }
         _layer = CUIBuilder.Rect(Panel, "Round" + RoundIndex, new Vector2(1920, 1080), Vector2.zero);
-        var dimBg = CUIBuilder.Image(_layer, "UArtWordBackground", new Vector2(1920, 1080), Vector2.zero, new Color(0.05f, 0.06f, 0.05f, 0.46f));
-        dimBg.raycastTarget = false;
-        // 統一跟遊戲一、遊戲三一致的米白色紙張底板
-        var paper = CUIBuilder.Image(_layer, "UArtWordPaperCard", new Vector2(1680, 920), Vector2.zero, new Color32(248, 245, 232, 255));
-        paper.sprite = UArtTheme.Art("flat-panel");
-        paper.type = Image.Type.Sliced;
-        paper.raycastTarget = false;
+        // 【A 修改，2026-12-22】拿掉米白色面板與句子的底板，恢復 C 原本的樣子：直接在畫面上顯示白字＋陰影（樣式在 UArtTheme）
+        CUIBuilder.Image(_layer, "UArtWordBackground", new Vector2(1920, 1080), Vector2.zero, new Color(.04f, .06f, .05f, .3f));
 
         var r = Settings.Rounds[RoundIndex];
         _broken = false;
@@ -63,13 +58,10 @@ public sealed class WordRebuildMiniGame : MiniGameView
         _slots.Clear();
         _slotImages.Clear();
 
-        var title = CUIBuilder.Text(_layer, "Title", new Vector2(1500, 76), new Vector2(0, 392),
+        CUIBuilder.Text(_layer, "Title", new Vector2(1500, 80), new Vector2(0, 438),
             "把想說的話拼回來　" + (RoundIndex + 1) + " / " + Settings.Rounds.Count, 34, Font);
-        title.color = UArtTheme.Ink;
-        Button block = CUIBuilder.Button(_layer, "BreakWords", new Vector2(1480, 240), new Vector2(0, 45),
+        Button block = CUIBuilder.Button(_layer, "BreakWords", new Vector2(1600, 240), new Vector2(0, 60),
             r.Challenge, Font);
-        var blockTxt = block.GetComponentInChildren<TMP_Text>();
-        if (blockTxt) blockTxt.color = UArtTheme.Ink;
         block.onClick.AddListener(() =>
         {
             if (CanOperate && !_broken)
@@ -77,8 +69,7 @@ public sealed class WordRebuildMiniGame : MiniGameView
                 BreakWords();
             }
         });
-        _hint = CUIBuilder.Text(_layer, "Hint", new Vector2(1240, 100), new Vector2(-120, -370), "點擊上方句子，把傷人的話擊碎，再找回小梅真正想說的話。", 25, Font);
-        _hint.color = UArtTheme.Ink;
+        _hint = CUIBuilder.Text(_layer, "Hint", new Vector2(1270, 110), new Vector2(-210, -425), "點擊上方句子，把傷人的話擊碎，再找回小梅真正想說的話。", 24, Font);
     }
 
     /// <summary>點擊話語後拆成可拖曳與可點擊的詞組。</summary>
@@ -93,8 +84,8 @@ public sealed class WordRebuildMiniGame : MiniGameView
     {
         _checking=true;var fragments=new List<RectTransform>();string challenge=Settings.Rounds[RoundIndex].Challenge;
         var block=_layer.Find("BreakWords");if(block)block.gameObject.SetActive(false);
-        for(int i=0;i<challenge.Length;i+=2){var fragment=CUIBuilder.Text(_layer,"UArtWordFragment",new Vector2(130,80),new Vector2((i-(challenge.Length-1)*.5f)*32,45),challenge.Substring(i,Mathf.Min(2,challenge.Length-i)),38,Font);fragment.color=UArtTheme.Ink;fragments.Add(fragment.rectTransform);}
-        float t=0;while(t<.65f){if(CanOperate){t+=Time.unscaledDeltaTime;for(int i=0;i<fragments.Count;i++){var rect=fragments[i];rect.anchoredPosition+=new Vector2(Mathf.Sin(i*3.7f)*180,80-500*t)*Time.unscaledDeltaTime;rect.localRotation=Quaternion.Euler(0,0,Mathf.Sin(i*2.3f)*t*90);var text=rect.GetComponent<TMP_Text>();var ink=UArtTheme.Ink;text.color=new Color(ink.r,ink.g,ink.b,1-t/.65f);}}yield return null;}
+        for(int i=0;i<challenge.Length;i+=2){var fragment=CUIBuilder.Text(_layer,"UArtWordFragment",new Vector2(130,80),new Vector2((i-(challenge.Length-1)*.5f)*32,60),challenge.Substring(i,Mathf.Min(2,challenge.Length-i)),38,Font);fragment.color=Color.white;fragments.Add(fragment.rectTransform);}
+        float t=0;while(t<.65f){if(CanOperate){t+=Time.unscaledDeltaTime;for(int i=0;i<fragments.Count;i++){var rect=fragments[i];rect.anchoredPosition+=new Vector2(Mathf.Sin(i*3.7f)*180,80-500*t)*Time.unscaledDeltaTime;rect.localRotation=Quaternion.Euler(0,0,Mathf.Sin(i*2.3f)*t*90);var text=rect.GetComponent<TMP_Text>();text.color=new Color(1,1,1,1-t/.65f);}}yield return null;}
         foreach(var fragment in fragments)Destroy(fragment.gameObject);_checking=false;BuildPieces();
     }
     private void BuildPieces()
@@ -103,10 +94,8 @@ public sealed class WordRebuildMiniGame : MiniGameView
         var block = _layer.Find("BreakWords");
         if (block) block.gameObject.SetActive(false);
 
-        var chalText = CUIBuilder.Text(_layer, "Challenge", new Vector2(1420, 96), new Vector2(0, 285), "朋友原本說：" + r.Challenge, 28, Font);
-        chalText.color = UArtTheme.Ink;
-        var instText = CUIBuilder.Text(_layer, "AnswerInstruction", new Vector2(1400, 54), new Vector2(0, 175), "把真正想說的詞，依序放進空格", 26, Font);
-        instText.color = UArtTheme.Ink;
+        CUIBuilder.Text(_layer, "Challenge", new Vector2(1420, 100), new Vector2(0, 295), "朋友原本說：" + r.Challenge, 30, Font);
+        CUIBuilder.Text(_layer, "AnswerInstruction", new Vector2(1400, 60), new Vector2(0, 177), "把真正想說的詞，依序放進空格", 26, Font);
         _placed = new int[r.Answer.Length];
         _lockedSlots = new bool[r.Answer.Length];
         for (int i = 0; i < _placed.Length; i++)
@@ -149,13 +138,12 @@ public sealed class WordRebuildMiniGame : MiniGameView
         // 右下角「提示一下」按鈕：三回合總共共用 2 次機會，每次自動放好一塊正確詞片並鎖成綠色
         int remainAtStart = Mathf.Max(0, MaxHintsTotal - _hintsUsed);
         string initBtnText = remainAtStart > 0 ? $"提示一下（剩 {remainAtStart} 次）" : "提示已用完";
-        Button hintBtn = CUIBuilder.Button(_layer, "HintButton", new Vector2(270, 76), new Vector2(650, -370), initBtnText, Font);
+        Button hintBtn = CUIBuilder.Button(_layer, "HintButton", new Vector2(270, 80), new Vector2(715, -420), initBtnText, Font);
         _hintButton = hintBtn;
         _hintButton.interactable = remainAtStart > 0;
         hintBtn.onClick.AddListener(ApplyOneHint);
 
         _hint.text = $"找回小梅真正想說的話。\n點擊或拖曳詞片；三題共可使用 {MaxHintsTotal} 次提示（剩餘 {remainAtStart} 次）。";
-        _hint.color = UArtTheme.Ink;
     }
 
     private bool IsTokenLocked(int tokenIndex)

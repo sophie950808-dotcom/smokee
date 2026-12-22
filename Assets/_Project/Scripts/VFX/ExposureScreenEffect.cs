@@ -64,6 +64,8 @@ public class ExposureScreenEffect : MonoBehaviour
     private PlayerHealth subscribedHealth;
     private float refusalBlend = 0f;       // 0 ~ 1 拒絕期間即時煙霧濾鏡權重
     private float damageFlashTimer = 0f;
+    private float endedFade = 1f;          // 【A 修改 B 的檔案，2026-12-22】結算時整個特效淡出（1 = 正常、0 = 關閉）
+    private const float EndedFadeSeconds = 0.5f;
     private static readonly Color DefaultSmokeVignetteColor = new Color(0.12f, 0.1f, 0.14f);
 
     private void Awake()
@@ -222,6 +224,12 @@ public class ExposureScreenEffect : MonoBehaviour
         float greyRatio = currentExposure >= 75f ? (currentExposure - 75f) / 25f : 0f; // 0 ~ 1
         colorAdjustments.saturation.value = Mathf.Min(-70f * greyRatio, -refusalDesaturation * refusalBlend);
         colorAdjustments.postExposure.value = Mathf.Min(-0.5f * greyRatio, -refusalDarken * refusalBlend);
+
+        // 【A 修改 B 的檔案，2026-12-22】結算畫面（勝利、失敗）不顯示暴露特效：Volume 權重 0.5 秒淡到 0。
+        // 用 unscaledDeltaTime，結算時時間停住也會淡出；重新開始會重新載入場景，自動恢復。
+        bool ended = !testMode && GameManager.Instance != null && GameManager.Instance.State == GameState.Ended;
+        endedFade = Mathf.MoveTowards(endedFade, ended ? 0f : 1f, Time.unscaledDeltaTime / EndedFadeSeconds);
+        if (exposureVolume != null) exposureVolume.weight = endedFade;
     }
 
     private void OnGUI()

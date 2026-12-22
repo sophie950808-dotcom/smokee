@@ -507,6 +507,17 @@ public class StoryEventDirector : MonoBehaviour
         if (string.IsNullOrEmpty(m.Id)) m.Id = GetDefaultHelperMarkerId(oneBased);
     }
 
+    /// <summary>
+    /// 【A 修改 B 的檔案，2026-12-22】傳送到故事地點、畫面全黑時把暴露值歸零（DECISIONS 3.0-D55）。
+    /// 對話、小遊戲期間暴露值會停住，不歸零的話，傳送前的暴露特效會一直留在畫面上。
+    /// </summary>
+    private void ResetExposureForStory()
+    {
+        ExposureSystem exposure = player != null ? player.GetComponentInParent<ExposureSystem>() : null;
+        if (exposure == null) exposure = FindFirstObjectByType<ExposureSystem>();
+        if (exposure != null) exposure.ResetExposure();
+    }
+
     private IEnumerator RunTeleportStep(int oneBased, string targetId)
     {
         StoryActorMarker marker = StoryActorMarker.Find(targetId);
@@ -541,6 +552,7 @@ public class StoryEventDirector : MonoBehaviour
         bool arrived = false;
         StoryTeleporter.Instance.Teleport(player, landPos, landRot, npcToBring, () =>
         {
+            ResetExposureForStory();
             if (slc != null) slc.PrepareLocationForSequence(oneBased, npcToBring);
             arrived = true;
         });
@@ -1294,6 +1306,7 @@ public class StoryEventDirector : MonoBehaviour
         int storyIdx = currentStoryIndex;
         StoryTeleporter.Instance.Teleport(player, targetLoc, npcToBring, () =>
         {
+            ResetExposureForStory();
             if (cc != null) cc.enabled = true;
             SetPlayerControl(true);
             SetFullLock(false);

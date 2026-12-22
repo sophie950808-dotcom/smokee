@@ -144,7 +144,7 @@ public class ExposureSystem : MonoBehaviour
     }
 
     /// <summary>
-    /// 【只給 GameManager、TutorialManager 使用】把暴露值歸零（教學結束、教學中 HP 歸零、重新挑戰）。
+    /// 【只給 GameManager、TutorialManager、StoryEventDirector 使用】把暴露值歸零（教學結束、教學中 HP 歸零、重新挑戰、傳送到故事地點）。
     /// </summary>
     public void ResetExposure()
     {

@@ -150,7 +150,7 @@ public sealed class C10HUDTest : MonoBehaviour
         yield return new WaitForSecondsRealtime(0.35f);
         _phase.ReportEventAccepted(2);
         _phase.ReportEventCompleted(2);
-        Require(_phase.HasTreasureMap && task.text == TaskHint.CurrentTask && task.text.Contains("寶箱"), "三事件後真實藏寶圖任務");
+        Require(_phase.HasTreasureMap && task.text == TaskHint.CurrentTask && task.text.Contains("吸菸室"), "三事件後真實藏寶圖任務");
         _manager.AddPurification(400);
         _phase.EnterPhase3();
         yield return null;

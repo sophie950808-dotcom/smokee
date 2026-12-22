@@ -81,7 +81,8 @@ public class PhaseManager : MonoBehaviour
     [SerializeField] private string _phase2Hint = "城市中還有很多需要幫助的人，快去看看吧！";
 
     [Tooltip("拿到藏寶圖後的任務提示")]
-    [SerializeField] private string _treasureMapHint = "到吸菸室旁的寶箱看看";
+    // 2026-12-22 改名（原本 _treasureMapHint）：場景裡存著舊文字，改名後直接用這裡的新文字，不用到 Inspector 改
+    [SerializeField] private string _treasureStageHint = "到吸菸室裡看看吧！";
 
     [Header("BOSS 登場跳過（A27，只有重新挑戰時）")]
     [Tooltip("C 的跳過提示還沒接上（沒有人監聽 OnBossIntroSkipHintChanged）時，用 Toast 暫代顯示的文字")]
@@ -1153,7 +1154,7 @@ public class PhaseManager : MonoBehaviour
         }
 
         _hasTreasureMap = true;
-        TaskHint.SetTask(PhaseHintSource, _treasureMapHint);
+        TaskHint.SetTask(PhaseHintSource, _treasureStageHint);
         Debug.Log("[PhaseManager] 拿到藏寶圖。", this);
         OnTreasureMapObtained?.Invoke();
     }
@@ -1464,7 +1465,7 @@ public class PhaseManager : MonoBehaviour
         _fallbackNpcLineSeconds = Mathf.Max(0.5f, _fallbackNpcLineSeconds);
         if (string.IsNullOrEmpty(_phase1Hint) || string.IsNullOrEmpty(_phase2Hint)
             || string.IsNullOrEmpty(_refusalNpcLine) || string.IsNullOrEmpty(_refusalWarning)
-            || string.IsNullOrEmpty(_treasureMapHint))
+            || string.IsNullOrEmpty(_treasureStageHint))
         {
             Debug.LogWarning("[PhaseManager] 有任務提示文字是空的。", this);
         }
