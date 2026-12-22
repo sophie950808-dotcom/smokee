@@ -34,7 +34,12 @@ public sealed class NarrationUI : CModalUI
         var plate=_text.GetComponent<UArtTextPlate>();if(!plate)plate=_text.gameObject.AddComponent<UArtTextPlate>();plate.SetVisible(style!=NarrationStyle.FullScreen);if(style!=NarrationStyle.FullScreen)plate.Refresh();
         Display();
     }
-    private void Display(){_text.text=_lines[_index];_elapsed=0;ShownFrame=Time.frameCount;}
+    private void Display()
+    {
+        _text.text=_lines[_index];_elapsed=0;ShownFrame=Time.frameCount;
+        // 先更新這一句文字，再量測字幕寬高，避免第一幀以空字串寬度擠成直排。
+        var plate=_text.GetComponent<UArtTextPlate>();if(plate&&plate.enabled)plate.Refresh();
+    }
     private void Update()
     {
         if(!CanClick)return;_elapsed+=Time.unscaledDeltaTime;Group.alpha=Mathf.Clamp01(_elapsed/.3f);

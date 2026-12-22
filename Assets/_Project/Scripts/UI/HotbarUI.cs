@@ -64,7 +64,7 @@ public sealed class HotbarUI : MonoBehaviour
         }
 
         _selectedName=CUIBuilder.Text(canvas,"SelectedName",new Vector2(650,56),Vector2.zero,"",28,Font);
-        var nameRect=_selectedName.rectTransform;nameRect.anchorMin=nameRect.anchorMax=new Vector2(.5f,0);nameRect.pivot=new Vector2(.5f,0);nameRect.anchoredPosition=new Vector2(0,164);
+        var nameRect=_selectedName.rectTransform;nameRect.anchorMin=nameRect.anchorMax=new Vector2(.5f,0);nameRect.pivot=new Vector2(.5f,0);nameRect.anchoredPosition=new Vector2(0,184);
 
         _cooldown = CUIBuilder.Image(_frames[2].transform, "Cooldown", new Vector2(76, 76), new Vector2(0,14), new Color(0, 0, 0, .35f));
         _cooldown.type = Image.Type.Filled;

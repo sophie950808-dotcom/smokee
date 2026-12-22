@@ -25,6 +25,7 @@ public static class UArtTheme
     /// <summary>套用目前畫布，亦供編輯器批次處理既有 Prefab。</summary>
     public static void Apply(GameObject root)
     {
+        foreach(var canvas in root.GetComponentsInChildren<Canvas>(true))UResponsiveLayout.Configure(canvas);
         if(!Art("panel"))return;
         foreach(Slider slider in root.GetComponentsInChildren<Slider>(true))
         {if(slider.handleRect){slider.handleRect.sizeDelta=new Vector2(48,-14);var handle=slider.handleRect.GetComponent<Image>();if(handle){handle.sprite=Art("panel-green");handle.type=Image.Type.Sliced;handle.color=Color.white;}}}
