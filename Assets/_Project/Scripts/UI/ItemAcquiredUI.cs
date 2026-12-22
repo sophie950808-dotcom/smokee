@@ -49,7 +49,7 @@ public sealed class ItemAcquiredUI : CModalUI
     {
         _revealing=true;_title.gameObject.SetActive(false);_body.gameObject.SetActive(false);_take.gameObject.SetActive(false);
         var paper=_panel.GetComponent<Image>();var old=new Color(1,1,1,.9f);paper.color=Color.clear;
-        UStageAudio.Cue("victory",.38f);
+        UStageAudio.Cue("victory",.38f,duckMusic:false);
         float t=0;var icon=_icon.rectTransform;
         while(t<1.25f)
         {

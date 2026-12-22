@@ -85,7 +85,7 @@ public sealed class InventoryUI : MonoBehaviour
         }
         // 格子中心位於底端 98，圖示與數量各自保留空間。
         if(_slots.Length>0&&_slots[0]?.Background){var bar=_slots[0].Background.transform.parent as RectTransform;if(bar)bar.pivot=new Vector2(.5f,.5f);if(bar)bar.anchoredPosition=new Vector2(0,84);}
-        if(_selectedName){var r=_selectedName.rectTransform;r.anchorMin=r.anchorMax=new Vector2(.5f,0);r.pivot=new Vector2(.5f,0);r.anchoredPosition=new Vector2(0,164);r.sizeDelta=new Vector2(650,56);_selectedName.fontSize=28;_selectedName.alignment=TextAlignmentOptions.Center;}
+        if(_selectedName){var r=_selectedName.rectTransform;r.anchorMin=r.anchorMax=new Vector2(.5f,0);r.pivot=new Vector2(.5f,0);r.anchoredPosition=new Vector2(0,184);r.sizeDelta=new Vector2(650,56);_selectedName.fontSize=28;_selectedName.alignment=TextAlignmentOptions.Center;}
         if(_cooldownFill){var r=_cooldownFill.rectTransform;r.anchorMin=r.anchorMax=r.pivot=new Vector2(.5f,.5f);r.sizeDelta=new Vector2(76,76);r.anchoredPosition=new Vector2(0,14);_cooldownFill.color=new Color(0,0,0,.35f);_cooldownFill.type=Image.Type.Filled;_cooldownFill.fillMethod=Image.FillMethod.Vertical;_cooldownFill.fillOrigin=0;if(_slots.Length>2&&_slots[2]?.Data)_cooldownFill.sprite=_slots[2].Data.Icon;}
     }
     private void Refresh()

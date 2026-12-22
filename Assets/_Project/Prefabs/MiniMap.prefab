@@ -1166,7 +1166,7 @@ MonoBehaviour:
   m_ReferencePixelsPerUnit: 100
   m_ScaleFactor: 1
   m_ReferenceResolution: {x: 1920, y: 1080}
-  m_ScreenMatchMode: 0
+  m_ScreenMatchMode: 1
   m_MatchWidthOrHeight: 0.5
   m_PhysicalUnit: 3
   m_FallbackScreenDPI: 96
@@ -1214,6 +1214,10 @@ MonoBehaviour:
   _rangeMeters: 50
   _compactSize: {x: 300, y: 300}
   _expandedSize: {x: 680, y: 680}
+  _minRangeMeters: 20
+  _maxRangeMeters: 100
+  _rangePadding: 1.15
+  _zoomLerpSpeed: 3
 --- !u!1 &5678253655416995919
 GameObject:
   m_ObjectHideFlags: 0

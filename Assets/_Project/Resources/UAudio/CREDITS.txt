@@ -39,3 +39,20 @@ https://commons.wikimedia.org/wiki/File:Cough_2.ogg
 mandarin whispery walla — martian (CC0)
 https://freesound.org/people/martian/sounds/241131/
 音源有裁短、音量與手機頻帶處理。非實際電視劇或真人 AI 短劇節目。
+
+
+Boss 撞破玻璃追加音效
+Evil Laugh — AntumDeluge
+https://freesound.org/people/AntumDeluge/sounds/417818/
+Creative Commons CC0 1.0
+Glass.ogg — egomassive（原始錄音 Craig Smith, G26-07 Windows Breaking）
+https://freesound.org/people/egomassive/sounds/536763/
+Creative Commons CC0 1.0
+兩檔採網站公開 MP3 預聽版，轉 PCM 並裁除開頭靜音，於玻璃破裂事件同步播放，遊戲內調整音量。
+https://creativecommons.org/publicdomain/zero/1.0/
+
+遊戲內合成與原創聲音
+BabbleVoice — 使用者提供套件，保留 Assets/BabbleVoice/README.md 的原作者說明；未另行宣稱 CC 授權。
+角色對話與結算 bubble 聲由 Babble 合成；聲線與播放節奏由本專案配置。
+原有車庫門、傳送與奶奶哼唱為專案原有合成音效。
+手機畫面為遊戲角色自製動畫與原創誇張短劇台詞；不使用網路節目影片。

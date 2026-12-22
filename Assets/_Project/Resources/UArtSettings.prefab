@@ -1481,7 +1481,7 @@ MonoBehaviour:
   m_ReferencePixelsPerUnit: 100
   m_ScaleFactor: 1
   m_ReferenceResolution: {x: 1920, y: 1080}
-  m_ScreenMatchMode: 0
+  m_ScreenMatchMode: 1
   m_MatchWidthOrHeight: 0.5
   m_PhysicalUnit: 3
   m_FallbackScreenDPI: 96
@@ -1583,7 +1583,7 @@ MonoBehaviour:
   m_ReferencePixelsPerUnit: 100
   m_ScaleFactor: 1
   m_ReferenceResolution: {x: 1920, y: 1080}
-  m_ScreenMatchMode: 0
+  m_ScreenMatchMode: 1
   m_MatchWidthOrHeight: 0.5
   m_PhysicalUnit: 3
   m_FallbackScreenDPI: 96
@@ -2865,9 +2865,14 @@ MonoBehaviour:
   _root: {fileID: 7186332829372984168}
   _volume: {fileID: 6856347411884468269}
   _shake: {fileID: 953367705317895406}
+  _music: {fileID: 0}
+  _effects: {fileID: 0}
   _volumeValue: {fileID: 4330231159824707951}
   _shakeValue: {fileID: 6024388196155438330}
+  _musicValue: {fileID: 0}
+  _effectsValue: {fileID: 0}
   _close: {fileID: 7434845419551374785}
+  _scroll: {fileID: 0}
 --- !u!1 &5438624814591448446
 GameObject:
   m_ObjectHideFlags: 0
@@ -4154,7 +4159,7 @@ MonoBehaviour:
   m_ReferencePixelsPerUnit: 100
   m_ScaleFactor: 1
   m_ReferenceResolution: {x: 1920, y: 1080}
-  m_ScreenMatchMode: 0
+  m_ScreenMatchMode: 1
   m_MatchWidthOrHeight: 0.5
   m_PhysicalUnit: 3
   m_FallbackScreenDPI: 96

@@ -23,7 +23,13 @@ public sealed class UWorldBlurBackdrop : MonoBehaviour
         if(!transform.Find("UArtWorldBlurVeil")){var veil=CUIBuilder.Image(transform,"UArtWorldBlurVeil",Vector2.zero,Vector2.zero,new Color(0,0,0,.34f));var r=veil.rectTransform;r.anchorMin=Vector2.zero;r.anchorMax=Vector2.one;r.offsetMin=r.offsetMax=Vector2.zero;veil.raycastTarget=false;veil.transform.SetSiblingIndex(1);}
     }
     private void OnEnable(){_ready=false;}
-    private void LateUpdate(){if(!_ready)RefreshBackground();}
+    private void LateUpdate()
+    {
+        if(!_ready)RefreshBackground();
+        // 不同視窗比例只裁切背景邊緣，不把街景和人物拉寬或壓扁。
+        if(_image&&_image.texture)_image.uvRect=UResponsiveLayout.CoverUV(
+            new Vector2(_image.texture.width,_image.texture.height),_image.rectTransform.rect.size);
+    }
     /// <summary>更新一次世界背景；主選單沿用與封面相同的街景，遊戲內擷取實際攝影機。</summary>
     public void RefreshBackground()
     {

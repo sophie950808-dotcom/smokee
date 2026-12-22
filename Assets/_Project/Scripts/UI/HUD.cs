@@ -27,8 +27,9 @@ public class HUD : MonoBehaviour
     [SerializeField] private TMP_Text _toastText;
 
     [SerializeField] private Image _artHpFill,_artProgressFill;
+    [SerializeField] private UHealthHearts _heartHealth;
     private void Awake(){ApplyLightLayout();}
-    /// <summary>頂部血條、右上計時與右側城市乾淨度水瓶，保留原有核心資料接線。</summary>
+    /// <summary>物品欄上方愛心、右上計時與右側城市乾淨度水瓶，保留原有核心資料接線。</summary>
     public void ApplyLightLayout()
     {
         var canvas=GetComponentInChildren<Canvas>(true);if(!canvas)canvas=GetComponentInParent<Canvas>();if(!canvas)return;
@@ -41,14 +42,20 @@ public class HUD : MonoBehaviour
         Label(_timeText,Vector2.one,Vector2.one,new Vector2(230,64),new Vector2(-34,-25),44,TextAlignmentOptions.Right);if(_timeText)_timeText.color=new Color(1,1,1,.65f);
         Label(_progressText,new Vector2(1,.58f),new Vector2(1,.5f),new Vector2(230,86),new Vector2(-18,-126),26,TextAlignmentOptions.Center);
         Label(_taskText,new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(1100,76),new Vector2(0,-154),34,TextAlignmentOptions.Center);
-        Label(_toastText,new Vector2(.5f,0),new Vector2(.5f,0),new Vector2(1420,80),new Vector2(0,214),32,TextAlignmentOptions.Center);
-        Label(_interactPromptText,new Vector2(.5f,0),new Vector2(.5f,0),new Vector2(1000,60),new Vector2(0,126),30,TextAlignmentOptions.Center);
+        Label(_toastText,new Vector2(.5f,0),new Vector2(.5f,0),new Vector2(1420,80),new Vector2(0,284),32,TextAlignmentOptions.Center);
+        Label(_interactPromptText,new Vector2(.5f,0),new Vector2(.5f,0),new Vector2(1000,44),new Vector2(0,232),28,TextAlignmentOptions.Center);
         Image Make(string name,Vector2 size,Vector2 pos,Color color,Vector2 anchor)
         {var found=parent.Find(name);var image=found?found.GetComponent<Image>():CUIBuilder.Image(parent,name,size,pos,color);var r=image.rectTransform;r.anchorMin=r.anchorMax=anchor;r.pivot=new Vector2(.5f,.5f);r.sizeDelta=size;r.anchoredPosition=pos;image.color=color;image.raycastTarget=false;return image;}
         if(_hpText)_hpText.gameObject.SetActive(false);
-        var track=Make("UArtHUDHealthTrack",new Vector2(360,16),new Vector2(0,224),new Color(.16f,.12f,.11f,.94f),new Vector2(.5f,0));track.sprite=UArtTheme.Art("health-tube");track.type=Image.Type.Sliced;
-        _artHpFill=Make("UArtHUDHealthFill",new Vector2(354,10),new Vector2(0,224),new Color32(204,54,52,255),new Vector2(.5f,0));_artHpFill.sprite=UArtTheme.Art("health-tube");_artHpFill.type=Image.Type.Filled;_artHpFill.fillMethod=Image.FillMethod.Horizontal;
-        var glass=Make("UArtHUDHealthGlass",new Vector2(360,16),new Vector2(0,224),Color.white,new Vector2(.5f,0));glass.sprite=UArtTheme.Art("health-glass");glass.type=Image.Type.Sliced;
+        foreach(string old in new[]{"UArtHUDHealthTrack","UArtHUDHealthFill","UArtHUDHealthGlass"})
+        {var found=parent.Find(old);if(found)found.gameObject.SetActive(false);}
+        var heartRoot=parent.Find("UArtHUDHearts") as RectTransform;
+        if(!heartRoot)heartRoot=CUIBuilder.Rect(parent,"UArtHUDHearts",new Vector2(172,24),Vector2.zero);
+        heartRoot.anchorMin=heartRoot.anchorMax=heartRoot.pivot=new Vector2(.5f,0);
+        heartRoot.sizeDelta=new Vector2(172,24);heartRoot.anchoredPosition=new Vector2(0,152);
+        _heartHealth=heartRoot.GetComponent<UHealthHearts>();if(!_heartHealth)_heartHealth=heartRoot.gameObject.AddComponent<UHealthHearts>();
+        _heartHealth.raycastTarget=false;
+        if(_playerHealth)_heartHealth.SetHealth(_playerHealth.CurrentHp,_playerHealth.MaxHp);
         var bottle=Make("UArtHUDBottleMask",new Vector2(88,178),new Vector2(-132,0),Color.white,new Vector2(1,.58f));bottle.sprite=UArtTheme.Art("bottle-mask");bottle.type=Image.Type.Simple;var mask=bottle.GetComponent<Mask>();if(!mask)mask=bottle.gameObject.AddComponent<Mask>();mask.showMaskGraphic=false;
         var water=bottle.transform.Find("UArtHUDWater");_artProgressFill=water?water.GetComponent<Image>():CUIBuilder.Image(bottle.transform,"UArtHUDWater",new Vector2(88,178),Vector2.zero,new Color(.36f,.74f,.83f,.85f));_artProgressFill.sprite=CUIBuilder.SolidSprite;_artProgressFill.type=Image.Type.Filled;_artProgressFill.fillMethod=Image.FillMethod.Vertical;_artProgressFill.fillOrigin=0;_artProgressFill.raycastTarget=false;if(!water)_artProgressFill.fillAmount=0;
         var outline=Make("UArtHUDBottleOutline",new Vector2(88,178),new Vector2(-132,0),Color.white,new Vector2(1,.58f));outline.sprite=UArtTheme.Art("bottle-outline");outline.type=Image.Type.Simple;
@@ -178,7 +185,7 @@ public class HUD : MonoBehaviour
 
     private void ShowHealth(float current, float maximum)
     {
-        if(!_artHpFill)ApplyLightLayout();var fill=_artHpFill;if(fill)fill.fillAmount=maximum>0?Mathf.Clamp01(current/maximum):0;
+        if(!_heartHealth)ApplyLightLayout();if(_heartHealth)_heartHealth.SetHealth(current,maximum);
         if (_hpText != null)
             _hpText.text = $"{Mathf.RoundToInt(current)} / {Mathf.RoundToInt(maximum)}";
     }
