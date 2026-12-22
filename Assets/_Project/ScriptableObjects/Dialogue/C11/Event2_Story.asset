@@ -13,9 +13,12 @@ MonoBehaviour:
   m_Name: Event2_Story
   m_EditorClassIdentifier: 
   Lines:
-  - Speaker: "\u670B\u53CB\u7532"
+  - Speaker: "\u963F\u67D4"
     Text: "\u53EF\u662F\u6211\u559C\u6B61\u7684\u5B78\u9577\u4E5F\u6703\u62BD"
-  - Speaker: "\u670B\u53CB\u4E59"
+    Portrait: {fileID: 0}
+  - Speaker: "\u5C0F\u8587"
     Text: "\u6211\u53EA\u662F\u62BD\u793E\u4EA4\u83F8\u5566"
+    Portrait: {fileID: 0}
   - Speaker: "\u73A9\u5BB6"
     Text: "\u771F\u6B63\u7684\u53CB\u8ABC\u4E0D\u6703\u50B7\u5BB3\u5F7C\u6B64\u7684\u8EAB\u9AD4\u3002"
+    Portrait: {fileID: 0}
