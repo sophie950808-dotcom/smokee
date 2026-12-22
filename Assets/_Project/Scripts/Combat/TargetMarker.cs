@@ -225,7 +225,8 @@ public class TargetMarker : MonoBehaviour
     }
 
     /// <summary>
-    /// 借用 Unity 內建方塊的預設材質（目前渲染管線一定有，打包後也不會不見）。
+    /// 箭頭材質：直接用 URP 的 Lit shader 建立（場景很多材質都用它，打包一定會包含）。
+    /// 2026-12-22 修正：原本借用內建方塊的預設材質，編輯器裡正常，打包後拿到的是 URP 不能顯示的舊材質 → 變粉紅色。
     /// </summary>
     private static Material GetDefaultMaterial()
     {
@@ -234,11 +235,18 @@ public class TargetMarker : MonoBehaviour
             return _defaultMaterial;
         }
 
-        GameObject temp = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        _defaultMaterial = temp.GetComponent<Renderer>().sharedMaterial;
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        if (shader == null)
+        {
+            shader = Shader.Find("Universal Render Pipeline/Unlit");
+        }
+        if (shader == null)
+        {
+            Debug.LogWarning("[TargetMarker] 找不到 URP 的 shader，箭頭不會有材質。");
+            return null;
+        }
 
-        // 立刻刪掉，不讓這個暫時方塊的碰撞體在場景裡多留一幀
-        DestroyImmediate(temp);
+        _defaultMaterial = new Material(shader) { name = "TargetMarkerMat" };
         return _defaultMaterial;
     }
 
