@@ -50,8 +50,8 @@ public sealed class UDialogueBabble : MonoBehaviour
             case "奶奶": case "阿嬤": case "老奶奶": return "胡奶奶";
             case "爺爺": case "阿公": return "堂爺爺";
             case "父親": return "爸爸";
-            case "朋友甲": return "朋友 A";
-            case "朋友乙": return "朋友 B";
+            case "阿柔": case "朋友A": case "朋友Ａ": case "朋友甲": return "朋友 A";
+            case "小薇": case "朋友B": case "朋友Ｂ": case "朋友乙": return "朋友 B";
             default: return speaker.Trim();
         }
     }

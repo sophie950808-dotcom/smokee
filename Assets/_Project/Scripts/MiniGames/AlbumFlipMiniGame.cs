@@ -36,6 +36,9 @@ public sealed class AlbumFlipMiniGame:MiniGameView
             while(t<1.05f){if(CanOperate)t+=Time.unscaledDeltaTime;float progress=Mathf.SmoothStep(0,1,t/1.05f),width=Mathf.Cos(progress*Mathf.PI);_turn.localScale=new Vector3(width,1+Mathf.Sin(progress*Mathf.PI)*.025f,1);_turnPhoto.rectTransform.localScale=_turnCaption.rectTransform.localScale=new Vector3(width<0?-1:1,1,1);_shadow.color=new Color(0,0,0,Mathf.Sin(progress*Mathf.PI)*.2f);_shadow.rectTransform.sizeDelta=new Vector2(12+Mathf.Sin(progress*Mathf.PI)*90,730);yield return null;}
             _turn.gameObject.SetActive(false);SetPage(page,_leftPhoto,_leftCaption);_shadow.color=Color.clear;
         }
+        // 2005 已在前面的回憶頁出現；最後停留頁不再重複放這張照片。
+        if(_leftPhoto&&Settings.Photos.Count>0&&Settings.Photos[Settings.Photos.Count-1].Year=="2005")
+        {_leftPhoto.sprite=null;_leftPhoto.enabled=false;}
         if(_leftCaption)_leftCaption.text=Settings.Photos.Count>0?Settings.Photos[Settings.Photos.Count-1].Year:"";if(_rightCaption)_rightCaption.text=Settings.EmptyYear;
         if(DialogueUI.Instance&&Settings.AlbumDialogue){bool done=false;DialogueUI.Instance.Show(Settings.AlbumDialogue,()=>done=true);while(!done)yield return null;}Complete();
     }

@@ -119,7 +119,7 @@ public static class C141628Setup
         Label(panel, "HealthMessage", font, "二手菸暴露沒有安全劑量。\n資料來源：衛生福利部國民健康署", 32, new Vector2(1440, 110), new Vector2(0, -220));
         Button restart = Button(panel, "Restart", font, "重新開始", new Vector2(340, 90), new Vector2(-480, -380));
         Button menu = Button(panel, "ReturnToMenu", font, "返回主選單", new Vector2(340, 90), new Vector2(-80, -380));
-        Button retry = Button(panel, "RetryPhase3", font, "從第三階段重新挑戰", new Vector2(520, 90), new Vector2(420, -380));
+        Button retry = Button(panel, "RetryPhase3", font, "重新挑戰boss", new Vector2(520, 90), new Vector2(420, -380));
         Button credits = Button(panel, "Credits", font, "製作團隊與素材", new Vector2(520, 90), new Vector2(420, -380));
         Set(result, "_titleText", title); Set(result, "_statsText", stats); Set(result, "_gradeText", grade); Set(result, "_rankTitleText", rank);
         Set(result, "_gradeAccent", accent); Set(result, "_gradeArtwork", artwork); Set(result, "_retryButton", retry);

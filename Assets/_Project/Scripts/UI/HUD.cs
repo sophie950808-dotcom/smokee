@@ -184,7 +184,7 @@ public class HUD : MonoBehaviour
     private void ShowTask(string text)
     {
         if (_taskText == null) return;
-        _taskText.text = text ?? "";
+        _taskText.text = text=="到吸菸室旁的寶箱看看"||text=="到吸煙室旁的寶箱看看" ? "到吸煙室「裡」看看吧" : text??"";
         _taskText.enabled = !string.IsNullOrEmpty(text);
     }
 
